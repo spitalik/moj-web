@@ -289,6 +289,19 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
 .swatches button:hover { transform: scale(1.08); }
 .swatches button[aria-pressed="true"] { outline: 2px solid var(--fg); outline-offset: 2px; }
 #print-root { display: none; }
+.report-bar { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; margin-top: 4px; }
+.report-bar .btn { display: inline-flex; align-items: center; gap: 6px; }
+.report-paper { --fg: #15171c; --muted: #5a6070; --line: #d5d8e0; --card: #fff; --card-2: #f1f3f7; --accent: #1f5fbf; --danger: #b3261e; --ok: #1d7a4b; --warn: #9a6400;
+  background: #fff; color: var(--fg); border-radius: 16px; padding: 18px 16px 20px; box-shadow: var(--shadow); font-size: 14px; line-height: 1.45; overflow-x: auto; margin-top: 6px; }
+.report-paper h1 { font-size: 20px; margin: 0 0 2px; color: var(--fg); }
+.report-paper h2 { font-size: 15px; margin: 18px 0 6px; padding-bottom: 3px; border-bottom: 1px solid #9aa0ad; color: var(--fg); }
+.report-paper h3 { font-size: 13px; margin: 10px 0 4px; color: var(--fg); }
+.report-paper table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+.report-paper th, .report-paper td { border-bottom: 1px solid var(--line); text-align: left; padding: 4px; vertical-align: top; }
+.report-paper th { color: var(--muted); font-weight: 600; }
+.report-paper ul, .report-paper ol { margin: 4px 0; padding-left: 20px; }
+.report-paper p { margin: 3px 0; }
+.report-paper .muted { color: var(--muted); font-size: 12px; }
 @media (min-width: 720px) { main { padding-bottom: 110px; } }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
@@ -396,7 +409,8 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
   var migrated = false;
   var view = 'today';
   var measureType = 'bp';
-  var measurePeriod = getPref('mPeriod') || 'auto';   // obdobie grafu meraní (predvoľba zariadenia mPeriod)
+  var measurePeriod = getPref('mPeriod') || 'auto';
+  var reportDays = [30, 90, 180].indexOf(Number(getPref('rptDays'))) >= 0 ? Number(getPref('rptDays')) : 90; // obdobie prehľadu pre lekára   // obdobie grafu meraní (predvoľba zariadenia mPeriod)
   var hiddenAt = null;          // kedy appka odišla do pozadia (automatické zamknutie)
   var autoLocked = false;       // zamknuté automaticky: naplánované pripomienky ostávajú
   var toastTimer = null;
@@ -775,7 +789,10 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
     clip: '<path d="M21 11.5l-8.5 8.5a5 5 0 0 1-7-7L14 4.5a3.5 3.5 0 0 1 5 5L10.5 18a2 2 0 0 1-3-3L15 7.5"/>',
     edit: '<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M14 6l4 4"/>',
     trash: '<path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/>',
-    map: '<path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/>'
+    map: '<path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/>',
+    back: '<path d="M15 6l-6 6 6 6"/>',
+    share: '<circle cx="18" cy="5" r="2.5"/><circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="19" r="2.5"/><path d="M8.2 10.8l7.6-4.4M8.2 13.2l7.6 4.4"/>',
+    print: '<path d="M7 9V3h10v6"/><rect x="3" y="9" width="18" height="8" rx="2"/><path d="M7 14h10v7H7z"/>'
   };
   function icon(name) { return '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true">' + (ICON_PATHS[name] || '') + '</svg>'; }
 
@@ -2456,14 +2473,31 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
   function reportDocument(days) {
     return '<!doctype html><html lang="' + esc(I18N.info(I18N.lang()).htmlLang) + '"><head><meta charset="utf-8">' +
       '<meta name="viewport" content="width=device-width, initial-scale=1"><title>' + esc(t('rptTitle')) + '</title>' +
-      '<style>body{font-family:system-ui,sans-serif;max-width:720px;margin:24px auto;padding:0 16px;color:#111;font-size:14px}' +
+      '<style>:root{--fg:#111;--muted:#555;--line:#ccc;--card:#fff;--card-2:#f2f2f2;--accent:#1f5fbf;--danger:#b3261e;--ok:#1d7a4b;--warn:#9a6400}' +
+      '@page{size:A4;margin:14mm}.chart{width:100%;height:auto;display:block}' +
+      'body{font-family:system-ui,sans-serif;max-width:720px;margin:24px auto;padding:0 16px;color:#111;font-size:14px}' +
       'table{width:100%;border-collapse:collapse;font-size:13px}th,td{border-bottom:1px solid #ccc;text-align:left;padding:4px;vertical-align:top}' +
       'h1{font-size:20px}h2{font-size:15px;border-bottom:1px solid #999;margin:16px 0 6px}.muted{color:#555;font-size:12px}</style></head>' +
       '<body>' + buildReport(days) + '</body></html>';
   }
 
+  function reportPlugin() {
+    var C = window.Capacitor;
+    if (!(C && typeof C.isNativePlatform === 'function' && C.isNativePlatform())) return null;
+    if (C.Plugins && C.Plugins.HcReport) return C.Plugins.HcReport;
+    return typeof C.registerPlugin === 'function' ? C.registerPlugin('HcReport') : null;
+  }
+  function reportFileName() { return 'health-companion-prehlad-' + today() + '.html'; }
+  function printReport(days) {
+    var P = reportPlugin();
+    if (P) { P.print({ html: reportDocument(days), title: t('rptTitle') }).catch(function () { toast(t('printFailed')); }); return; }
+    document.getElementById('print-root').innerHTML = buildReport(days);
+    setTimeout(function () { window.print(); }, 100);
+  }
   function shareReport(days) {
-    var file = new File([reportDocument(days)], 'health-companion-prehlad-' + today() + '.html', { type: 'text/html' });
+    var P = reportPlugin();
+    if (P) { P.share({ html: reportDocument(days), fileName: reportFileName(), title: t('shareFileName') }).catch(function () { toast(t('shareFailed')); }); return; }
+    var file = new File([reportDocument(days)], reportFileName(), { type: 'text/html' });
     if (navigator.canShare && navigator.canShare({ files: [file] }) && navigator.share) {
       navigator.share({ title: t('shareFileName'), files: [file] }).catch(function () { /* zrušené používateľom */ });
     } else {
@@ -2472,24 +2506,19 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
     }
   }
 
-  function openReport() {
-    openForm(t('formReport'), [
-      { name: 'days', label: t('fPeriod'), type: 'select', options: [
-        { value: '30', label: t('period30') }, { value: '90', label: t('period90') }, { value: '180', label: t('period180') }
-      ] }
-    ], { days: '90' }, function (v) {
-      var days = Number(v.days) || 90;
-      document.getElementById('print-root').innerHTML = buildReport(days);
-      dlg.close();
-      setTimeout(function () { window.print(); }, 150);
-      return null;
-    });
-    var fa = dlgForm.querySelector('.form-actions');
-    var share = document.createElement('button');
-    share.type = 'button'; share.className = 'btn'; share.id = 'dlg-share'; share.textContent = t('shareBtn');
-    share.addEventListener('click', function () { shareReport(Number(dlgForm.elements.days.value) || 90); });
-    fa.insertBefore(share, fa.firstChild);
-  }
+  function openReport() { setView('report'); }
+
+  // Prehľad pre lekára: samostatná obrazovka (nie je v spodných záložkách).
+  views.report = function () {
+    return '<div class="report-bar">' +
+      '<button type="button" class="btn small" data-act="report-back">' + icon('back') + esc(t('tabDoctor')) + '</button>' +
+      '<div class="stack inline"><button type="button" class="btn small primary" data-act="report-share">' + icon('share') + esc(t('shareBtn')) + '</button>' +
+      '<button type="button" class="btn small" data-act="report-print">' + icon('print') + esc(t('printBtn')) + '</button></div></div>' +
+      '<div class="stack inline subtabs" role="tablist" aria-label="' + esc(t('fPeriod')) + '">' + [30, 90, 180].map(function (d) {
+        return '<button type="button" class="chip' + (d === reportDays ? ' on' : '') + '" data-act="report-days" data-key="' + d + '" role="tab" aria-selected="' + (d === reportDays) + '" title="' + esc(t('period' + d)) + '">' + esc(t('rptDaysN', { n: d })) + '</button>';
+      }).join('') + '</div>' +
+      '<article class="report-paper">' + buildReport(reportDays) + '</article>';
+  };
 
   // Príloha: otvorí sa v dialógu (fotka) alebo ako odkaz na stiahnutie (PDF).
   function openAttachment(id) {
@@ -2520,7 +2549,7 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
     main.dataset.tab = view;
     justTaken = null; // animácia „fajky“ sa spustí len raz, po zmene
     document.querySelectorAll('#tabs button').forEach(function (b) {
-      if (b.dataset.tab === view) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
+      if (b.dataset.tab === (view === 'report' ? 'doctor' : view)) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
     });
   }
 
@@ -2712,6 +2741,10 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
         showText(t('prepTitle'), HC.prepSummary(state, v, today()));
         break;
       case 'report': openReport(); break;
+      case 'report-back': setView('doctor'); break;
+      case 'report-days': reportDays = Number(el.dataset.key) || 90; setPref('rptDays', String(reportDays)); render(); break;
+      case 'report-share': shareReport(reportDays); break;
+      case 'report-print': printReport(reportDays); break;
       case 'add-question': forms.question(null); break;
       case 'edit-question': forms.question(findBy(state.questions, id)); break;
       case 'toggle-question':
@@ -2825,6 +2858,7 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
     AppP.addListener('backButton', function () {
       if (cdlg.open) { cdlg.close(); return; }
       if (dlg.open) { if (!mustUnlock) dlg.close(); return; }
+      if (view === 'report') { setView('doctor'); return; }
       if (view !== 'today') { setView('today'); return; }
       AppP.exitApp();
     });
