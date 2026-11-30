@@ -1376,10 +1376,13 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
     var rangeOnly = '<div class="chart-sub"><span class="muted">' + rangeText + '</span></div>';
     var html = '<div class="section-head"><h1>' + t('measureTitle') + '</h1><div class="stack inline">' +
       '<button type="button" class="btn icon" data-act="measure-menu" aria-label="' + esc(t('moreActions')) + '" title="' + esc(t('moreActions')) + '">' + icon('more') + '</button>' +
-      roundAdd('add-measure', t('addMeasure')) + '</div></div>';
+      (measureType === 'labs' ? roundAdd('add-lab', t('addLab')) : roundAdd('add-measure', t('addMeasure'))) + '</div></div>';
     html += '<div class="stack inline">' + Object.keys(HC.MEASURE_TYPES).map(function (k) {
       return '<button class="chip' + (k === measureType ? ' on' : '') + '" data-act="set-mtype" data-type="' + k + '">' + esc(measureLabel(k)) + '</button>';
-    }).join('') + '</div>';
+    }).join('') +
+      '<button class="chip' + (measureType === 'labs' ? ' on' : '') + '" data-act="set-mtype" data-type="labs">' + esc(t('labsTitle')) + '</button></div>';
+    // Výsledky vyšetrení: samostatný pohľad (bez grafu meraní)
+    if (measureType === 'labs') return html + labsHtml(tod);
     var mr = state.settings.measureRemind;
     if (mr && mr.on && (mr.times || []).length) {
       html += '<button type="button" class="remind-line" data-act="measure-remind">' + icon('bell') + esc(t('mRemindTitle') + ': ' + mr.times.join(', ') + ' · ' + measureLabel(mr.type)) + '</button>';
@@ -1434,8 +1437,12 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
         (fromBp ? '' : '<button class="btn small danger" data-act="del-measure" data-id="' + esc(m.id) + '">' + t('remove') + '</button>') + '</div></div></section>';
     }).join('');
 
-    // Výsledky vyšetrení
-    html += '<div class="section-head" style="margin-top:10px"><h2>' + t('labsTitle') + '</h2>' + roundAdd('add-lab', t('addLab')) + '</div>';
+    return html;
+  };
+
+  // Výsledky vyšetrení (Merania → tlačidlo Výsledky vyšetrení)
+  function labsHtml(tod) {
+    var html = '';
     if (!state.labs.length) html += '<div class="empty">' + t('labsEmpty') + '</div>';
     html += HC.labNames(state.labs).map(function (name) {
       var list = HC.labSeries(state.labs, name);
@@ -1452,7 +1459,7 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
         }).join('') + '</div></section>';
     }).join('');
     return html;
-  };
+  }
 
   // Lekár: podzáložky Návštevy · Otázky · Lekári · Prílohy
   var DOC_TABS = ['doctors', 'visits', 'questions', 'att'];
