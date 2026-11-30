@@ -202,6 +202,23 @@ label { display: flex; flex-direction: column; gap: 4px; font-size: 13px; color:
 .time-row { display: flex; align-items: center; gap: 8px; }
 .time-row input { flex: 1; }
 .time-row .x { flex: none; width: 36px; height: 36px; border: 0; border-radius: 50%; background: var(--card-2); color: var(--muted); display: grid; place-items: center; }
+.week-field { border: 0; margin: 0; padding: 0; min-width: 0; }
+.week-field legend { padding: 0; margin-bottom: 4px; font-size: 13px; color: var(--muted); font-weight: 600; }
+.week-table { width: 100%; border-collapse: separate; border-spacing: 0 4px; table-layout: fixed; }
+.week-table thead th { font-size: 12px; color: var(--muted); font-weight: 600; text-align: left; padding: 0 4px; }
+.week-table th[scope="row"] { text-align: left; font-size: 14px; font-weight: 600; padding-right: 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.week-table td { padding: 0 2px; }
+.week-table input[type="time"] { padding: 8px 4px; min-width: 0; font-size: 15px; }
+.week-table tr.off th[scope="row"] { color: var(--muted); }
+.week-table .x { width: 32px; height: 32px; border: 0; border-radius: 50%; background: var(--card-2); color: var(--muted); display: grid; place-items: center; }
+.week-table .c-day { width: 28%; } .week-table .c-x { width: 38px; }
+.week-table .d-short { display: none; }
+@media (max-width: 420px) { .week-table .c-day { width: 40px; } .week-table .d-long { display: none; } .week-table .d-short { display: inline; } }
+.week-view { border-collapse: collapse; margin-top: 6px; font-size: 14px; }
+.week-view th { text-align: left; font-weight: 600; padding: 1px 16px 1px 0; color: var(--muted); }
+.week-view td { padding: 1px 0; }
+.week-view .closed { color: var(--muted); }
+.week-view tr.today th, .week-view tr.today td { color: var(--fg); font-weight: 700; }
 .times-field .add-time { align-self: flex-start; display: inline-flex; align-items: center; gap: 6px; }
 input, select, textarea {
   background: var(--card-2); border: 1px solid var(--line); border-radius: 10px;
@@ -986,6 +1003,7 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
           list.map(function (x) { return timeRow(String(x).trim()); }).join('') + '</div>' +
           '<button type="button" class="btn small add-time" data-add-time>' + icon('plus') + ' ' + esc(t('addTime')) + '</button></fieldset>';
       }
+      else if (f.type === 'week') return weekField(f, v);
       else if (f.type === 'file') input = '<input name="' + f.name + '" type="file"' + (f.accept ? ' accept="' + esc(f.accept) + '"' : '') + (f.multiple ? ' multiple' : '') + req + '>';
       else input = '<input name="' + f.name + '" type="' + (f.type || 'text') + '" value="' + esc(v) + '"' + ph + req +
         (f.min != null ? ' min="' + f.min + '"' : '') + (f.max != null ? ' max="' + f.max + '"' : '') + (f.step ? ' step="' + f.step + '"' : '') + '>';
@@ -1005,6 +1023,48 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
     dlgForm.elements['value2'].closest('label').hidden = !two;
     dlgForm.elements['pulse'].closest('label').hidden = !two;
   }
+  // Ordinačné hodiny: pole 7 dní (0 = pondelok), každý deň { from, to } alebo null (zatvorené).
+  var DEFAULT_WEEK = [0, 1, 2, 3, 4].map(function () { return { from: '07:00', to: '14:00' }; }).concat([null, null]);
+  function dayName(i, kind) {
+    var n = new Date(2024, 0, 1 + i).toLocaleDateString(I18N.info(I18N.lang()).htmlLang, { weekday: kind || 'long' });
+    return n.charAt(0).toUpperCase() + n.slice(1);
+  }
+  function hasWeek(w) { return Array.isArray(w) && w.some(Boolean); }
+  function weekField(f, v) {
+    var wk = Array.isArray(v) && v.length === 7 ? v : DEFAULT_WEEK;
+    return '<fieldset class="week-field" name="' + f.name + '"><legend>' + esc(f.label) + '</legend><table class="week-table">' +
+      '<colgroup><col class="c-day"><col><col><col class="c-x"></colgroup>' +
+      '<thead><tr><th></th><th>' + esc(t('hoursFrom')) + '</th><th>' + esc(t('hoursTo')) + '</th><th></th></tr></thead><tbody>' +
+      wk.map(function (d, i) {
+        var nm = dayName(i);
+        return '<tr data-day="' + i + '"' + (d ? '' : ' class="off"') + '><th scope="row" title="' + esc(nm) + '"><span class="d-long">' + esc(nm) + '</span><span class="d-short">' + esc(dayName(i, 'short')) + '</span></th>' +
+          '<td><input type="time" data-w="from" value="' + esc(d && d.from || '') + '" aria-label="' + esc(nm + ' – ' + t('hoursFrom')) + '"></td>' +
+          '<td><input type="time" data-w="to" value="' + esc(d && d.to || '') + '" aria-label="' + esc(nm + ' – ' + t('hoursTo')) + '"></td>' +
+          '<td><button type="button" class="x" data-clear-day aria-label="' + esc(t('clearDay') + ': ' + nm) + '" title="' + esc(t('clearDay')) + '">' + icon('close') + '</button></td></tr>';
+      }).join('') + '</tbody></table></fieldset>';
+  }
+  function readWeek(name) {
+    return [].slice.call(dlgForm.querySelectorAll('fieldset[name="' + name + '"] tr[data-day]')).map(function (tr) {
+      var a = tr.querySelector('[data-w="from"]').value, b = tr.querySelector('[data-w="to"]').value;
+      return a || b ? { from: a, to: b } : null;
+    });
+  }
+  function weekError(w) {
+    for (var i = 0; i < 7; i++) {
+      var d = w[i];
+      if (!d) continue;
+      if (!d.from || !d.to) return t('errHoursPair', { day: dayName(i) });
+      if (d.from >= d.to) return t('errHoursOrder', { day: dayName(i) });
+    }
+    return null;
+  }
+  function weekView(w) {
+    var td = (new Date().getDay() + 6) % 7;
+    return '<table class="week-view">' + w.map(function (d, i) {
+      return '<tr' + (i === td ? ' class="today"' : '') + '><th>' + esc(dayName(i, 'short')) + '</th>' +
+        (d ? '<td>' + esc(d.from + '–' + d.to) + '</td>' : '<td class="closed">' + esc(t('closedDay')) + '</td>') + '</tr>';
+    }).join('') + '</table>';
+  }
   // Jeden riadok s časom užitia a tlačidlom na odstránenie.
   function timeRow(val) {
     return '<div class="time-row"><input type="time" value="' + esc(val || '') + '" aria-label="' + esc(t('fTimes')) + '">' +
@@ -1014,6 +1074,7 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
     var out = {};
     dlgState.spec.forEach(function (f) {
       if (f.type === 'note') return;
+      if (f.type === 'week') { out[f.name] = readWeek(f.name); return; }
       if (f.type === 'times') {
         // vyplnené časy, bez duplicít, zoradené
         var vals = [].slice.call(dlgForm.querySelectorAll('fieldset[name="' + f.name + '"] input[type="time"]'))
@@ -1443,7 +1504,7 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
     var html = '<div class="section-head"><h2>' + t('contactsTitle') + '</h2>' + roundAdd('add-contact', t('addContact')) + '</div>';
     if (!state.contacts.length) return html + '<div class="empty">' + t('contactsEmpty') + '</div>';
     return html + sortBy(state.contacts, 'name').map(function (c) {
-      var hasMore = c.phone || c.address || c.hours || c.notes;
+      var hasMore = c.phone || c.address || c.hours || c.notes || hasWeek(c.week);
       var open = !!openContacts[c.id];
       var info = '<div class="info"><strong>' + esc(c.name) + '</strong>' + (c.specialty ? '<div class="muted">' + esc(c.specialty) + '</div>' : '') + '</div>';
       var call = c.phone ? '<a class="btn small primary" data-act="noop" href="' + esc(HC.telHref(c.phone)) + '">' + icon('phone') + ' ' + t('callBtn') + '</a>' : '';
@@ -1453,7 +1514,8 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
       var body = !open ? '' :
         (c.phone ? '<div class="muted" style="margin-top:6px">' + esc(c.phone) + '</div>' : '') +
         (c.address ? '<div class="muted">' + esc(c.address) + '</div>' : '') +
-        (c.hours ? '<div class="muted">' + t('fHours') + ': ' + esc(c.hours) + '</div>' : '') +
+        (hasWeek(c.week) ? weekView(c.week) : '') +
+        (c.hours ? '<div class="muted">' + (hasWeek(c.week) ? '' : t('fHours') + ': ') + esc(c.hours) + '</div>' : '') +
         (c.notes ? '<p style="margin-top:6px">' + esc(c.notes) + '</p>' : '');
       return '<section class="card">' + head + body + '</section>';
     }).join('');
@@ -1648,7 +1710,11 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
     },
     question: function (q) {
       var isEdit = !!q;
-      var visitOptions = [{ value: '', label: t('noVisit') }].concat(sortBy(state.visits, 'date', true).map(function (v) {
+      // Len plánované návštevy (od dnes), najbližšia prvá; pri úprave ostane aj už priradená staršia.
+      var td = today();
+      var qVisits = state.visits.filter(function (v) { return v.date >= td || (isEdit && v.id === q.visitId); })
+        .sort(function (a, b) { return visitKey(a) < visitKey(b) ? -1 : visitKey(a) > visitKey(b) ? 1 : 0; });
+      var visitOptions = [{ value: '', label: t('noVisit') }].concat(qVisits.map(function (v) {
         return { value: v.id, label: visitLabel(v) };
       }));
       openForm(isEdit ? t('formQEdit') : t('formQNew'), [
@@ -1793,12 +1859,13 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
         { name: 'specialty', label: t('fSpecialty'), placeholder: t('phSpecialty') },
         { name: 'phone', label: t('fPhone'), type: 'tel' },
         { name: 'address', label: t('fAddress') },
-        { name: 'hours', label: t('fHours') },
+        { name: 'week', label: t('fHours'), type: 'week' },
+        { name: 'hours', label: t('fHoursNote'), placeholder: t('phHoursNote') },
         { name: 'notes', label: t('fNotesGeneric'), type: 'textarea' }
       ], isEdit ? c : {},
       function (v) {
-        var obj = { name: v.name, specialty: v.specialty, phone: v.phone, address: v.address, hours: v.hours, notes: v.notes };
-        var err = HC.validateContact(obj);
+        var obj = { name: v.name, specialty: v.specialty, phone: v.phone, address: v.address, week: v.week, hours: v.hours, notes: v.notes };
+        var err = HC.validateContact(obj) || weekError(obj.week);
         if (err) return err;
         var saved = isEdit ? c : Object.assign({ id: HC.newId() }, obj);
         commit(function () {
@@ -2045,6 +2112,10 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
 
   // Udalosti dialógu nastavení sú zavesené raz (delegujú sa cez dlgFields).
   dlgFields.addEventListener('click', onDataClick);
+  dlgFields.addEventListener('input', function (e) {
+    var tr = e.target.closest && e.target.closest('.week-table tr[data-day]');
+    if (tr) tr.classList.toggle('off', !tr.querySelector('[data-w="from"]').value && !tr.querySelector('[data-w="to"]').value);
+  });
   dlgFields.addEventListener('change', onDataChange);
 
   // Záloha: prílohy idú do JSON ako base64; pri zašifrovanom profile sa celá záloha zašifruje jeho heslom.
@@ -2123,6 +2194,13 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
       var inp = listEl.lastElementChild.querySelector('input');
       inp.focus();
       try { if (inp.showPicker) inp.showPicker(); } catch (er) { /* výber času sa otvorí po ťuknutí */ }
+      return;
+    }
+    var clrD = e.target.closest && e.target.closest('[data-clear-day]');
+    if (clrD) {
+      var tr = clrD.closest('tr');
+      tr.querySelectorAll('input').forEach(function (i) { i.value = ''; });
+      tr.classList.add('off');
       return;
     }
     var delT = e.target.closest && e.target.closest('[data-del-time]');
