@@ -120,7 +120,8 @@ main[data-tab="checkups"] { --sec: var(--c-checkups); }
 .card.flash { animation: flash 1.6s ease-out; }
 .stack.inline.subtabs { margin: 2px 0 4px; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; gap: 6px; }
 .subtabs::-webkit-scrollbar { display: none; }
-.subtabs .chip { flex: 1 0 auto; padding: 7px 10px; text-align: center; white-space: nowrap; }
+.subtabs .chip { flex: 1 0 auto; padding: 7px 8px; text-align: center; white-space: nowrap; }
+@media (max-width: 420px) { .stack.inline.subtabs { gap: 4px; } .subtabs .chip { padding: 7px 5px; font-size: 12.5px; } .chip .cnt { margin-left: 2px; } }
 .chip .cnt { margin-left: 4px; opacity: .85; font-weight: 600; }
 .group-title { margin: 12px 4px 0; font-size: 12px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: var(--muted); }
 .group-empty { padding: 2px 4px 6px; }
@@ -135,6 +136,10 @@ main[data-tab="checkups"] { --sec: var(--c-checkups); }
 .att-chips { margin-top: 8px; }
 .chip .ico, .badge .ico { width: 13px; height: 13px; vertical-align: -2px; margin-right: 3px; }
 .toggle-line { margin-top: 10px; }
+.filter-line { display: flex; flex-direction: row; align-items: center; text-align: left; gap: 8px; font-size: 13px; color: var(--muted); font-weight: 600; margin: 2px 0 8px; }
+.filter-line select { flex: 1; min-width: 0; width: auto; padding: 7px 10px; font-size: 14px; }
+.q-actions { margin-top: 6px; }
+.card .form-actions .btn { display: inline-flex; align-items: center; gap: 6px; }
 @keyframes flash { 0%, 40% { box-shadow: 0 0 0 3px var(--sec, var(--accent)); } 100% { box-shadow: 0 0 0 3px transparent; } }
 .stack { display: flex; flex-direction: column; gap: 8px; }
 .stack.inline { flex-direction: row; gap: 6px; flex-wrap: wrap; }
@@ -1450,33 +1455,32 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
   };
 
   // Lekár: podzáložky Návštevy · Otázky · Lekári · Prílohy
-  var DOC_TABS = ['visits', 'questions', 'doctors', 'att'];
+  var DOC_TABS = ['doctors', 'visits', 'questions', 'att'];
   var docTab = DOC_TABS.indexOf(getPref('docTab')) >= 0 ? getPref('docTab') : 'visits';
   var openVisits = {};       // rozbalené absolvované návštevy
   var openContacts = {};     // rozbalené detaily lekárov
   var showAllPast = false;   // zobraziť aj staršie absolvované návštevy
   var showAnswered = false;  // zobraziť zodpovedané otázky
   var PAST_LIMIT = 5;
-  function moreBtn(kind, id) {
-    return '<button type="button" class="btn icon slim" data-act="item-menu" data-kind="' + kind + '" data-id="' + esc(id) + '" aria-label="' + esc(t('moreActions')) + '" title="' + esc(t('moreActions')) + '">' + icon('more') + '</button>';
-  }
+  var qFilter = '', attFilter = '';  // filter podľa návštevy ('' = všetky, '__none' = bez návštevy)
   function visitAtts(v) { return state.attachments.filter(function (x) { return x.visitId === v.id; }); }
   function visitQs(v) { return state.questions.filter(function (q) { return !q.done && q.visitId === v.id; }); }
   function pastVisits() {
     var td = today();
     return state.visits.filter(function (v) { return v.date < td; }).sort(function (x, y) { return visitKey(x) < visitKey(y) ? 1 : visitKey(x) > visitKey(y) ? -1 : 0; });
   }
+  function editDelBtns(kind, id) {
+    return '<button class="btn small" data-act="edit-' + kind + '" data-id="' + esc(id) + '">' + t('edit') + '</button>' +
+      '<button class="btn small danger" data-act="del-' + kind + '" data-id="' + esc(id) + '">' + t('remove') + '</button>';
+  }
   function visitCard(v, planned) {
     var open = planned || !!openVisits[v.id];
-    var atts = visitAtts(v), qs = visitQs(v);
-    var badges = (qs.length ? '<span class="badge">' + esc(t('questionsShort', { n: qs.length })) + '</span>' : '') +
-      (atts.length ? '<span class="badge">' + icon('clip') + atts.length + '</span>' : '');
     var info = '<div class="info"><strong>' + esc(v.doctor || v.specialty) + '</strong>' + (v.specialty && v.doctor ? ' <span class="muted">(' + esc(v.specialty) + ')</span>' : '') +
       '<div class="muted">' + fmtDate(v.date) + (v.time ? ' · ' + esc(v.time) : '') + (!open && (v.diagnosis || v.reason) ? ' · ' + esc(v.diagnosis || v.reason) : '') + '</div></div>';
     var head = planned
-      ? '<div class="row">' + info + '<div class="stack inline">' + badges + moreBtn('visit', v.id) + '</div></div>'
+      ? '<div class="row">' + info + '</div>'
       : '<div class="row link fold' + (open ? ' open' : '') + '" data-act="toggle-visit" data-id="' + esc(v.id) + '" role="button" tabindex="0" aria-expanded="' + open + '">' +
-        info + '<span class="go">' + badges + moreBtn('visit', v.id) + icon('chevron') + '</span></div>';
+        info + '<span class="go">' + icon('chevron') + '</span></div>';
     var body = !open ? '' :
       (v.reason ? '<p style="margin-top:6px"><strong>' + t('reasonLabel') + '</strong> ' + esc(v.reason) + '</p>' : '') +
       (v.diagnosis ? '<p><strong>' + t('diagnosisLabel') + '</strong> ' + esc(v.diagnosis) + '</p>' : '') +
@@ -1484,10 +1488,11 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
       (v.nextVisit ? '<div class="row" style="margin-top:6px"><span class="badge">' + esc(t('nextVisitBadge', { date: nextVisitText(v) })) +
         (nextVisitCreated(v) ? ' · ' + t('nextVisitDone') : '') + '</span>' + (nextVisitCreated(v) ? '' : createVisitBtn(v)) + '</div>' : '') +
       (v.notes ? '<p class="muted" style="margin-top:6px">' + esc(v.notes) + '</p>' : '') +
-      (atts.length ? '<div class="stack inline att-chips">' + atts.map(function (x) {
-        return '<button type="button" class="chip" data-act="open-att" data-id="' + esc(x.id) + '">' + icon('clip') + esc(x.name) + '</button>';
-      }).join('') + '</div>' : '') +
-      (planned ? '<div class="form-actions" style="margin-top:8px"><button class="btn small primary" data-act="prep-visit" data-id="' + esc(v.id) + '">' + t('prepVisit') + '</button></div>' : '');
+      '<div class="form-actions" style="margin-top:10px">' +
+        (planned ? '<button class="btn small primary" data-act="prep-visit" data-id="' + esc(v.id) + '">' + t('prepVisit') + '</button>' : '') +
+        '<button class="btn small" data-act="visit-questions" data-id="' + esc(v.id) + '">' + t('docTabQuestions') + '</button>' +
+        '<button class="btn small" data-act="visit-atts" data-id="' + esc(v.id) + '">' + icon('clip') + t('attTitle') + '</button>' +
+        editDelBtns('visit', v.id) + '</div>';
     return '<section class="card" id="visit-' + esc(v.id) + '">' + head + body + '</section>';
   }
   function docVisits() {
@@ -1505,19 +1510,38 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
     }
     return html;
   }
+  // Filter podľa návštevy (Otázky, Prílohy).
+  function visitFilterSel(kind, cur) {
+    var vs = state.visits.slice().sort(function (x, y) { return visitKey(x) < visitKey(y) ? 1 : visitKey(x) > visitKey(y) ? -1 : 0; });
+    return '<label class="filter-line">' + esc(t('filterVisit')) + '<select data-change="' + kind + '">' +
+      '<option value="">' + esc(t('filterAll')) + '</option>' +
+      '<option value="__none"' + (cur === '__none' ? ' selected' : '') + '>' + esc(t('noVisit')) + '</option>' +
+      vs.map(function (v) { return '<option value="' + esc(v.id) + '"' + (cur === v.id ? ' selected' : '') + '>' + esc(visitLabel(v)) + '</option>'; }).join('') +
+      '</select></label>';
+  }
+  function matchVisit(x, f) {
+    if (!f) return true;
+    if (f === '__none') return !x.visitId || !findBy(state.visits, x.visitId);
+    return x.visitId === f;
+  }
+  function validFilter(f) { return !f || f === '__none' || findBy(state.visits, f) ? f : ''; }
   function questionLine(q) {
     var v = findBy(state.visits, q.visitId);
     return '<div class="question-line"><button class="check' + (q.done ? ' on' : '') + '" data-act="toggle-question" data-id="' + esc(q.id) + '" aria-pressed="' + !!q.done + '" aria-label="' + t('markQuestionDone') + '">' + (q.done ? CHECK_SVG : '') + '</button>' +
-      '<div class="info q-edit" data-act="edit-question" data-id="' + esc(q.id) + '" role="button" tabindex="0" title="' + esc(t('edit')) + '" style="' + (q.done ? 'color:var(--muted);text-decoration:line-through' : '') + '">' + esc(q.text) +
+      '<div class="info"><div style="' + (q.done ? 'color:var(--muted);text-decoration:line-through' : '') + '">' + esc(q.text) + '</div>' +
       (v ? '<div class="muted">' + t('visitWord') + ' ' + esc(visitLabel(v)) + '</div>' : '') +
-      (q.answer ? '<div class="muted">' + t('answerWord') + ' ' + esc(q.answer) + '</div>' : '') + '</div>' +
-      moreBtn('question', q.id) + '</div>';
+      (q.answer ? '<div class="muted">' + t('answerWord') + ' ' + esc(q.answer) + '</div>' : '') +
+      '<div class="form-actions q-actions">' + editDelBtns('question', q.id) + '</div></div></div>';
   }
   function docQuestions() {
     var html = '<div class="section-head"><h2>' + t('questionsTitle') + '</h2><div class="stack inline"><button class="btn small" data-act="copy-questions">' + t('copy') + '</button>' + roundAdd('add-question', t('addQuestion')) + '</div></div>';
     if (!state.questions.length) return html + '<div class="empty">' + t('questionsEmpty') + '</div>';
-    var open = state.questions.filter(function (q) { return !q.done; });
-    var done = state.questions.filter(function (q) { return q.done; });
+    qFilter = validFilter(qFilter);
+    html += visitFilterSel('qfilter', qFilter);
+    var list = state.questions.filter(function (q) { return matchVisit(q, qFilter); });
+    if (!list.length) return html + '<div class="empty">' + t('filterEmpty') + '</div>';
+    var open = list.filter(function (q) { return !q.done; });
+    var done = list.filter(function (q) { return q.done; });
     if (open.length) html += '<section class="card">' + open.map(questionLine).join('') + '</section>';
     if (done.length) {
       html += '<section class="card"><div class="row link fold' + (showAnswered ? ' open' : '') + '" data-act="toggle-answered" role="button" tabindex="0" aria-expanded="' + showAnswered + '">' +
@@ -1531,29 +1555,35 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
     if (!state.contacts.length) return html + '<div class="empty">' + t('contactsEmpty') + '</div>';
     return html + sortBy(state.contacts, 'name').map(function (c) {
       var hasMore = c.phone || c.address || c.hours || c.notes || hasWeek(c.week);
-      var open = !!openContacts[c.id];
+      var open = !hasMore || !!openContacts[c.id];
       var info = '<div class="info"><strong>' + esc(c.name) + '</strong>' + (c.specialty ? '<div class="muted">' + esc(c.specialty) + '</div>' : '') + '</div>';
-      var call = c.phone ? '<a class="btn small primary" data-act="noop" href="' + esc(HC.telHref(c.phone)) + '">' + icon('phone') + ' ' + t('callBtn') + '</a>' : '';
       var head = hasMore
-        ? '<div class="row link fold' + (open ? ' open' : '') + '" data-act="toggle-contact" data-id="' + esc(c.id) + '" role="button" tabindex="0" aria-expanded="' + open + '">' + info + '<span class="go">' + call + moreBtn('contact', c.id) + icon('chevron') + '</span></div>'
-        : '<div class="row">' + info + '<div class="stack inline">' + call + moreBtn('contact', c.id) + '</div></div>';
+        ? '<div class="row link fold' + (open ? ' open' : '') + '" data-act="toggle-contact" data-id="' + esc(c.id) + '" role="button" tabindex="0" aria-expanded="' + open + '">' + info + '<span class="go">' + icon('chevron') + '</span></div>'
+        : '<div class="row">' + info + '</div>';
       var body = !open ? '' :
         (c.phone ? '<div class="muted" style="margin-top:6px">' + esc(c.phone) + '</div>' : '') +
         (c.address ? '<div class="addr-line"><span class="muted">' + esc(c.address) + '</span><a class="btn small" data-act="noop" href="' + esc(mapHref(c.address)) + '" target="_blank" rel="noopener" title="' + esc(t('mapTitle')) + '">' + icon('map') + ' ' + t('mapBtn') + '</a></div>' : '') +
         (hasWeek(c.week) ? weekView(c.week) : '') +
         (c.hours ? '<div class="muted">' + (hasWeek(c.week) ? '' : t('fHours') + ': ') + esc(c.hours) + '</div>' : '') +
-        (c.notes ? '<p style="margin-top:6px">' + esc(c.notes) + '</p>' : '');
+        (c.notes ? '<p style="margin-top:6px">' + esc(c.notes) + '</p>' : '') +
+        '<div class="form-actions" style="margin-top:10px">' +
+          (c.phone ? '<a class="btn small primary" data-act="noop" href="' + esc(HC.telHref(c.phone)) + '">' + icon('phone') + t('callBtn') + '</a>' : '') +
+          editDelBtns('contact', c.id) + '</div>';
       return '<section class="card">' + head + body + '</section>';
     }).join('');
   }
   function docAtts() {
     var html = '<div class="section-head"><h2>' + t('attTitle') + '</h2>' + roundAdd('add-att', t('addAtt')) + '</div>';
-    var atts = sortBy(state.attachments, 'date', true);
-    if (!atts.length) return html + '<div class="empty">' + t('attEmpty') + '</div>';
+    if (!state.attachments.length) return html + '<div class="empty">' + t('attEmpty') + '</div>';
+    attFilter = validFilter(attFilter);
+    html += visitFilterSel('afilter', attFilter);
+    var atts = sortBy(state.attachments, 'date', true).filter(function (x) { return matchVisit(x, attFilter); });
+    if (!atts.length) return html + '<div class="empty">' + t('filterEmpty') + '</div>';
     return html + atts.map(function (x) {
       var v = findBy(state.visits, x.visitId);
-      return '<section class="card"><div class="row"><div class="info"><strong>' + esc(x.name) + '</strong><div class="muted">' + fmtDate(x.date) + (v ? ' · ' + esc(visitLabel(v)) : '') + ' · ' + Math.round((x.size || 0) / 1024) + ' kB</div></div>' +
-        '<div class="stack inline"><button class="btn small" data-act="open-att" data-id="' + esc(x.id) + '">' + t('attOpen') + '</button>' + moreBtn('att', x.id) + '</div></div></section>';
+      return '<section class="card"><div class="info"><strong>' + esc(x.name) + '</strong><div class="muted">' + fmtDate(x.date) + (v ? ' · ' + esc(visitLabel(v)) : '') + ' · ' + Math.round((x.size || 0) / 1024) + ' kB</div></div>' +
+        '<div class="form-actions" style="margin-top:8px"><button class="btn small primary" data-act="open-att" data-id="' + esc(x.id) + '">' + t('attOpen') + '</button>' +
+        '<button class="btn small danger" data-act="del-att" data-id="' + esc(x.id) + '">' + t('remove') + '</button></div></section>';
     }).join('');
   }
   views.doctor = function () {
@@ -1734,11 +1764,11 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
       });
       visitCtx = { v0: v0 };
     },
-    question: function (q) {
+    question: function (q, preVisit) {
       var isEdit = !!q;
       // Len plánované návštevy (od dnes), najbližšia prvá; pri úprave ostane aj už priradená staršia.
       var td = today();
-      var qVisits = state.visits.filter(function (v) { return v.date >= td || (isEdit && v.id === q.visitId); })
+      var qVisits = state.visits.filter(function (v) { return v.date >= td || (isEdit && v.id === q.visitId) || (preVisit && v.id === preVisit); })
         .sort(function (a, b) { return visitKey(a) < visitKey(b) ? -1 : visitKey(a) > visitKey(b) ? 1 : 0; });
       var visitOptions = [{ value: '', label: t('noVisit') }].concat(qVisits.map(function (v) {
         return { value: v.id, label: visitLabel(v) };
@@ -1748,7 +1778,7 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
         { name: 'visitId', label: t('fQVisit'), type: 'select', options: visitOptions },
         { name: 'answer', label: t('fAnswer'), type: 'textarea' },
         { name: 'done', label: t('fDoneQ'), type: 'checkbox' }
-      ], isEdit ? q : {},
+      ], isEdit ? q : { visitId: preVisit || '' },
       function (v) {
         if (!v.text) return t('errQuestionEmpty');
         var obj = { text: v.text, visitId: v.visitId || null, answer: v.answer, done: !!v.done };
@@ -1905,7 +1935,7 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
         return null;
       });
     },
-    attachment: function () {
+    attachment: function (preVisit) {
       var visitOptions = [{ value: '', label: t('noVisit') }].concat(sortBy(state.visits, 'date', true).map(function (v) {
         return { value: v.id, label: visitLabel(v) };
       }));
@@ -1913,7 +1943,7 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
         { name: 'file', label: t('fAttFile'), type: 'file', accept: 'image/*,application/pdf', required: true },
         { name: 'name', label: t('fAttName') },
         { name: 'visitId', label: t('fQVisit'), type: 'select', options: visitOptions }
-      ], {}, function (v) {
+      ], { visitId: preVisit || '' }, function (v) {
         if (!v.file) return t('errAttFile');
         var err = HC.validateFile(v.file.type, v.file.size);
         if (err) return err;
@@ -2570,6 +2600,8 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
   }
   // Zmena výberu v obsahu záložky (obdobie grafu).
   document.getElementById('view').addEventListener('change', function (e) {
+    if (e.target.dataset && e.target.dataset.change === 'qfilter') { qFilter = e.target.value; render(); return; }
+    if (e.target.dataset && e.target.dataset.change === 'afilter') { attFilter = e.target.value; render(); return; }
     if (e.target.dataset && e.target.dataset.change === 'mperiod') {
       measurePeriod = e.target.value; setPref('mPeriod', measurePeriod); render();
     }
@@ -2674,7 +2706,7 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
       case 'edit-contact': forms.contact(findBy(state.contacts, id)); break;
       case 'del-contact':
         confirmDelete(t('confirmDeleteContact')).then(function (ok) { if (ok) commit(function () { state.contacts = removeBy(state.contacts, id); }); }); break;
-      case 'add-att': forms.attachment(); break;
+      case 'add-att': forms.attachment(view === 'doctor' && docTab === 'att' && attFilter !== '__none' ? attFilter : ''); break;
       case 'open-att': openAttachment(id); break;
       case 'del-att':
         confirmDelete(t('confirmDeleteAtt')).then(function (ok) {
@@ -2696,22 +2728,16 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
           });
         }); break;
       case 'doc-tab':
-        docTab = el.dataset.key; setPref('docTab', docTab); render(); window.scrollTo(0, 0); break;
+        docTab = el.dataset.key; setPref('docTab', docTab); qFilter = ''; attFilter = ''; render(); window.scrollTo(0, 0); break;
+      case 'visit-questions':
+        docTab = 'questions'; setPref('docTab', docTab); qFilter = id; setView('doctor'); break;
+      case 'visit-atts':
+        docTab = 'att'; setPref('docTab', docTab); attFilter = id; setView('doctor'); break;
       case 'toggle-visit': openVisits[id] = !openVisits[id]; render(); break;
       case 'toggle-contact': openContacts[id] = !openContacts[id]; render(); break;
       case 'toggle-answered': showAnswered = !showAnswered; render(); break;
       case 'show-older': showAllPast = true; render(); break;
       case 'noop': break; // odkaz (napr. Zavolať) – nech neklikne na rozbaľovací riadok
-      case 'item-menu':
-        var kind = el.dataset.kind;
-        var obj = findBy(kind === 'visit' ? state.visits : kind === 'contact' ? state.contacts : kind === 'question' ? state.questions : state.attachments, id);
-        if (!obj) break;
-        var title = kind === 'visit' ? visitLabel(obj) : kind === 'question' ? (obj.text.length > 60 ? obj.text.slice(0, 57) + '…' : obj.text) : obj.name;
-        var items = [];
-        if (kind !== 'att') items.push({ ico: 'edit', label: t('edit'), run: function () { handleAct('edit-' + kind, id); } });
-        items.push({ ico: 'trash', label: t('remove'), cls: 'danger', run: function () { dlg.close(); handleAct('del-' + kind, id); } });
-        openSheet(title, items);
-        break;
       case 'open-visit':
         docTab = 'visits'; setPref('docTab', 'visits');
         v = findBy(state.visits, id);
@@ -2745,7 +2771,7 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
       case 'report-days': reportDays = Number(el.dataset.key) || 90; setPref('rptDays', String(reportDays)); render(); break;
       case 'report-share': shareReport(reportDays); break;
       case 'report-print': printReport(reportDays); break;
-      case 'add-question': forms.question(null); break;
+      case 'add-question': forms.question(null, view === 'doctor' && docTab === 'questions' && qFilter !== '__none' ? qFilter : ''); break;
       case 'edit-question': forms.question(findBy(state.questions, id)); break;
       case 'toggle-question':
         q = findBy(state.questions, id); commit(function () { q.done = !q.done; }); break;
