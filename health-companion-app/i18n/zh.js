@@ -178,6 +178,8 @@ HCI18N.add('zh', {
   phCName: "例如：王医生、中心药房",
   fPhone: "电话",
   fAddress: "地址",
+  mapBtn: "地图",
+  mapTitle: "在地图上显示诊所地址",
   fHours: "营业时间",
   fHoursNote: "营业时间备注",
   phHoursNote: "例如：午休 11:30–12:00，抽血至 9:00",

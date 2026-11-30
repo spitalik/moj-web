@@ -178,6 +178,8 @@ HCI18N.add('ja', {
   phCName: "例: 山田医師、中央薬局",
   fPhone: "電話番号",
   fAddress: "住所",
+  mapBtn: "地図",
+  mapTitle: "診療所の住所を地図で表示",
   fHours: "診療時間",
   fHoursNote: "診療時間のメモ",
   phHoursNote: "例：昼休み 11:30–12:00、採血は9:00まで",

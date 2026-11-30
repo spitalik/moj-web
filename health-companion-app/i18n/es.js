@@ -178,6 +178,8 @@ HCI18N.add('es', {
   phCName: "p. ej. Dr. García, Farmacia Centro",
   fPhone: "Teléfono",
   fAddress: "Dirección",
+  mapBtn: "Mapa",
+  mapTitle: "Ver la dirección de la consulta en el mapa",
   fHours: "Horario de atención",
   fHoursNote: "Nota sobre el horario",
   phHoursNote: "p. ej. comida 11:30–12:00, análisis hasta las 9:00",

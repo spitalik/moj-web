@@ -178,6 +178,8 @@ HCI18N.add('it', {
   phCName: "es. Dott. Rossi, Farmacia Centrale",
   fPhone: "Telefono",
   fAddress: "Indirizzo",
+  mapBtn: "Mappa",
+  mapTitle: "Mostra l’indirizzo dello studio sulla mappa",
   fHours: "Orari di apertura",
   fHoursNote: "Nota sugli orari",
   phHoursNote: "es. pausa 11:30–12:00, prelievi fino alle 9:00",

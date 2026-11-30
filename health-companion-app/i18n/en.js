@@ -178,6 +178,8 @@ HCI18N.add('en', {
   phCName: "e.g. Dr. Novak, Central Pharmacy",
   fPhone: "Phone",
   fAddress: "Address",
+  mapBtn: "Map",
+  mapTitle: "Show the practice address on a map",
   fHours: "Opening hours",
   fHoursNote: "Note on opening hours",
   phHoursNote: "e.g. lunch 11:30–12:00, blood tests until 9:00",

@@ -178,6 +178,8 @@ HCI18N.add('pt', {
   phCName: "ex.: Dr. Silva, Farmácia Central",
   fPhone: "Telefone",
   fAddress: "Endereço",
+  mapBtn: "Mapa",
+  mapTitle: "Ver o endereço do consultório no mapa",
   fHours: "Horário de atendimento",
   fHoursNote: "Nota sobre o horário",
   phHoursNote: "ex.: almoço 11:30–12:00, coletas até 9:00",

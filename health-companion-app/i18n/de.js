@@ -178,6 +178,8 @@ HCI18N.add('de', {
   phCName: "z. B. Dr. Müller, Zentral-Apotheke",
   fPhone: "Telefon",
   fAddress: "Adresse",
+  mapBtn: "Karte",
+  mapTitle: "Praxisadresse auf der Karte anzeigen",
   fHours: "Sprechzeiten",
   fHoursNote: "Hinweis zu den Sprechzeiten",
   phHoursNote: "z. B. Mittag 11:30–12:00, Blutabnahme bis 9:00",

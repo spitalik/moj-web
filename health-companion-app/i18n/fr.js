@@ -178,6 +178,8 @@ HCI18N.add('fr', {
   phCName: "ex. : Dr Martin, Pharmacie du Centre",
   fPhone: "Téléphone",
   fAddress: "Adresse",
+  mapBtn: "Carte",
+  mapTitle: "Afficher l’adresse du cabinet sur la carte",
   fHours: "Horaires d’ouverture",
   fHoursNote: "Remarque sur les horaires",
   phHoursNote: "ex. : pause 11h30–12h00, prises de sang jusqu’à 9h00",

@@ -178,6 +178,8 @@ HCI18N.add('tr', {
   phCName: "ör. Dr. Yılmaz, Merkez Eczanesi",
   fPhone: "Telefon",
   fAddress: "Adres",
+  mapBtn: "Harita",
+  mapTitle: "Muayenehane adresini haritada göster",
   fHours: "Çalışma saatleri",
   fHoursNote: "Çalışma saatleri notu",
   phHoursNote: "örn. öğle arası 11:30–12:00, kan alma 9:00’a kadar",

@@ -178,6 +178,8 @@ HCI18N.add('sk', {
   phCName: "napr. MUDr. Nováková, Lekáreň Centrum",
   fPhone: "Telefón",
   fAddress: "Adresa",
+  mapBtn: "Mapa",
+  mapTitle: "Zobraziť adresu ordinácie na mape",
   fHours: "Ordinačné hodiny",
   fHoursNote: "Poznámka k ordinačným hodinám",
   phHoursNote: "napr. obed 11:30–12:00, odbery do 9:00",

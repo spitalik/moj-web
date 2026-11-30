@@ -178,6 +178,8 @@ HCI18N.add('ko', {
   phCName: "예: 김 의사, 중앙약국",
   fPhone: "전화",
   fAddress: "주소",
+  mapBtn: "지도",
+  mapTitle: "병원 주소를 지도에서 보기",
   fHours: "진료 시간",
   fHoursNote: "진료 시간 메모",
   phHoursNote: "예: 점심 11:30–12:00, 채혈 9:00까지",
