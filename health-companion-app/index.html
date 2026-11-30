@@ -118,6 +118,23 @@ main[data-tab="checkups"] { --sec: var(--c-checkups); }
 .row.link .go { display: flex; align-items: center; gap: 6px; flex: none; }
 .row.link .go > .ico { width: 18px; height: 18px; color: var(--muted); }
 .card.flash { animation: flash 1.6s ease-out; }
+.stack.inline.subtabs { margin: 2px 0 4px; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; gap: 6px; }
+.subtabs::-webkit-scrollbar { display: none; }
+.subtabs .chip { flex: 1 0 auto; padding: 7px 10px; text-align: center; white-space: nowrap; }
+.chip .cnt { margin-left: 4px; opacity: .8; font-weight: 700; }
+.group-title { margin: 12px 4px 0; font-size: 12px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: var(--muted); }
+.group-empty { padding: 2px 4px 6px; }
+.row > .info { flex: 1; min-width: 0; }
+.row.fold .info .muted { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.row.fold > .go > .ico { transition: transform .15s; transform: rotate(90deg); }
+.row.fold.open > .go > .ico { transform: rotate(-90deg); }
+.btn.icon.slim { width: 34px; min-height: 34px; height: 34px; }
+.go .btn.icon.slim > .ico, .stack .btn.icon.slim > .ico { width: 18px; height: 18px; color: inherit; }
+.q-edit { cursor: pointer; border-radius: 8px; }
+.q-edit:focus-visible { outline: 2px solid var(--accent); }
+.att-chips { margin-top: 8px; }
+.chip .ico, .badge .ico { width: 13px; height: 13px; vertical-align: -2px; margin-right: 3px; }
+.toggle-line { margin-top: 10px; }
 @keyframes flash { 0%, 40% { box-shadow: 0 0 0 3px var(--sec, var(--accent)); } 100% { box-shadow: 0 0 0 3px transparent; } }
 .stack { display: flex; flex-direction: column; gap: 8px; }
 .stack.inline { flex-direction: row; gap: 6px; flex-wrap: wrap; }
@@ -735,7 +752,10 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
     pill: '<rect x="3" y="9" width="18" height="6" rx="3" transform="rotate(-45 12 12)"/><path d="M8.5 8.5l7 7"/>',
     globe: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/>',
     backup: '<path d="M4 7v10a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7"/><path d="M12 3v10M8 9l4 4 4-4"/>',
-    chevron: '<path d="M9 6l6 6-6 6"/>'
+    chevron: '<path d="M9 6l6 6-6 6"/>',
+    clip: '<path d="M21 11.5l-8.5 8.5a5 5 0 0 1-7-7L14 4.5a3.5 3.5 0 0 1 5 5L10.5 18a2 2 0 0 1-3-3L15 7.5"/>',
+    edit: '<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M14 6l4 4"/>',
+    trash: '<path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/>'
   };
   function icon(name) { return '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true">' + (ICON_PATHS[name] || '') + '</svg>'; }
 
@@ -1342,57 +1362,121 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
     return html;
   };
 
-  // Lekár: otázky, návštevy, kontakty, prílohy, prehľad
-  views.doctor = function () {
-    var html = '<div class="section-head"><h1>' + t('tabDoctor') + '</h1><button class="btn small" data-act="report">' + t('report') + '</button></div>';
-    html += '<div class="section-head"><h2>' + t('questionsTitle') + '</h2><div class="stack inline"><button class="btn small" data-act="copy-questions">' + t('copy') + '</button>' + roundAdd('add-question', t('addQuestion')) + '</div></div><section class="card">';
-    if (!state.questions.length) html += '<p class="muted">' + t('questionsEmpty') + '</p>';
-    html += state.questions.map(function (q) {
-      var v = findBy(state.visits, q.visitId);
-      return '<div class="question-line"><button class="check' + (q.done ? ' on' : '') + '" data-act="toggle-question" data-id="' + esc(q.id) + '" aria-pressed="' + !!q.done + '" aria-label="' + t('markQuestionDone') + '">' + (q.done ? CHECK_SVG : '') + '</button>' +
-        '<div class="info" style="' + (q.done ? 'color:var(--muted);text-decoration:line-through' : '') + '">' + esc(q.text) +
-        (v ? '<div class="muted">' + t('visitWord') + ' ' + esc(visitLabel(v)) + '</div>' : '') +
-        (q.answer ? '<div class="muted">' + t('answerWord') + ' ' + esc(q.answer) + '</div>' : '') + '</div>' +
-        '<div class="stack"><button class="btn small" data-act="edit-question" data-id="' + esc(q.id) + '">' + t('edit') + '</button><button class="btn small danger" data-act="del-question" data-id="' + esc(q.id) + '">' + t('remove') + '</button></div></div>';
-    }).join('');
-    html += '</section>';
-
-    html += '<div class="section-head"><h2>' + t('visitsTitle') + '</h2>' + roundAdd('add-visit', t('addVisit')) + '</div>';
-    var visits = state.visits.slice().sort(function (a, b) { return visitKey(a) < visitKey(b) ? 1 : visitKey(a) > visitKey(b) ? -1 : 0; });
-    if (!visits.length) html += '<div class="empty">' + t('visitsEmpty') + '</div>';
-    html += visits.map(function (v) {
-      return '<section class="card" id="visit-' + esc(v.id) + '"><div class="row"><div><strong>' + esc(v.doctor || v.specialty) + '</strong>' + (v.specialty && v.doctor ? ' <span class="muted">(' + esc(v.specialty) + ')</span>' : '') + '<div class="muted">' + fmtDate(v.date) + (v.time ? ' · ' + esc(v.time) : '') + '</div></div></div>' +
-        (v.reason ? '<p style="margin-top:6px"><strong>' + t('reasonLabel') + '</strong> ' + esc(v.reason) + '</p>' : '') +
-        (v.diagnosis ? '<p><strong>' + t('diagnosisLabel') + '</strong> ' + esc(v.diagnosis) + '</p>' : '') +
-        (v.prescriptions ? '<p><strong>' + t('prescribedLabel') + '</strong> ' + esc(v.prescriptions) + '</p>' : '') +
-        (v.nextVisit ? '<div class="row" style="margin-top:6px"><span class="badge">' + esc(t('nextVisitBadge', { date: nextVisitText(v) })) +
-          (nextVisitCreated(v) ? ' · ' + t('nextVisitDone') : '') + '</span>' + (nextVisitCreated(v) ? '' : createVisitBtn(v)) + '</div>' : '') +
-        (v.notes ? '<p class="muted" style="margin-top:6px">' + esc(v.notes) + '</p>' : '') +
-        '<div class="form-actions" style="margin-top:8px"><button class="btn small" data-act="prep-visit" data-id="' + esc(v.id) + '">' + t('prepVisit') + '</button><button class="btn small" data-act="edit-visit" data-id="' + esc(v.id) + '">' + t('edit') + '</button><button class="btn small danger" data-act="del-visit" data-id="' + esc(v.id) + '">' + t('remove') + '</button></div></section>';
-    }).join('');
-
-    // Kontakty
-    html += '<div class="section-head"><h2>' + t('contactsTitle') + '</h2>' + roundAdd('add-contact', t('addContact')) + '</div>';
-    if (!state.contacts.length) html += '<div class="empty">' + t('contactsEmpty') + '</div>';
-    html += sortBy(state.contacts, 'name').map(function (c) {
-      return '<section class="card"><div class="row"><div><strong>' + esc(c.name) + '</strong>' + (c.specialty ? ' <span class="muted">(' + esc(c.specialty) + ')</span>' : '') + '</div>' +
-        (c.phone ? '<a class="btn small primary" href="' + esc(HC.telHref(c.phone)) + '">' + icon('phone') + ' ' + t('callBtn') + '</a>' : '') + '</div>' +
-        (c.phone ? '<div class="muted" style="margin-top:4px">' + esc(c.phone) + '</div>' : '') +
+  // Lekár: podzáložky Návštevy · Otázky · Lekári · Prílohy
+  var DOC_TABS = ['visits', 'questions', 'doctors', 'att'];
+  var docTab = DOC_TABS.indexOf(getPref('docTab')) >= 0 ? getPref('docTab') : 'visits';
+  var openVisits = {};       // rozbalené absolvované návštevy
+  var openContacts = {};     // rozbalené detaily lekárov
+  var showAllPast = false;   // zobraziť aj staršie absolvované návštevy
+  var showAnswered = false;  // zobraziť zodpovedané otázky
+  var PAST_LIMIT = 5;
+  function moreBtn(kind, id) {
+    return '<button type="button" class="btn icon slim" data-act="item-menu" data-kind="' + kind + '" data-id="' + esc(id) + '" aria-label="' + esc(t('moreActions')) + '" title="' + esc(t('moreActions')) + '">' + icon('more') + '</button>';
+  }
+  function visitAtts(v) { return state.attachments.filter(function (x) { return x.visitId === v.id; }); }
+  function visitQs(v) { return state.questions.filter(function (q) { return !q.done && q.visitId === v.id; }); }
+  function pastVisits() {
+    var td = today();
+    return state.visits.filter(function (v) { return v.date < td; }).sort(function (x, y) { return visitKey(x) < visitKey(y) ? 1 : visitKey(x) > visitKey(y) ? -1 : 0; });
+  }
+  function visitCard(v, planned) {
+    var open = planned || !!openVisits[v.id];
+    var atts = visitAtts(v), qs = visitQs(v);
+    var badges = (qs.length ? '<span class="badge">' + esc(t('questionsShort', { n: qs.length })) + '</span>' : '') +
+      (atts.length ? '<span class="badge">' + icon('clip') + atts.length + '</span>' : '');
+    var info = '<div class="info"><strong>' + esc(v.doctor || v.specialty) + '</strong>' + (v.specialty && v.doctor ? ' <span class="muted">(' + esc(v.specialty) + ')</span>' : '') +
+      '<div class="muted">' + fmtDate(v.date) + (v.time ? ' · ' + esc(v.time) : '') + (!open && (v.diagnosis || v.reason) ? ' · ' + esc(v.diagnosis || v.reason) : '') + '</div></div>';
+    var head = planned
+      ? '<div class="row">' + info + '<div class="stack inline">' + badges + moreBtn('visit', v.id) + '</div></div>'
+      : '<div class="row link fold' + (open ? ' open' : '') + '" data-act="toggle-visit" data-id="' + esc(v.id) + '" role="button" tabindex="0" aria-expanded="' + open + '">' +
+        info + '<span class="go">' + badges + moreBtn('visit', v.id) + icon('chevron') + '</span></div>';
+    var body = !open ? '' :
+      (v.reason ? '<p style="margin-top:6px"><strong>' + t('reasonLabel') + '</strong> ' + esc(v.reason) + '</p>' : '') +
+      (v.diagnosis ? '<p><strong>' + t('diagnosisLabel') + '</strong> ' + esc(v.diagnosis) + '</p>' : '') +
+      (v.prescriptions ? '<p><strong>' + t('prescribedLabel') + '</strong> ' + esc(v.prescriptions) + '</p>' : '') +
+      (v.nextVisit ? '<div class="row" style="margin-top:6px"><span class="badge">' + esc(t('nextVisitBadge', { date: nextVisitText(v) })) +
+        (nextVisitCreated(v) ? ' · ' + t('nextVisitDone') : '') + '</span>' + (nextVisitCreated(v) ? '' : createVisitBtn(v)) + '</div>' : '') +
+      (v.notes ? '<p class="muted" style="margin-top:6px">' + esc(v.notes) + '</p>' : '') +
+      (atts.length ? '<div class="stack inline att-chips">' + atts.map(function (x) {
+        return '<button type="button" class="chip" data-act="open-att" data-id="' + esc(x.id) + '">' + icon('clip') + esc(x.name) + '</button>';
+      }).join('') + '</div>' : '') +
+      (planned ? '<div class="form-actions" style="margin-top:8px"><button class="btn small primary" data-act="prep-visit" data-id="' + esc(v.id) + '">' + t('prepVisit') + '</button></div>' : '');
+    return '<section class="card" id="visit-' + esc(v.id) + '">' + head + body + '</section>';
+  }
+  function docVisits() {
+    var td = today();
+    var html = '<div class="section-head"><h2>' + t('visitsTitle') + '</h2>' + roundAdd('add-visit', t('addVisit')) + '</div>';
+    if (!state.visits.length) return html + '<div class="empty">' + t('visitsEmpty') + '</div>';
+    var planned = state.visits.filter(function (v) { return v.date >= td; }).sort(function (x, y) { return visitKey(x) < visitKey(y) ? -1 : visitKey(x) > visitKey(y) ? 1 : 0; });
+    var past = pastVisits();
+    html += '<h3 class="group-title">' + t('visitsPlanned') + '</h3>';
+    html += planned.length ? planned.map(function (v) { return visitCard(v, true); }).join('') : '<p class="muted group-empty">' + t('visitsPlannedEmpty') + '</p>';
+    if (past.length) {
+      var shown = showAllPast ? past : past.slice(0, PAST_LIMIT);
+      html += '<h3 class="group-title">' + t('visitsPast') + '</h3>' + shown.map(function (v) { return visitCard(v, false); }).join('');
+      if (past.length > shown.length) html += '<button type="button" class="btn block" data-act="show-older">' + esc(t('showOlder', { n: past.length - shown.length })) + '</button>';
+    }
+    return html;
+  }
+  function questionLine(q) {
+    var v = findBy(state.visits, q.visitId);
+    return '<div class="question-line"><button class="check' + (q.done ? ' on' : '') + '" data-act="toggle-question" data-id="' + esc(q.id) + '" aria-pressed="' + !!q.done + '" aria-label="' + t('markQuestionDone') + '">' + (q.done ? CHECK_SVG : '') + '</button>' +
+      '<div class="info q-edit" data-act="edit-question" data-id="' + esc(q.id) + '" role="button" tabindex="0" title="' + esc(t('edit')) + '" style="' + (q.done ? 'color:var(--muted);text-decoration:line-through' : '') + '">' + esc(q.text) +
+      (v ? '<div class="muted">' + t('visitWord') + ' ' + esc(visitLabel(v)) + '</div>' : '') +
+      (q.answer ? '<div class="muted">' + t('answerWord') + ' ' + esc(q.answer) + '</div>' : '') + '</div>' +
+      moreBtn('question', q.id) + '</div>';
+  }
+  function docQuestions() {
+    var html = '<div class="section-head"><h2>' + t('questionsTitle') + '</h2><div class="stack inline"><button class="btn small" data-act="copy-questions">' + t('copy') + '</button>' + roundAdd('add-question', t('addQuestion')) + '</div></div>';
+    if (!state.questions.length) return html + '<div class="empty">' + t('questionsEmpty') + '</div>';
+    var open = state.questions.filter(function (q) { return !q.done; });
+    var done = state.questions.filter(function (q) { return q.done; });
+    if (open.length) html += '<section class="card">' + open.map(questionLine).join('') + '</section>';
+    if (done.length) {
+      html += '<section class="card"><div class="row link fold' + (showAnswered ? ' open' : '') + '" data-act="toggle-answered" role="button" tabindex="0" aria-expanded="' + showAnswered + '">' +
+        '<div class="info"><strong>' + esc(t('answeredTitle', { n: done.length })) + '</strong></div><span class="go">' + icon('chevron') + '</span></div>' +
+        (showAnswered ? '<div class="toggle-line">' + done.map(questionLine).join('') + '</div>' : '') + '</section>';
+    }
+    return html;
+  }
+  function docDoctors() {
+    var html = '<div class="section-head"><h2>' + t('contactsTitle') + '</h2>' + roundAdd('add-contact', t('addContact')) + '</div>';
+    if (!state.contacts.length) return html + '<div class="empty">' + t('contactsEmpty') + '</div>';
+    return html + sortBy(state.contacts, 'name').map(function (c) {
+      var hasMore = c.phone || c.address || c.hours || c.notes;
+      var open = !!openContacts[c.id];
+      var info = '<div class="info"><strong>' + esc(c.name) + '</strong>' + (c.specialty ? '<div class="muted">' + esc(c.specialty) + '</div>' : '') + '</div>';
+      var call = c.phone ? '<a class="btn small primary" data-act="noop" href="' + esc(HC.telHref(c.phone)) + '">' + icon('phone') + ' ' + t('callBtn') + '</a>' : '';
+      var head = hasMore
+        ? '<div class="row link fold' + (open ? ' open' : '') + '" data-act="toggle-contact" data-id="' + esc(c.id) + '" role="button" tabindex="0" aria-expanded="' + open + '">' + info + '<span class="go">' + call + moreBtn('contact', c.id) + icon('chevron') + '</span></div>'
+        : '<div class="row">' + info + '<div class="stack inline">' + call + moreBtn('contact', c.id) + '</div></div>';
+      var body = !open ? '' :
+        (c.phone ? '<div class="muted" style="margin-top:6px">' + esc(c.phone) + '</div>' : '') +
         (c.address ? '<div class="muted">' + esc(c.address) + '</div>' : '') +
         (c.hours ? '<div class="muted">' + t('fHours') + ': ' + esc(c.hours) + '</div>' : '') +
-        (c.notes ? '<p style="margin-top:6px">' + esc(c.notes) + '</p>' : '') +
-        '<div class="form-actions" style="margin-top:8px"><button class="btn small" data-act="edit-contact" data-id="' + esc(c.id) + '">' + t('edit') + '</button><button class="btn small danger" data-act="del-contact" data-id="' + esc(c.id) + '">' + t('remove') + '</button></div></section>';
+        (c.notes ? '<p style="margin-top:6px">' + esc(c.notes) + '</p>' : '');
+      return '<section class="card">' + head + body + '</section>';
     }).join('');
-
-    // Prílohy
-    html += '<div class="section-head"><h2>' + t('attTitle') + '</h2>' + roundAdd('add-att', t('addAtt')) + '</div>';
+  }
+  function docAtts() {
+    var html = '<div class="section-head"><h2>' + t('attTitle') + '</h2>' + roundAdd('add-att', t('addAtt')) + '</div>';
     var atts = sortBy(state.attachments, 'date', true);
-    if (!atts.length) html += '<div class="empty">' + t('attEmpty') + '</div>';
-    html += atts.map(function (a) {
-      var v = findBy(state.visits, a.visitId);
-      return '<section class="card"><div class="row"><div><strong>' + esc(a.name) + '</strong><div class="muted">' + fmtDate(a.date) + (v ? ' · ' + esc(visitLabel(v)) : '') + ' · ' + Math.round((a.size || 0) / 1024) + ' kB</div></div>' +
-        '<div class="stack inline"><button class="btn small" data-act="open-att" data-id="' + esc(a.id) + '">' + t('attOpen') + '</button><button class="btn small danger" data-act="del-att" data-id="' + esc(a.id) + '">' + t('remove') + '</button></div></div></section>';
+    if (!atts.length) return html + '<div class="empty">' + t('attEmpty') + '</div>';
+    return html + atts.map(function (x) {
+      var v = findBy(state.visits, x.visitId);
+      return '<section class="card"><div class="row"><div class="info"><strong>' + esc(x.name) + '</strong><div class="muted">' + fmtDate(x.date) + (v ? ' · ' + esc(visitLabel(v)) : '') + ' · ' + Math.round((x.size || 0) / 1024) + ' kB</div></div>' +
+        '<div class="stack inline"><button class="btn small" data-act="open-att" data-id="' + esc(x.id) + '">' + t('attOpen') + '</button>' + moreBtn('att', x.id) + '</div></div></section>';
     }).join('');
+  }
+  views.doctor = function () {
+    var counts = { visits: state.visits.length, questions: state.questions.filter(function (q) { return !q.done; }).length, doctors: state.contacts.length, att: state.attachments.length };
+    var labels = { visits: t('docTabVisits'), questions: t('docTabQuestions'), doctors: t('docTabDoctors'), att: t('attTitle') };
+    var html = '<div class="section-head"><h1>' + t('tabDoctor') + '</h1><button class="btn small" data-act="report">' + t('report') + '</button></div>';
+    html += '<div class="stack inline subtabs" role="tablist">' + DOC_TABS.map(function (k) {
+      return '<button type="button" class="chip' + (k === docTab ? ' on' : '') + '" data-act="doc-tab" data-key="' + k + '" role="tab" aria-selected="' + (k === docTab) + '">' + esc(labels[k]) +
+        (counts[k] ? '<span class="cnt">' + counts[k] + '</span>' : '') + '</button>';
+    }).join('') + '</div>';
+    html += docTab === 'questions' ? docQuestions() : docTab === 'doctors' ? docDoctors() : docTab === 'att' ? docAtts() : docVisits();
     return html;
   };
 
@@ -2344,7 +2428,7 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
     sheetItems = items;
     document.getElementById('dlg-title').textContent = title;
     dlgFields.innerHTML = '<div class="sheet-list">' + items.map(function (it, i) {
-      return '<button type="button" class="btn block" data-sheet="' + i + '">' + icon(it.ico) + esc(it.label) + '</button>';
+      return '<button type="button" class="btn block' + (it.cls ? ' ' + it.cls : '') + '" data-sheet="' + i + '">' + icon(it.ico) + esc(it.label) + '</button>';
     }).join('') + '</div>';
     dlgErr.hidden = true;
     setDlgMode(false);
@@ -2372,8 +2456,9 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
 
   document.getElementById('view').addEventListener('click', function (e) {
     var el = e.target.closest('[data-act]');
-    if (!el) return;
-    var act = el.dataset.act, id = el.dataset.id;
+    if (el) handleAct(el.dataset.act, el.dataset.id, el);
+  });
+  function handleAct(act, id, el) {
     var m, s, p, v, q, c, added;
     switch (act) {
       case 'toggle-dose':
@@ -2476,7 +2561,30 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
             state.attachments.forEach(function (x) { if (x.visitId === id) x.visitId = null; });
           });
         }); break;
+      case 'doc-tab':
+        docTab = el.dataset.key; setPref('docTab', docTab); render(); window.scrollTo(0, 0); break;
+      case 'toggle-visit': openVisits[id] = !openVisits[id]; render(); break;
+      case 'toggle-contact': openContacts[id] = !openContacts[id]; render(); break;
+      case 'toggle-answered': showAnswered = !showAnswered; render(); break;
+      case 'show-older': showAllPast = true; render(); break;
+      case 'noop': break; // odkaz (napr. Zavolať) – nech neklikne na rozbaľovací riadok
+      case 'item-menu':
+        var kind = el.dataset.kind;
+        var obj = findBy(kind === 'visit' ? state.visits : kind === 'contact' ? state.contacts : kind === 'question' ? state.questions : state.attachments, id);
+        if (!obj) break;
+        var title = kind === 'visit' ? visitLabel(obj) : kind === 'question' ? (obj.text.length > 60 ? obj.text.slice(0, 57) + '…' : obj.text) : obj.name;
+        var items = [];
+        if (kind !== 'att') items.push({ ico: 'edit', label: t('edit'), run: function () { handleAct('edit-' + kind, id); } });
+        items.push({ ico: 'trash', label: t('remove'), cls: 'danger', run: function () { dlg.close(); handleAct('del-' + kind, id); } });
+        openSheet(title, items);
+        break;
       case 'open-visit':
+        docTab = 'visits'; setPref('docTab', 'visits');
+        v = findBy(state.visits, id);
+        if (v && v.date < today()) {
+          openVisits[id] = true;
+          if (pastVisits().indexOf(v) >= PAST_LIMIT) showAllPast = true;
+        }
         setView('doctor');
         var card = document.getElementById('visit-' + id);
         if (card) {
@@ -2525,7 +2633,7 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
       case 'del-checkup':
         confirmDelete(t('confirmDeleteCheckup')).then(function (ok) { if (ok) commit(function () { state.checkups = removeBy(state.checkups, id); }); }); break;
     }
-  });
+  }
 
   // ---------- Natívne pripomienky (Capacitor): systémové budíky aj so zamknutou obrazovkou ----------
   var NATIVE = !!(window.Capacitor && typeof window.Capacitor.isNativePlatform === 'function' && window.Capacitor.isNativePlatform());
