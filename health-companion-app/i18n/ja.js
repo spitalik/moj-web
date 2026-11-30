@@ -437,6 +437,8 @@ HCI18N.add('ja', {
   showOlder: "以前の通院を表示 ({n})",
   answeredTitle: "回答済み ({n})",
   questionsShort: "質問: {n}",
+  fVisitFiles: "添付を追加（写真またはPDF、最大5 MB）",
+  visitAttsNote: "添付済み: {list}",
   nextVisitDone: "登録済み",
   nextVisitCreatedToast: "{date} の通院を登録しました。受診後に追記してください。",
   formQNew: '医師への新しい質問',

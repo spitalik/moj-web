@@ -437,6 +437,8 @@ HCI18N.add('zh', {
   showOlder: "显示更早的 ({n})",
   answeredTitle: "已回答 ({n})",
   questionsShort: "问题：{n}",
+  fVisitFiles: "添加附件（照片或PDF，最大5 MB）",
+  visitAttsNote: "已附加：{list}",
   nextVisitDone: "已创建",
   nextVisitCreatedToast: "已创建 {date} 的就诊，就诊后请补充内容。",
   formQNew: '新增向医生提出的问题',

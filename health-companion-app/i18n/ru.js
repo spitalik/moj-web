@@ -437,6 +437,8 @@ HCI18N.add('ru', {
   showOlder: "Показать более ранние ({n})",
   answeredTitle: "Отвеченные ({n})",
   questionsShort: "Вопросы: {n}",
+  fVisitFiles: "Добавить вложения (фото или PDF, до 5 МБ)",
+  visitAttsNote: "Вложения: {list}",
   nextVisitDone: "создан",
   nextVisitCreatedToast: "Визит {date} создан. Дополните его после приёма.",
   formQNew: 'Новый вопрос врачу',

@@ -437,6 +437,8 @@ HCI18N.add('fr', {
   showOlder: "Afficher les plus anciennes ({n})",
   answeredTitle: "Répondues ({n})",
   questionsShort: "Questions : {n}",
+  fVisitFiles: "Ajouter des pièces jointes (photo ou PDF, 5 Mo max.)",
+  visitAttsNote: "Pièces jointes : {list}",
   nextVisitDone: "créée",
   nextVisitCreatedToast: "Visite du {date} créée. Complétez-la après la visite.",
   formQNew: 'Nouvelle question pour le médecin',

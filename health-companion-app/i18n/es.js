@@ -437,6 +437,8 @@ HCI18N.add('es', {
   showOlder: "Mostrar anteriores ({n})",
   answeredTitle: "Respondidas ({n})",
   questionsShort: "Preguntas: {n}",
+  fVisitFiles: "Añadir adjuntos (foto o PDF, máx. 5 MB)",
+  visitAttsNote: "Adjuntos: {list}",
   nextVisitDone: "creada",
   nextVisitCreatedToast: "Visita del {date} creada. Complétela después de la visita.",
   formQNew: 'Nueva pregunta para el médico',

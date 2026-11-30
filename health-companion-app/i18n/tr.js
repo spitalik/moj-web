@@ -437,6 +437,8 @@ HCI18N.add('tr', {
   showOlder: "Eskileri göster ({n})",
   answeredTitle: "Yanıtlanan ({n})",
   questionsShort: "Sorular: {n}",
+  fVisitFiles: "Ek ekle (fotoğraf veya PDF, en fazla 5 MB)",
+  visitAttsNote: "Ekli: {list}",
   nextVisitDone: "oluşturuldu",
   nextVisitCreatedToast: "{date} ziyareti oluşturuldu. Ziyaretten sonra doldurun.",
   formQNew: 'Doktora yeni soru',

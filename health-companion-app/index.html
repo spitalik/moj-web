@@ -121,7 +121,7 @@ main[data-tab="checkups"] { --sec: var(--c-checkups); }
 .stack.inline.subtabs { margin: 2px 0 4px; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; gap: 6px; }
 .subtabs::-webkit-scrollbar { display: none; }
 .subtabs .chip { flex: 1 0 auto; padding: 7px 10px; text-align: center; white-space: nowrap; }
-.chip .cnt { margin-left: 4px; opacity: .8; font-weight: 700; }
+.chip .cnt { margin-left: 4px; opacity: .85; font-weight: 600; }
 .group-title { margin: 12px 4px 0; font-size: 12px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: var(--muted); }
 .group-empty { padding: 2px 4px 6px; }
 .row > .info { flex: 1; min-width: 0; }
@@ -986,7 +986,7 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
           list.map(function (x) { return timeRow(String(x).trim()); }).join('') + '</div>' +
           '<button type="button" class="btn small add-time" data-add-time>' + icon('plus') + ' ' + esc(t('addTime')) + '</button></fieldset>';
       }
-      else if (f.type === 'file') input = '<input name="' + f.name + '" type="file"' + (f.accept ? ' accept="' + esc(f.accept) + '"' : '') + req + '>';
+      else if (f.type === 'file') input = '<input name="' + f.name + '" type="file"' + (f.accept ? ' accept="' + esc(f.accept) + '"' : '') + (f.multiple ? ' multiple' : '') + req + '>';
       else input = '<input name="' + f.name + '" type="' + (f.type || 'text') + '" value="' + esc(v) + '"' + ph + req +
         (f.min != null ? ' min="' + f.min + '"' : '') + (f.max != null ? ' max="' + f.max + '"' : '') + (f.step ? ' step="' + f.step + '"' : '') + '>';
       return '<label>' + esc(f.label) + input + '</label>';
@@ -1023,7 +1023,7 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
       }
       var el = dlgForm.elements[f.name];
       if (!el) return;
-      if (f.type === 'file') out[f.name] = el.files && el.files[0] ? el.files[0] : null;
+      if (f.type === 'file') out[f.name] = f.multiple ? Array.prototype.slice.call(el.files || []) : (el.files && el.files[0] ? el.files[0] : null);
       else out[f.name] = f.type === 'checkbox' ? el.checked : (typeof el.value === 'string' ? el.value.trim() : el.value);
     });
     return out;
@@ -1474,7 +1474,7 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
     var html = '<div class="section-head"><h1>' + t('tabDoctor') + '</h1><button class="btn small" data-act="report">' + t('report') + '</button></div>';
     html += '<div class="stack inline subtabs" role="tablist">' + DOC_TABS.map(function (k) {
       return '<button type="button" class="chip' + (k === docTab ? ' on' : '') + '" data-act="doc-tab" data-key="' + k + '" role="tab" aria-selected="' + (k === docTab) + '">' + esc(labels[k]) +
-        (counts[k] ? '<span class="cnt">' + counts[k] + '</span>' : '') + '</button>';
+        (counts[k] ? '<span class="cnt">(' + counts[k] + ')</span>' : '') + '</button>';
     }).join('') + '</div>';
     html += docTab === 'questions' ? docQuestions() : docTab === 'doctors' ? docDoctors() : docTab === 'att' ? docAtts() : docVisits();
     return html;
@@ -1609,7 +1609,9 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
         { name: 'nextVisit', label: t('fNextVisit'), type: 'date' },
         { name: 'nextVisitTime', label: t('fNextVisitTime'), type: 'time' },
         { name: 'notes', label: t('fNotesGeneric'), type: 'textarea' }
-      ], Object.assign({}, base, { contactId: cur || '' }),
+      ].concat(isEdit && visitAtts(v0).length ? [{ name: '_atts', type: 'note', label: t('visitAttsNote', { list: visitAtts(v0).map(function (x) { return x.name; }).join(', ') }) }] : [])
+       .concat([{ name: 'files', label: t('fVisitFiles'), type: 'file', accept: 'image/*,application/pdf', multiple: true }]),
+      Object.assign({}, base, { contactId: cur || '' }),
       function (v) {
         if (!v.contactId || v.contactId === '__new') return t('errPickDoctor');
         var c = v.contactId === '__keep' ? null : findBy(state.contacts, v.contactId);
@@ -1620,11 +1622,27 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
         };
         var err = HC.validateVisit(obj);
         if (err) return err;
-        commit(function () {
-          if (isEdit) Object.assign(v0, obj);
-          else state.visits.push(Object.assign({ id: HC.newId() }, obj));
-        });
-        return null;
+        var files = v.files || [];
+        for (var i = 0; i < files.length; i++) { var fe = HC.validateFile(files[i].type, files[i].size); if (fe) return files[i].name + ': ' + fe; }
+        // Najprv sa uložia súbory, potom návšteva aj prílohy naraz (pri chybe sa návšteva nezaloží dvakrát).
+        var vid = isEdit ? v0.id : HC.newId();
+        var added = [];
+        return files.reduce(function (p, f) {
+          return p.then(function () {
+            var aid = HC.newId();
+            return f.arrayBuffer().then(function (buf) { return saveAttachmentFile(aid, f.type, buf); }).then(function () {
+              added.push({ id: aid, name: f.name, mime: f.type, size: f.size, date: today(), visitId: vid });
+            });
+          });
+        }, Promise.resolve()).then(function () {
+          commit(function () {
+            if (isEdit) Object.assign(v0, obj);
+            else state.visits.push(Object.assign({ id: vid }, obj));
+            added.forEach(function (x) { state.attachments.push(x); });
+          });
+          if (added.length) toast(t('attSaved'));
+          return null;
+        }, function () { return t('errAttStore'); });
       });
       visitCtx = { v0: v0 };
     },

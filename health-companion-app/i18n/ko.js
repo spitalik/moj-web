@@ -437,6 +437,8 @@ HCI18N.add('ko', {
   showOlder: "이전 방문 보기 ({n})",
   answeredTitle: "답변됨 ({n})",
   questionsShort: "질문: {n}",
+  fVisitFiles: "첨부 추가 (사진 또는 PDF, 최대 5MB)",
+  visitAttsNote: "첨부됨: {list}",
   nextVisitDone: "생성됨",
   nextVisitCreatedToast: "{date} 방문을 만들었습니다. 방문 후 내용을 채우세요.",
   formQNew: '의사에게 할 새 질문',

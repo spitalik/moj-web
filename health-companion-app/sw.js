@@ -1,6 +1,6 @@
 /* Service worker Health Companion: offline režim a inštalovateľnosť.
    Pri zmene súborov zvýš verziu CACHE, inak si používatelia načítajú starú verziu. */
-const CACHE = 'health-companion-e81049a5';
+const CACHE = 'health-companion-ad988a82';
 const ASSETS = [
   './',
   './index.html',
