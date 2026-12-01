@@ -454,8 +454,6 @@ HCI18N.add('pt', {
   filterVisit: "Consulta",
   filterAll: "Todas",
   filterEmpty: "Não há nada para a consulta selecionada.",
-  fVisitFiles: "Adicionar anexos (foto ou PDF, máx. 5 MB)",
-  visitAttsNote: "Anexados: {list}",
   nextVisitDone: "criada",
   nextVisitCreatedToast: "Consulta de {date} criada. Complete-a depois da consulta.",
   formQNew: 'Nova pergunta para o médico',

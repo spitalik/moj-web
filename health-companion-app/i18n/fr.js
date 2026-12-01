@@ -454,8 +454,6 @@ HCI18N.add('fr', {
   filterVisit: "Visite",
   filterAll: "Toutes",
   filterEmpty: "Rien ici pour la visite sélectionnée.",
-  fVisitFiles: "Ajouter des pièces jointes (photo ou PDF, 5 Mo max.)",
-  visitAttsNote: "Pièces jointes : {list}",
   nextVisitDone: "créée",
   nextVisitCreatedToast: "Visite du {date} créée. Complétez-la après la visite.",
   formQNew: 'Nouvelle question pour le médecin',

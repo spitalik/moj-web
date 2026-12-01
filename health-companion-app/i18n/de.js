@@ -454,8 +454,6 @@ HCI18N.add('de', {
   filterVisit: "Besuch",
   filterAll: "Alle",
   filterEmpty: "Für den gewählten Besuch gibt es hier nichts.",
-  fVisitFiles: "Anhänge hinzufügen (Foto oder PDF, max. 5 MB)",
-  visitAttsNote: "Angehängt: {list}",
   nextVisitDone: "angelegt",
   nextVisitCreatedToast: "Besuch am {date} angelegt. Ergänzen Sie ihn nach dem Besuch.",
   formQNew: 'Neue Frage an den Arzt',

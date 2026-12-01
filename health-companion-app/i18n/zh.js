@@ -454,8 +454,6 @@ HCI18N.add('zh', {
   filterVisit: "就诊",
   filterAll: "全部",
   filterEmpty: "所选就诊没有内容。",
-  fVisitFiles: "添加附件（照片或PDF，最大5 MB）",
-  visitAttsNote: "已附加：{list}",
   nextVisitDone: "已创建",
   nextVisitCreatedToast: "已创建 {date} 的就诊，就诊后请补充内容。",
   formQNew: '新增向医生提出的问题',

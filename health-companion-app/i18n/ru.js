@@ -454,8 +454,6 @@ HCI18N.add('ru', {
   filterVisit: "Визит",
   filterAll: "Все",
   filterEmpty: "Для выбранного визита ничего нет.",
-  fVisitFiles: "Добавить вложения (фото или PDF, до 5 МБ)",
-  visitAttsNote: "Вложения: {list}",
   nextVisitDone: "создан",
   nextVisitCreatedToast: "Визит {date} создан. Дополните его после приёма.",
   formQNew: 'Новый вопрос врачу',

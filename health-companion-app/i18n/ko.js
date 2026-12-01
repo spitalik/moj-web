@@ -454,8 +454,6 @@ HCI18N.add('ko', {
   filterVisit: "방문",
   filterAll: "전체",
   filterEmpty: "선택한 방문에 해당하는 항목이 없습니다.",
-  fVisitFiles: "첨부 추가 (사진 또는 PDF, 최대 5MB)",
-  visitAttsNote: "첨부됨: {list}",
   nextVisitDone: "생성됨",
   nextVisitCreatedToast: "{date} 방문을 만들었습니다. 방문 후 내용을 채우세요.",
   formQNew: '의사에게 할 새 질문',

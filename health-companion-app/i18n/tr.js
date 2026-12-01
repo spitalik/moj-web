@@ -454,8 +454,6 @@ HCI18N.add('tr', {
   filterVisit: "Ziyaret",
   filterAll: "Tümü",
   filterEmpty: "Seçilen ziyaret için kayıt yok.",
-  fVisitFiles: "Ek ekle (fotoğraf veya PDF, en fazla 5 MB)",
-  visitAttsNote: "Ekli: {list}",
   nextVisitDone: "oluşturuldu",
   nextVisitCreatedToast: "{date} ziyareti oluşturuldu. Ziyaretten sonra doldurun.",
   formQNew: 'Doktora yeni soru',

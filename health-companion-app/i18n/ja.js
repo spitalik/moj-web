@@ -454,8 +454,6 @@ HCI18N.add('ja', {
   filterVisit: "通院",
   filterAll: "すべて",
   filterEmpty: "選択した通院の項目はありません。",
-  fVisitFiles: "添付を追加（写真またはPDF、最大5 MB）",
-  visitAttsNote: "添付済み: {list}",
   nextVisitDone: "登録済み",
   nextVisitCreatedToast: "{date} の通院を登録しました。受診後に追記してください。",
   formQNew: '医師への新しい質問',

@@ -454,8 +454,6 @@ HCI18N.add('en', {
   filterVisit: "Visit",
   filterAll: "All",
   filterEmpty: "Nothing here for the selected visit.",
-  fVisitFiles: "Add attachments (photo or PDF, max 5 MB)",
-  visitAttsNote: "Attached: {list}",
   nextVisitDone: "created",
   nextVisitCreatedToast: "Visit on {date} created. Fill it in after the visit.",
   formQNew: 'New question for the doctor',

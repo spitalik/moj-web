@@ -1497,8 +1497,8 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
       (v.notes ? '<p class="muted" style="margin-top:6px">' + esc(v.notes) + '</p>' : '') +
       '<div class="form-actions" style="margin-top:10px">' +
         (planned ? '<button class="btn small primary" data-act="prep-visit" data-id="' + esc(v.id) + '">' + t('prepVisit') + '</button>' : '') +
-        '<button class="btn small" data-act="visit-questions" data-id="' + esc(v.id) + '">' + t('docTabQuestions') + '</button>' +
-        '<button class="btn small" data-act="visit-atts" data-id="' + esc(v.id) + '">' + icon('clip') + t('attTitle') + '</button>' +
+        '<button class="btn small" data-act="visit-questions" data-id="' + esc(v.id) + '">' + t('docTabQuestions') + ' (' + state.questions.filter(function (q) { return q.visitId === v.id; }).length + ')</button>' +
+        '<button class="btn small" data-act="visit-atts" data-id="' + esc(v.id) + '">' + icon('clip') + t('attTitle') + ' (' + visitAtts(v).length + ')</button>' +
         editDelBtns('visit', v.id) + '</div>';
     return '<section class="card" id="visit-' + esc(v.id) + '">' + head + body + '</section>';
   }
@@ -1734,9 +1734,7 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
         { name: 'nextVisit', label: t('fNextVisit'), type: 'date' },
         { name: 'nextVisitTime', label: t('fNextVisitTime'), type: 'time' },
         { name: 'notes', label: t('fNotesGeneric'), type: 'textarea' }
-      ].concat(isEdit && visitAtts(v0).length ? [{ name: '_atts', type: 'note', label: t('visitAttsNote', { list: visitAtts(v0).map(function (x) { return x.name; }).join(', ') }) }] : [])
-       .concat([{ name: 'files', label: t('fVisitFiles'), type: 'file', accept: 'image/*,application/pdf', multiple: true }]),
-      Object.assign({}, base, { contactId: cur || '' }),
+      ], Object.assign({}, base, { contactId: cur || '' }),
       function (v) {
         if (!v.contactId || v.contactId === '__new') return t('errPickDoctor');
         var c = v.contactId === '__keep' ? null : findBy(state.contacts, v.contactId);
@@ -1747,27 +1745,11 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
         };
         var err = HC.validateVisit(obj);
         if (err) return err;
-        var files = v.files || [];
-        for (var i = 0; i < files.length; i++) { var fe = HC.validateFile(files[i].type, files[i].size); if (fe) return files[i].name + ': ' + fe; }
-        // Najprv sa uložia súbory, potom návšteva aj prílohy naraz (pri chybe sa návšteva nezaloží dvakrát).
-        var vid = isEdit ? v0.id : HC.newId();
-        var added = [];
-        return files.reduce(function (p, f) {
-          return p.then(function () {
-            var aid = HC.newId();
-            return f.arrayBuffer().then(function (buf) { return saveAttachmentFile(aid, f.type, buf); }).then(function () {
-              added.push({ id: aid, name: f.name, mime: f.type, size: f.size, date: today(), visitId: vid });
-            });
-          });
-        }, Promise.resolve()).then(function () {
-          commit(function () {
-            if (isEdit) Object.assign(v0, obj);
-            else state.visits.push(Object.assign({ id: vid }, obj));
-            added.forEach(function (x) { state.attachments.push(x); });
-          });
-          if (added.length) toast(t('attSaved'));
-          return null;
-        }, function () { return t('errAttStore'); });
+        commit(function () {
+          if (isEdit) Object.assign(v0, obj);
+          else state.visits.push(Object.assign({ id: HC.newId() }, obj));
+        });
+        return null;
       });
       visitCtx = { v0: v0 };
     },

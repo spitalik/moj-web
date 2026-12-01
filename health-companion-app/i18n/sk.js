@@ -454,8 +454,6 @@ HCI18N.add('sk', {
   filterVisit: "Návšteva",
   filterAll: "Všetky",
   filterEmpty: "Pre vybranú návštevu tu nič nie je.",
-  fVisitFiles: "Pridať prílohy (fotka alebo PDF, najviac 5 MB)",
-  visitAttsNote: "Priložené: {list}",
   nextVisitDone: "založená",
   nextVisitCreatedToast: "Návšteva {date} je založená. Po návšteve ju doplňte.",
   formQNew: 'Nová otázka pre lekára',

@@ -454,8 +454,6 @@ HCI18N.add('it', {
   filterVisit: "Visita",
   filterAll: "Tutte",
   filterEmpty: "Niente per la visita selezionata.",
-  fVisitFiles: "Aggiungi allegati (foto o PDF, max 5 MB)",
-  visitAttsNote: "Allegati: {list}",
   nextVisitDone: "creata",
   nextVisitCreatedToast: "Visita del {date} creata. Completala dopo la visita.",
   formQNew: 'Nuova domanda per il medico',
