@@ -1536,6 +1536,18 @@ async function asyncTests() {
     }
   });
 
+  await at('hlavička: nastavenia vľavo, vpravo „i“ s popisom aplikácie', async () => {
+    const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
+    const bar = html.slice(html.indexOf('<header class="appbar">'), html.indexOf('</header>'));
+    assert.ok(bar.indexOf('data-act="settings"') < bar.indexOf('class="brand"') && bar.indexOf('class="brand"') < bar.indexOf('data-act="about"'), 'poradie v hlavičke: nastavenia – názov – i');
+    click({ act: 'about' });
+    const s = sheet();
+    assert.ok(s.includes('O aplikácii') && s.includes('Sleep Detective') && s.includes('Ako to funguje') && s.includes('Nočný záznam'), 'popis aplikácie: nadpisy');
+    ['Dnes', 'Záznam', 'Spis', 'Experimenty'].forEach(t => assert.ok(s.includes('<b>' + t + '</b>'), 'popis záložky ' + t));
+    assert.ok(s.includes('data-act="privacy"') && s.includes('nie je zdravotnícka pomôcka'), 'popis aplikácie: súkromie a upozornenie');
+    click({ act: 'close' });
+  });
+
   await at('texty v nastaveniach zodpovedajú správaniu appky', async () => {
     store['sleepDetective.settings.v1'] = JSON.stringify({ autoOn: true, soundAudio: true, soundFull: true, fullKeepDays: 3, recNotice: true });
     new Function(script)();

@@ -529,7 +529,8 @@
           const icons = n.f ? FACTORS.filter(F => n.f[F.k]).map(F => '<span title="' + F.name + '">' + F.icon + "</span>").join(" ") : "";
           what = !n.f ? '<span class="muted">' + L("noEvening") + "</span>" : (icons || '<span class="muted">' + L("nothingSpecial") + "</span>");
         }
-        if (s) what += '<span class="hist-sound small muted"><span aria-hidden="true">🎙️ </span>' + soundLine(s) + "</span>";
+        if (s) what += '<span class="hist-sound small muted">' + (s.snoreMin ? L("snoreMinLine", { m: s.snoreMin }) : L("noSnore")) + "</span>" +
+          '<span class="hist-sound small muted">' + Ln("pl.sounds", s.noise) + "</span>";
         const act = n ? 'data-act="nightDetail" data-date="' + d + '"' : 'data-act="soundReport" data-key="' + d + '"';
         h += '<button class="hist-row" type="button" ' + act + '><span class="muted">' + short(d) + '</span><span class="hist-what">' + what + "</span>" +
           '<span class="small" style="text-align:right">' + (n ? L("unitMin", { n: n.latency }) + " · " + n.quality + "/5" : '<span class="t-lamp">→</span>') + "</span></button>";
@@ -939,6 +940,21 @@
       "<li>" + L("pHowLong3") + "</li></ul></div>";
     h += '<div class="card"><h3>' + L("pOptionsTitle") + '</h3><p class="small">' + L("pOptions") + "</p></div>";
     h += '<div class="card"><h3>' + L("pLicTitle") + '</h3><p class="small">' + L("pLic") + "</p></div>";
+    h += '<p class="small muted" style="text-align:center">' + L("notMedical") + "</p></div>";
+    showSheet(h);
+  }
+
+  // Popis aplikácie (tlačidlo „i“ v hlavičke): na čo appka je, ako sa používa, čo je na ktorej záložke.
+  function openAbout() {
+    let h = sheetTop(L("aboutEyebrow"), "×") + '<div class="scroll">';
+    h += '<div class="head"><h2>Sleep Detective</h2><p class="small muted">' + L("aboutIntro") + "</p></div>";
+    h += '<div class="card"><div class="eyebrow">' + L("howEyebrow") + '</div><ol class="steps">' +
+      "<li>" + L("how1") + "</li><li>" + L("how2") + "</li><li>" + L("how3", { min: MIN_NIGHTS, good: GOOD_NIGHTS }) + "</li><li>" + L("how4") + "</li></ol></div>";
+    h += '<div class="card"><h3>' + L("aboutRecTitle") + '</h3><p class="small">' + L("aboutRec") + "</p></div>";
+    h += '<div class="card"><h3>' + L("aboutTabsTitle") + '</h3><div>' +
+      [["tabToday", "aboutToday"], ["tabLog", "aboutLog"], ["tabCase", "aboutCase"], ["tabExp", "aboutExp"]].map(([t, d]) =>
+        '<div class="about-tab"><b>' + L(t) + '</b><span class="small muted">' + L(d) + "</span></div>").join("") + "</div></div>";
+    h += '<div class="card"><h3>' + L("aboutPrivacyTitle") + '</h3><p class="small">' + L("localOnly") + '</p><button class="link" data-act="privacy" type="button">' + L("privacyLink") + "</button></div>";
     h += '<p class="small muted" style="text-align:center">' + L("notMedical") + "</p></div>";
     showSheet(h);
   }
@@ -2567,6 +2583,7 @@
     if (b.dataset.repdays) { UI.repDays = Number(b.dataset.repdays); openReport(); return; }
     switch (b.dataset.act) {
       case "settings": openSettings(); break;
+      case "about": openAbout(); break;
       case "startNight": withRecNotice(() => withPower(() => startRecording())); break;
       case "fixPower": fixPower(); break;
       case "standby": withRecNotice(() => withPower(showStandby)); break;
