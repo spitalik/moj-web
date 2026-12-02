@@ -19,8 +19,14 @@
   // Názvy faktorov sú v slovníku: fac.<k> (názov), fac.<k>.exp (experiment), fac.<k>.short (do vety).
   const BASE_FACTORS = [
     { k: "coffee", icon: "☕" }, { k: "phone", icon: "📱" }, { k: "alcohol", icon: "🍷" }, { k: "lateMeal", icon: "🍝" },
-    { k: "stress", icon: "😣" }, { k: "sportEve", icon: "🏃" }, { k: "nap", icon: "💤" }
+    { k: "stress", icon: "😣" }, { k: "sportEve", icon: "🏃" }, { k: "nap", icon: "💤" }, { k: "warmRoom", icon: "🌡️" },
+    // dobré návyky (good): experiment znie „každý deň s tým“, v spise sú medzi spojencami
+    { k: "outdoor", icon: "🚶", good: true }, { k: "morningLight", icon: "☀️", good: true },
+    { k: "calmEve", icon: "📖", good: true }, { k: "warmShower", icon: "🛁", good: true }
   ];
+  // Staršie verzie ukladali teplotu v spálni z posuvníka (predvolene 20 °C), ktorá sa nikde nevyhodnocovala.
+  // Nahradil ju faktor „Teplá spálňa“: pri 22 °C a viac bol posuvník zjavne posunutý na teplo, nižšie hodnoty sa zahodia.
+  const WARM_FROM = 22;
   // Vlastné faktory si používateľ pridá v nastaveniach (D.custom). Zoznam FACTORS sa skladá znova po každej zmene.
   const MAX_CUSTOM = 8;
   const CUSTOM_ICONS = ["🔹", "🌡️", "🖥️", "🍫", "🍺", "🚬", "💊", "🧘", "🌙", "🩸", "🧳", "🐶"];
@@ -48,7 +54,12 @@
     ["evenings", "verdicts", "sounds"].forEach(k => { if (!isObj(x[k])) x[k] = {}; });
     Object.keys(x.evenings).forEach(k => {
       const e = x.evenings[k];
-      if (!okDate(k) || !isObj(e)) delete x.evenings[k]; else if (!isObj(e.f)) e.f = {};
+      if (!okDate(k) || !isObj(e)) { delete x.evenings[k]; return; }
+      if (!isObj(e.f)) e.f = {};
+      if ("temp" in e) {
+        if (typeof e.temp === "number" && e.temp >= WARM_FROM) e.f.warmRoom = true;
+        delete e.temp;
+      }
     });
     Object.keys(x.sounds).forEach(k => { if (!okDate(k) || !isObj(x.sounds[k])) delete x.sounds[k]; });
     Object.keys(x.verdicts).forEach(k => { if (!isObj(x.verdicts[k])) delete x.verdicts[k]; });
@@ -57,13 +68,16 @@
       return c;
     });
     if (!isObj(x.exp) || typeof x.exp.k !== "string" || !okDate(x.exp.start) || !Number.isInteger(x.exp.length)) x.exp = null;
+    // smer experimentu: "do" = každý deň s faktorom (dobrý návyk), inak (chýba) = bez faktora
+    const okDir = o => { if (isObj(o) && o.dir !== "do") delete o.dir; };
+    okDir(x.exp); Object.values(x.verdicts).forEach(okDir); x.closed.forEach(okDir);
     if (!Array.isArray(x.custom)) x.custom = [];
     return x;
   }
   function refreshFactors() {
     const custom = Array.isArray(D.custom) ? D.custom.filter(c => c && /^c[a-z0-9]{1,20}$/.test(c.k) && cleanName(c.name)) : [];
     D.custom = custom.map(c => ({ k: c.k, name: cleanName(c.name), icon: CUSTOM_ICONS.includes(c.icon) ? c.icon : CUSTOM_ICONS[0] }));
-    FACTORS = BASE_FACTORS.map(f => ({ k: f.k, icon: f.icon, name: L("fac." + f.k), exp: L("fac." + f.k + ".exp"), expShort: L("fac." + f.k + ".short") }))
+    FACTORS = BASE_FACTORS.map(f => ({ k: f.k, icon: f.icon, good: !!f.good, name: L("fac." + f.k), exp: L("fac." + f.k + ".exp"), expShort: L("fac." + f.k + ".short") }))
       .concat(D.custom.map(c => ({ k: c.k, name: c.name, icon: c.icon, custom: true,
         exp: L("customExp", { name: c.name }), expShort: L("customExpShort", { name: lc(c.name) }) })));
     FMAP = Object.fromEntries(FACTORS.map(f => [f.k, f]));
@@ -76,7 +90,8 @@
     { k: "quality", get label() { return L("m.quality"); }, better: "high", thr: 0.45, fmt: v => dec(v) + " / 5" }
   ];
   const STATUS = {};
-  [["confirmed", "t-bad"], ["prime", "t-bad"], ["suspect", "t-mid"], ["clear", "t-good"], ["acquitted", "t-good"], ["maybe", "t-mid"], ["few", "t-few"]]
+  [["confirmed", "t-bad"], ["prime", "t-bad"], ["suspect", "t-mid"], ["clear", "t-good"], ["acquitted", "t-good"], ["maybe", "t-mid"], ["few", "t-few"],
+    ["ally", "t-good"], ["helps", "t-good"], ["noHelp", "t-few"], ["neutral", "t-few"]]
     .forEach(([k, cls]) => { STATUS[k] = { cls, get label() { return L("st." + k); } }; });
   const MIN_NIGHTS = 7;     // od koľkých nocí so záznamom večera aj rána sa ukáže spis
   const GOOD_NIGHTS = 14;   // od koľkých nocí sú výsledky spoľahlivejšie
@@ -121,7 +136,7 @@
   const LEGACY_KEY = "sleepDetective.state.v1";   // staré ukážkové dáta z prototypu
   const emptyData = () => ({
     nights: [],      // ranné check-iny: { date, quality, duration, latency, wakes, energy }
-    evenings: {},    // večerné záznamy podľa dátumu: { f: {faktor: true}, temp }
+    evenings: {},    // večerné záznamy podľa dátumu: { f: {faktor: true}, saved }
     exp: null,       // bežiaci experiment: { k, start, length }
     verdicts: {},    // výsledky experimentov podľa faktora
     closed: [],      // uzavreté experimenty
@@ -198,33 +213,56 @@
   }
   const analyzable = () => nightsF().filter(n => n.f);
 
+  // Spojenec potrebuje o niečo väčší rozdiel ako podozrivý: pri mnohých faktoroch niektorý vyjde „dobre“ aj náhodou.
+  const ALLY_MIN = 1.4;
+  const HARMFUL = ["confirmed", "prime", "suspect"];
+  // Každý faktor porovnáme v oboch smeroch: kazí spánok (harm > 0), alebo mu pomáha (gain = -harm > 0).
+  // r.best je metrika v silnejšom smere, r.score jeho sila (v násobkoch prahu metriky).
   function analyze(list) {
     return FACTORS.map(F => {
       const w = list.filter(n => n.f[F.k]), wo = list.filter(n => !n.f[F.k]);
       const r = { F, nWith: w.length, nWithout: wo.length, m: {} };
-      let best = null;
+      let worst = null, help = null;
       for (const M of METRICS) {
         const av = w.map(n => n[M.k]), bv = wo.map(n => n[M.k]);
         const a = mean(av), b = mean(bv);
         const harm = (M.better === "low" ? a - b : b - a) / M.thr;
         r.m[M.k] = { a, b, harm, err: diffErr(av, bv) };
-        if (!best || harm > best.harm) best = { M, a, b, harm, err: r.m[M.k].err };
+        const x = { M, a, b, harm, err: r.m[M.k].err };
+        if (!worst || harm > worst.harm) worst = x;
+        if (!help || -harm > -help.harm) help = x;
       }
-      r.best = best;
+      const helpSide = -help.harm > worst.harm;
+      r.best = helpSide ? help : worst;
+      r.score = Math.max(0, helpSide ? -help.harm : worst.harm);
       const v = D.verdicts[F.k];
-      if (v) r.status = v.confirmed ? "confirmed" : "acquitted";
+      if (v) r.status = v.dir === "do" ? (v.confirmed ? "helps" : "noHelp") : (v.confirmed ? "confirmed" : "acquitted");
       else if (w.length < 3 || wo.length < 3) r.status = "few";
-      else if (best.harm >= 2.2) r.status = "prime";
-      else if (best.harm >= 1.1) r.status = "suspect";
-      else r.status = "clear";
+      else if (!helpSide && worst.harm >= 2.2) r.status = "prime";
+      else if (!helpSide && worst.harm >= 1.1) r.status = "suspect";
+      else if (helpSide && -help.harm >= ALLY_MIN) r.status = "ally";
+      else r.status = F.good ? "neutral" : "clear";
       // rozdiel menší ako jeho neistota môže byť náhoda (rozptyl nocí je veľký, nocí málo)
-      if ((r.status === "prime" || r.status === "suspect") && Math.abs(best.a - best.b) <= best.err) r.status = "maybe";
+      if ((r.status === "prime" || r.status === "suspect" || r.status === "ally") && Math.abs(r.best.a - r.best.b) <= r.best.err) r.status = "maybe";
+      // v spise: spojenci (aj dobré návyky bez jasného účinku) zvlášť od podozrivých
+      r.ally = r.status === "ally" || r.status === "helps" || (F.good && !HARMFUL.includes(r.status));
       r.with = companions(F, list);
-      const order = { confirmed: 5, prime: 4, suspect: 3, maybe: 2, clear: 1, acquitted: 0, few: -1 };
-      r.rank = order[r.status] * 10 + Math.max(0, best.harm);
+      const order = { confirmed: 5, helps: 5, prime: 4, ally: 4, suspect: 3, maybe: 2, clear: 1, neutral: 1, acquitted: 0, noHelp: 0, few: -1 };
+      r.rank = order[r.status] * 10 + r.score;
       return r;
     }).sort((x, y) => y.rank - x.rank);
   }
+  // Smer experimentu: dobrý návyk alebo zistený spojenec = každý deň s ním, inak bez neho.
+  // Tlačidlá faktorov vo večernom zázname a v check-ine: čo mohlo uškodiť, čo si urobil pre spánok, vlastné.
+  function factorChips(attr, sel) {
+    const chip = F => '<button type="button" class="chip" ' + attr + '="' + F.k + '" aria-pressed="' + !!sel[F.k] + '"><span aria-hidden="true">' + F.icon + "</span>" + F.name + "</button>";
+    return [["evHarm", F => !F.good && !F.custom], ["evHelp", F => F.good], ["evOwn", F => F.custom]]
+      .map(([lab, fn]) => { const fs = FACTORS.filter(fn); return fs.length ? '<div class="eyebrow chip-group">' + L(lab) + '</div><div class="chips">' + fs.map(chip).join("") + "</div>" : ""; })
+      .join("");
+  }
+  const expDir = (F, r) => F.good || (r && (r.status === "ally" || r.status === "helps")) ? "do" : "avoid";
+  const expText = (F, dir) => dir === "do" && !F.good ? L("expDo", { name: F.name }) : F.exp;
+  const expShortText = (F, dir) => dir === "do" && !F.good ? L("expDoShort", { name: lc(F.name) }) : F.expShort;
 
   // Faktory, ktoré prišli väčšinou spolu s F: ich vplyv sa z porovnania nedá oddeliť.
   function companions(F, list) {
@@ -249,7 +287,7 @@
       return L("sMaybe", { metric: M.label, a: M.fmt(a), b: M.fmt(b) });
     }
     const { M, a, b } = r.best;
-    if (M.k === "latency") return L("sLatency", { d: Math.round(a - b), a: Math.round(a), b: Math.round(b) });
+    if (M.k === "latency") return L(a < b ? "sLatencyFaster" : "sLatency", { d: Math.round(Math.abs(a - b)), a: Math.round(a), b: Math.round(b) });
     if (M.k === "wakes") return L("sWakes", { a: dec(a), b: dec(b) });
     return L("sQuality", { a: dec(a), b: dec(b) });
   }
@@ -286,71 +324,83 @@
     if (!D.exp) return [];
     return nightsF().filter(n => n.date >= D.exp.start).slice(0, D.exp.length);
   }
-  const brokeRule = (n, k) => !!(n.f && n.f[k]);
+  // Pravidlo: pri „bez“ je porušené, keď faktor bol; pri „každý deň“, keď nebol (aj keď večer chýba).
+  const brokeRule = (n, k, dir) => dir === "do" ? !(n.f && n.f[k]) : !!(n.f && n.f[k]);
 
   function concludeExp() {
-    const k = D.exp.k, F = FMAP[k];
+    const k = D.exp.k, F = FMAP[k], dir = D.exp.dir === "do" ? "do" : "avoid";
     const all = nightsF();
     const en = expNights();
-    const kept = en.filter(n => !brokeRule(n, k));
+    const kept = en.filter(n => !brokeRule(n, k, dir));
     const pre = all.filter(n => n.date < D.exp.start && n.f);
+    // základ: noci, ktoré experiment mení – pri „bez“ tie s faktorom, pri „každý deň“ tie bez neho
     const preW = pre.filter(n => n.f[k]), preWo = pre.filter(n => !n.f[k]);
-    // porovnávame tú vec, v ktorej bol faktor podozrivý (pri nedostatku dát zaspávanie)
+    const baseN = dir === "do" ? preWo : preW, otherN = dir === "do" ? preW : preWo;
+    // porovnávame tú vec, v ktorej bol rozdiel najväčší (pri nedostatku dát zaspávanie)
     let M = METRICS[0];
-    if (preW.length && preWo.length) {
+    if (baseN.length && otherN.length) {
       let bestH = -Infinity;
       METRICS.forEach(m => {
-        const a = mean(preW.map(n => n[m.k])), b = mean(preWo.map(n => n[m.k]));
+        const a = mean(baseN.map(n => n[m.k])), b = mean(otherN.map(n => n[m.k]));
         const hh = (m.better === "low" ? a - b : b - a) / m.thr;
         if (hh > bestH) { bestH = hh; M = m; }
       });
     }
     // Výsledok sa ukladá ako čísla (r), text sa skladá až pri zobrazení – v jazyku, ktorý je práve zvolený.
     const from = D.exp.start, to = en.length ? en[en.length - 1].date : today();
-    const base = { k, icon: F.icon, name: F.exp, from, to };
+    const base = { k, icon: F.icon, name: expText(F, dir), from, to };
+    if (dir === "do") base.dir = "do";
     let msg;
-    if (preW.length < 2 || kept.length < 3) {
-      const r = preW.length < 2 ? { c: "noBase", n: preW.length } : { c: "fewKept", kept: kept.length, total: en.length };
+    if (baseN.length < 2 || kept.length < 3) {
+      const r = baseN.length < 2 ? { c: "noBase", n: baseN.length } : { c: "fewKept", kept: kept.length, total: en.length };
       D.closed.unshift(Object.assign(base, { tone: "t-few", lab: "none", r }));
       msg = L("msgExpNoVerdict");
     } else {
-      const before = mean(preW.map(n => n[M.k])), during = mean(kept.map(n => n[M.k]));
+      const before = mean(baseN.map(n => n[M.k])), during = mean(kept.map(n => n[M.k]));
       const gain = (M.better === "low" ? before - during : during - before) / M.thr;
       const confirmed = gain >= 1;
       const r = { c: "res", m: M.k, before, during };
-      D.verdicts[k] = { confirmed, r };
-      D.closed.unshift(Object.assign(base, { tone: confirmed ? "t-bad" : "t-good", lab: confirmed ? "guilty" : "notConfirmed", r }));
-      msg = L(confirmed ? "msgGuilty" : "msgInnocent", { name: F.name });
+      D.verdicts[k] = dir === "do" ? { confirmed, r, dir } : { confirmed, r };
+      if (dir === "do") {
+        D.closed.unshift(Object.assign(base, { tone: confirmed ? "t-good" : "t-few", lab: confirmed ? "helps" : "notConfirmed", r }));
+        msg = L(confirmed ? "msgHelps" : "msgNoHelp", { name: F.name });
+      } else {
+        D.closed.unshift(Object.assign(base, { tone: confirmed ? "t-bad" : "t-good", lab: confirmed ? "guilty" : "notConfirmed", r }));
+        msg = L(confirmed ? "msgGuilty" : "msgInnocent", { name: F.name });
+      }
     }
     D.exp = null;
     return msg;
   }
   // Text výsledku experimentu z uložených čísel. Staršie záznamy (pred prekladmi) majú hotový text.
-  function resText(r) {
+  function resText(r, dir) {
     if (!r) return "";
-    if (r.c === "noBase") return L(r.n === 1 ? "expNoBase1" : "expNoBase0");
+    const d = dir === "do" ? "Do" : "";   // pri „každý deň“ sa porovnáva s nocami bez návyku
+    if (r.c === "noBase") return L((r.n === 1 ? "expNoBase1" : "expNoBase0") + d);
     if (r.c === "fewKept") return L("expFewKept", { kept: nightsN(r.kept), total: r.total });
     const M = METRICS.find(m => m.k === r.m) || METRICS[0];
-    return M.k === "latency" ? L("expResLatency", { during: Math.round(r.during), before: Math.round(r.before) })
-      : L("expResOther", { metric: M.label, during: M.fmt(r.during), before: M.fmt(r.before) });
+    return M.k === "latency" ? L("expResLatency" + d, { during: Math.round(r.during), before: Math.round(r.before) })
+      : L("expResOther" + d, { metric: M.label, during: M.fmt(r.during), before: M.fmt(r.before) });
   }
   function verdictText(k) {
     const v = D.verdicts[k];
     if (!v) return null;
     if (!v.r) return { text: esc(v.text || ""), advice: esc(v.advice || "") };
     const F = FMAP[k];
+    if (v.dir === "do") return { text: L(v.confirmed ? "verdictHelps" : "verdictNoHelp") + " " + resText(v.r, "do"),
+      advice: v.confirmed ? L("adviceHelps", { short: F ? expShortText(F, "do") : "" }) : L("adviceNoHelp") };
     return { text: L(v.confirmed ? "verdictYes" : "verdictNo") + " " + resText(v.r),
       advice: v.confirmed ? L("adviceYes", { short: F ? F.expShort : "" }) : L("adviceNo") };
   }
-  const LAB = { none: "labelNoVerdict", guilty: "labelGuilty", notConfirmed: "labelNotConfirmed" };
+  const LAB = { none: "labelNoVerdict", guilty: "labelGuilty", notConfirmed: "labelNotConfirmed", helps: "labelHelps" };
   function closedView(c) {
     // c pochádza z úložiska alebo zo zálohy: texty ošetríme, tón a štítok len zo známych hodnôt
     const own = (o, k) => typeof k === "string" && Object.prototype.hasOwnProperty.call(o, k);
     const F = own(FMAP, c.k) ? FMAP[c.k] : null;
-    return { icon: esc(c.icon || ""), name: F ? F.exp : esc(c.name || ""),
+    return { icon: esc(c.icon || ""), name: F ? expText(F, c.dir) : esc(c.name || ""),
       tone: /^t-(bad|good|few|mid)$/.test(c.tone) ? c.tone : "t-few",
       when: c.from ? short(c.from) + " – " + short(c.to) : esc(c.when || ""),
-      label: own(LAB, c.lab) ? L(LAB[c.lab]) : esc(c.label || ""), text: isObj(c.r) ? resText(c.r) : esc(c.text || "") };
+      label: own(LAB, c.lab) ? L(LAB[c.lab]) : esc(c.label || ""), text: isObj(c.r) ? resText(c.r, c.dir) : esc(c.text || "") };
   }
 
   // ---------- Obrazovky ----------
@@ -365,7 +415,8 @@
     let h = '<div class="card"><div class="eyebrow">' + L("soundTitle") + "</div><h3>" + L("nightQ") + "</h3>" +
       '<p class="small muted">' + L(intro) + "</p>";
     if (SET.autoOn) h += '<p class="small">' + L("nightAuto", { from: esc(SET.autoFrom), to: esc(SET.autoTo) }) + "</p>";
-    h += '<button class="btn ghost" data-act="startNight" type="button">' + L("btnStartNight") + "</button>";
+    // hlavná akcia karty: plná farba a červený krúžok ako znak nahrávania
+    h += '<button class="btn" data-act="startNight" type="button"><span class="rec-dot" aria-hidden="true"></span>' + L("btnStartNight") + "</button>";
     if (SET.autoOn && !autoWindow(Date.now())) h += '<button class="btn ghost" data-act="standby" type="button">' + L("btnStandby", { time: esc(SET.autoFrom) }) + "</button>";
     return h + "</div>";
   }
@@ -409,7 +460,9 @@
         '<span class="meter t-lamp"><i style="width:' + (list.length / MIN_NIGHTS * 100) + '%"></i></span>' +
         '<p class="small muted">' + L("collectingHint") + "</p></div>";
     } else {
-      const top = analyze(list).find(r => r.status === "confirmed" || r.status === "prime" || r.status === "suspect");
+      const ranked = analyze(list);
+      // najprv podozrivý; keď žiadny nie je, aspoň spojenec
+      const top = ranked.find(r => HARMFUL.includes(r.status)) || ranked.find(r => r.status === "helps" || r.status === "ally");
       if (top) {
         const st = STATUS[top.status];
         h += '<div class="card"><div class="row"><div class="eyebrow">' + L("fromCase") + '</div><span class="pill ' + st.cls + '">' + st.label + "</span></div>" +
@@ -425,7 +478,7 @@
     if (D.exp) {
       const n = expNights().length;
       h += '<div class="card"><div class="row"><div class="eyebrow">' + L("expRunning") + '</div><span class="small muted">' + L("expNightOf", { n, total: D.exp.length }) + "</span></div>" +
-        "<h3>" + FMAP[D.exp.k].icon + " " + FMAP[D.exp.k].exp + "</h3>" +
+        "<h3>" + FMAP[D.exp.k].icon + " " + expText(FMAP[D.exp.k], D.exp.dir) + "</h3>" +
         '<span class="meter t-lamp"><i style="width:' + (n / D.exp.length * 100) + '%"></i></span>' +
         '<button class="link" data-goto="exp" type="button">' + L("seeProgress") + "</button></div>";
     }
@@ -444,14 +497,8 @@
       const day = UI.evDate || t;
       const ev = D.evenings[day];
       const f = ev ? ev.f : {};
-      const temp = ev && ev.temp ? ev.temp : 20;
-      h += '<div class="card"><h3>' + (day === t ? L("evQ") : L("evQYesterday", { date: short(day) })) + '</h3><p class="small muted">' + L("evTapHint") + '</p><div class="chips">';
-      FACTORS.forEach(F => {
-        h += '<button type="button" class="chip" data-chip="' + F.k + '" aria-pressed="' + !!f[F.k] + '"><span aria-hidden="true">' + F.icon + "</span>" + F.name + "</button>";
-      });
-      h += '</div><label class="small" for="temp">' + L("tempLabel") + ' <b id="tempv">' + temp + ' °C</b></label>' +
-        '<input id="temp" type="range" min="16" max="26" step="1" value="' + temp + '">' +
-        '<button class="btn" data-act="saveEvening" type="button"' + (ev && ev.saved ? " disabled" : "") + ">" + L(ev && ev.saved ? "evSaved" : "evSave") + "</button>";
+      h += '<div class="card"><h3>' + (day === t ? L("evQ") : L("evQYesterday", { date: short(day) })) + '</h3><p class="small muted">' + L("evTapHint") + "</p>" + factorChips("data-chip", f);
+      h += '<button class="btn" data-act="saveEvening" type="button"' + (ev && ev.saved ? " disabled" : "") + ">" + L(ev && ev.saved ? "evSaved" : "evSave") + "</button>";
       if (day !== t) h += '<button class="link" data-act="evDay" data-date="" type="button">' + L("evBack") + "</button>";
       else if (!(D.evenings[y] && D.evenings[y].saved)) h += '<button class="link" data-act="evDay" data-date="' + y + '" type="button">' + L("evAddYesterday", { date: short(y) }) + "</button>";
       h += "</div>";
@@ -473,8 +520,8 @@
       recent.forEach(n => {
         const icons = n.f ? FACTORS.filter(F => n.f[F.k]).map(F => '<span title="' + F.name + '">' + F.icon + "</span>").join(" ") : "";
         const what = !n.f ? '<span class="muted">' + L("noEvening") + "</span>" : (icons || '<span class="muted">' + L("nothingSpecial") + "</span>");
-        h += '<div class="hist-row"><span class="muted">' + short(n.date) + "</span><span>" + what + "</span>" +
-          '<span class="small" style="text-align:right">' + L("unitMin", { n: n.latency }) + " · " + n.quality + "/5</span></div>";
+        h += '<button class="hist-row" type="button" data-act="nightDetail" data-date="' + n.date + '"><span class="muted">' + short(n.date) + "</span><span>" + what + "</span>" +
+          '<span class="small" style="text-align:right">' + L("unitMin", { n: n.latency }) + " · " + n.quality + "/5</span></button>";
       });
       h += "</div>";
     }
@@ -502,15 +549,19 @@
         '<p class="small muted">' + L("fewCluesHint", { min: MIN_NIGHTS, good: GOOD_NIGHTS }) + "</p></div>";
     } else {
       h += '<p class="small muted">' + L("caseIntro") + (n < GOOD_NIGHTS ? " " + L("casePrelim") : "") + "</p>";
-      analyze(list).forEach(r => {
+      const ranked = analyze(list);
+      const row = r => {
         const st = STATUS[r.status];
-        const strength = r.status === "few" ? 0 : clamp(r.best.harm / 3.5, 0, 1);
-        h += '<button class="suspect" type="button" data-act="detail" data-k="' + r.F.k + '">' +
+        const strength = r.status === "few" ? 0 : clamp(r.score / 3.5, 0, 1);
+        return '<button class="suspect" type="button" data-act="detail" data-k="' + r.F.k + '">' +
           '<span class="ico" aria-hidden="true">' + r.F.icon + "</span>" +
           '<span class="name">' + r.F.name + ' <span class="pill ' + st.cls + '">' + st.label + "</span></span>" +
           '<span class="small muted">' + sentence(r) + (r.with.length && r.status !== "few" ? " " + L("oftenWith", { list: r.with.map(c => c.G.icon + " " + lc(c.G.name)).join(", ") }) : "") + "</span>" +
           '<span class="meter ' + st.cls + '"><i style="width:' + (strength * 100) + '%"></i></span></button>';
-      });
+      };
+      h += '<div class="eyebrow case-group">' + L("caseSuspects") + "</div>" + ranked.filter(r => !r.ally).map(row).join("");
+      const allies = ranked.filter(r => r.ally);
+      if (allies.length) h += '<div class="eyebrow case-group">' + L("caseAllies") + '</div><p class="small muted">' + L("alliesIntro") + "</p>" + allies.map(row).join("");
     }
     h += trendCard();
     h += rhythmCard();
@@ -600,11 +651,12 @@
     if (D.exp) {
       const F = FMAP[D.exp.k], en = expNights(), done = en.length;
       h += '<div class="card lamp"><div class="eyebrow">' + L("expRunningOf", { n: done, total: D.exp.length }) + "</div>" +
-        "<h3>" + F.icon + " " + F.exp + '</h3><div class="days" style="grid-template-columns:repeat(' + Math.min(D.exp.length, 7) + ',1fr)">';
+        "<h3>" + F.icon + " " + expText(F, D.exp.dir) + '</h3><div class="days" style="grid-template-columns:repeat(' + Math.min(D.exp.length, 7) + ',1fr)">';
       for (let i = 0; i < D.exp.length; i++) {
         const n = en[i];
-        const cls = n ? (brokeRule(n, D.exp.k) ? " broke" : " done") : "";
-        h += '<div class="day' + cls + '" title="' + (n ? short(n.date) + (brokeRule(n, D.exp.k) ? " · " + L("ruleBroken") : "") : "") + '">' + (n ? short(n.date).replace(/\s/g, "") : i + 1) + "</div>";
+        const broke = n && brokeRule(n, D.exp.k, D.exp.dir);
+        const cls = n ? (broke ? " broke" : " done") : "";
+        h += '<div class="day' + cls + '" title="' + (n ? short(n.date) + (broke ? " · " + L("ruleBroken") : "") : "") + '">' + (n ? short(n.date).replace(/\s/g, "") : i + 1) + "</div>";
       }
       h += "</div>";
       if (!done) h += '<p class="small">' + L("expStarts", { date: short(addDays(D.exp.start, -1)) }) + "</p>";
@@ -620,9 +672,10 @@
     if (list.length < MIN_NIGHTS) h += '<p class="small muted">' + L("pickHint", { min: MIN_NIGHTS }) + "</p>";
     ranked.filter(r => !D.verdicts[r.F.k] && !(D.exp && D.exp.k === r.F.k)).forEach(r => {
       const st = r.status ? STATUS[r.status] : null;
-      h += '<div class="exp-item"><span class="ico" aria-hidden="true">' + r.F.icon + "</span><div><div>" + r.F.exp + "</div>" +
+      const dir = expDir(r.F, r);
+      h += '<div class="exp-item"><span class="ico" aria-hidden="true">' + r.F.icon + "</span><div><div>" + expText(r.F, dir) + "</div>" +
         (st ? '<span class="small ' + st.cls + '">' + st.label + "</span>" : "") + "</div>" +
-        '<button class="btn ghost" data-act="startExp" data-k="' + r.F.k + '" type="button">' + L("start") + "</button></div>";
+        '<button class="btn ghost" data-act="startExp" data-k="' + r.F.k + '" data-dir="' + dir + '" type="button">' + L("start") + "</button></div>";
     });
     h += "</div>";
 
@@ -644,8 +697,8 @@
   function openDetail(k) {
     const list = analyzable();
     const r = analyze(list).find(x => x.F.k === k);
-    const F = r.F, st = STATUS[r.status];
-    let h = sheetTop(L("suspectTitle")) + '<div class="scroll">';
+    const F = r.F, st = STATUS[r.status], dir = expDir(F, r);
+    let h = sheetTop(L(r.ally ? "allyTitle" : "suspectTitle")) + '<div class="scroll">';
     h += '<div class="head"><span class="pill ' + st.cls + '" style="align-self:flex-start">' + st.label + "</span><h2>" + F.icon + " " + F.name + '</h2><p class="small muted">' + L("withWithout", { with: nightsN(r.nWith), without: nightsN(r.nWithout) }) + "</p></div>";
     h += '<div class="card"><h3>' + sentence(r) + "</h3>";
     if (r.status !== "few" && !D.verdicts[k]) {
@@ -655,16 +708,16 @@
     METRICS.forEach(M => {
       const m = r.m[M.k];
       const scale = M.k === "quality" ? 5 : Math.max(m.a, m.b, 0.01) * 1.15;
-      const bad = m.harm >= 1.1 && r.nWith >= 3 && r.nWithout >= 3;
-      h += '<div class="cmp"><div class="eyebrow" style="margin-top:6px">' + M.label + (bad ? ' <span class="t-bad">· ' + L("worse") + "</span>" : "") + "</div>" +
+      const enough = r.nWith >= 3 && r.nWithout >= 3, bad = enough && m.harm >= 1.1, good = enough && -m.harm >= ALLY_MIN;
+      h += '<div class="cmp"><div class="eyebrow" style="margin-top:6px">' + M.label + (bad ? ' <span class="t-bad">· ' + L("worse") + "</span>" : good ? ' <span class="t-good">· ' + L("better") + "</span>" : "") + "</div>" +
         '<div class="cmp-row"><span>' + L("withFactor") + "</span>" + '<span class="track"><i style="width:' + (m.a / scale * 100) + '%;background:var(--lamp)"></i></span><b>' + (r.nWith ? M.fmt(m.a) : "–") + "</b></div>" +
         '<div class="cmp-row"><span class="muted">' + L("withoutIt") + "</span>" + '<span class="track"><i style="width:' + (m.b / scale * 100) + '%;background:var(--bar)"></i></span><b class="muted">' + (r.nWithout ? M.fmt(m.b) : "–") + "</b></div></div>";
     });
     h += "</div>";
     if (r.with.length) {
-      h += '<div class="card"><div class="eyebrow">' + L("accomplices") + "</div>" +
+      h += '<div class="card"><div class="eyebrow">' + L(r.ally ? "accomplicesAlly" : "accomplices") + "</div>" +
         r.with.map(c => "<p>" + L("accompLine", { icon: c.G.icon, name: c.G.name, both: c.both, nights: nightsN(c.nF), factor: lc(F.name) }) + "</p>").join("") +
-        '<p class="small muted">' + L("accompHint") + "</p></div>";
+        '<p class="small muted">' + L(r.ally ? "accompHintAlly" : "accompHint") + "</p></div>";
     }
     h += '<div class="card"><div class="eyebrow">' + L("evidence", { metric: lc(r.best.M.label) }) + "</div>" + nightChart(F, r.best.M, list, { expMark: true }) +
       '<div class="legend"><span><i style="background:var(--lamp)"></i>' + L("legendWith") + '</span><span><i style="background:var(--bar)"></i>' + L("legendWithout") + "</span>" +
@@ -674,13 +727,36 @@
     if (v) {
       h += '<div class="card"><div class="eyebrow">' + L("verdictEyebrow") + "</div><p>" + v.text + "</p>" + (v.advice ? '<p class="small muted">' + v.advice + "</p>" : "") + "</div>";
     } else if (D.exp && D.exp.k === k) {
-      h += '<div class="card lamp"><div class="eyebrow">' + L("verifying") + "</div><p>" + L("verifyingLine", { exp: F.exp, n: expNights().length, total: D.exp.length }) + '</p><button class="btn dark" data-act="gotoExp" type="button">' + L("btnSeeExp") + "</button></div>";
+      h += '<div class="card lamp"><div class="eyebrow">' + L("verifying") + "</div><p>" + L("verifyingLine", { exp: expText(F, D.exp.dir), n: expNights().length, total: D.exp.length }) + '</p><button class="btn dark" data-act="gotoExp" type="button">' + L("btnSeeExp") + "</button></div>";
     } else {
-      h += '<div class="card"><div class="eyebrow">' + L("howVerify") + "</div><p>" + L("howVerifyLine", { exp: F.exp, nights: nightsN(SET.expLength) }) + "</p>" +
-        '<button class="btn" data-act="startExp" data-k="' + k + '" type="button">' + L("btnStartExp") + "</button></div>";
+      h += '<div class="card"><div class="eyebrow">' + L("howVerify") + "</div><p>" + L("howVerifyLine", { exp: expText(F, dir), nights: nightsN(SET.expLength) }) + "</p>" +
+        '<button class="btn" data-act="startExp" data-k="' + k + '" data-dir="' + dir + '" type="button">' + L("btnStartExp") + "</button></div>";
     }
     h += "</div>";
     showSheet(h);
+  }
+
+  // Detail jednej noci zo zoznamu „Posledné noci“: len na čítanie (opraviť sa dá dnešok a včerajšok v záložke Záznam).
+  function openNightDetail(d) {
+    const n = nightsF().find(x => x.date === d);
+    if (!n) return;
+    const cap = s => s.replace(/^./, c => c.toUpperCase());
+    const row = (label, val) => '<div class="kv"><span class="muted">' + label + "</span><b>" + val + "</b></div>";
+    let h = sheetTop(L("nightTitle")) + '<div class="scroll"><div class="head"><h2>' + cap(L("ciMorningOf", { date: short(d) })) + "</h2></div>";
+    h += '<div class="card"><div class="eyebrow">' + L("nightAnswers") + "</div>" + QUESTIONS.map(q => {
+      const v = n[q.key], o = q.opts.find(x => x[0] === v);
+      return row(q.title, o ? (q.num ? v + " – " : "") + o[1] : typeof v === "number" ? esc(String(v)) : "–");
+    }).join("") + "</div>";
+    h += '<div class="card"><div class="eyebrow">' + L("nightEveningBefore", { date: short(addDays(d, -1)) }) + "</div>";
+    const fs = n.f ? FACTORS.filter(F => n.f[F.k]) : [];
+    if (!n.f) h += '<p class="small muted">' + L("noEvening") + "</p>";
+    else if (!fs.length) h += '<p class="small muted">' + L("nothingSpecial") + "</p>";
+    else h += '<div class="chips">' + fs.map(F => '<span class="chip static"><span aria-hidden="true">' + F.icon + "</span>" + F.name + "</span>").join("") + "</div>";
+    h += "</div>";
+    const s = D.sounds[d];
+    if (s) h += '<div class="card"><div class="eyebrow">' + L("soundNight") + "</div><p>" + cap(soundLine(s)) + "</p>" +
+      '<button class="link" data-act="soundReport" data-key="' + d + '" type="button">' + L("soundTrackLink") + "</button></div>";
+    showSheet(h + "</div>");
   }
 
   // Ranný check-in
@@ -733,9 +809,8 @@
       showSheet(h + "</div></div>");
     } else if (ci.needF && ci.step === QUESTIONS.length) {
       let h = top + '<div class="q"><div class="eyebrow">' + L("qOf", { n: total, total }) + "</div><h2>" + (ci.date === today() ? L("ciFactorsQYesterday") : L("ciFactorsQOn", { date: short(addDays(ci.date, -1)) })) +
-        '</h2><p class="small muted">' + L("ciFactorsHint") + '</p><div class="chips">';
-      FACTORS.forEach(F => { h += '<button type="button" class="chip" data-cichip="' + F.k + '" aria-pressed="' + !!ci.f[F.k] + '"><span aria-hidden="true">' + F.icon + "</span>" + F.name + "</button>"; });
-      h += '</div><button class="btn" data-act="ciFactorsDone" type="button">' + L("save") + "</button></div>";
+        '</h2><p class="small muted">' + L("ciFactorsHint") + "</p>" + factorChips("data-cichip", ci.f);
+      h += '<button class="btn" data-act="ciFactorsDone" type="button">' + L("save") + "</button></div>";
       showSheet(h);
     } else {
       finishCheckin();
@@ -743,7 +818,7 @@
   }
   function finishCheckin() {
     const t = ci.date, y = addDays(t, -1);
-    if (ci.needF) D.evenings[y] = { f: ci.f, temp: null, saved: true };
+    if (ci.needF) D.evenings[y] = { f: ci.f, saved: true };
     const night = { date: t, quality: ci.a.quality, duration: ci.a.duration, latency: ci.a.latency, wakes: ci.a.wakes, energy: ci.a.energy };
     const prev = D.nights.filter(n => n.date !== t).slice(-7);
     D.nights = D.nights.filter(n => n.date !== t).concat(night).sort((a, b) => a.date < b.date ? -1 : a.date > b.date ? 1 : 0);
@@ -753,7 +828,7 @@
       if (n >= D.exp.length) {
         extra = '<div class="card"><div class="eyebrow">' + L("expEnded") + "</div><p>" + concludeExp() + "</p></div>";
       } else {
-        extra = '<div class="card"><div class="eyebrow">' + L("expWord") + "</div><p>" + L("expProgress", { n, total: D.exp.length, short: FMAP[k].expShort, left: nightsN(D.exp.length - n) }) + "</p></div>";
+        extra = '<div class="card"><div class="eyebrow">' + L("expWord") + "</div><p>" + L("expProgress", { n, total: D.exp.length, short: expShortText(FMAP[k], D.exp.dir), left: nightsN(D.exp.length - n) }) + "</p></div>";
       }
     }
     save();
@@ -933,7 +1008,7 @@
       const n = D.nights.find(x => x.date === d) || {}, ev = D.evenings[addDays(d, -1)], s = D.sounds[d];
       rows.push([d, num(n.quality), num(n.duration), num(n.latency), num(n.wakes), num(n.energy),
         ev ? FACTORS.filter(F => ev.f[F.k]).map(F => F.name).join(", ") || L("nothingSpecial") : "",
-        ev && ev.temp ? num(ev.temp) : "", s ? num(s.snoreMin) : "", s ? num(s.noise) : "", wt[d] != null ? num(wt[d]) : ""]);
+        s ? num(s.snoreMin) : "", s ? num(s.noise) : "", wt[d] != null ? num(wt[d]) : ""]);
     });
     return String.fromCharCode(0xfeff) + rows.map(r => r.map(cell).join(sep)).join("\r\n") + "\r\n";
   }
@@ -2094,15 +2169,17 @@
   }
 
   // ---------- Akcie ----------
-  function startExp(k) {
+  function startExp(k, dir) {
+    if (!Object.prototype.hasOwnProperty.call(FMAP, k)) return;
     if (D.exp) {
-      UI.msg = L("oneExp", { exp: FMAP[D.exp.k].exp });
+      UI.msg = L("oneExp", { exp: expText(FMAP[D.exp.k], D.exp.dir) });
       UI.tab = "exp"; closeSheet(); return;
     }
     D.exp = { k, start: addDays(today(), 1), length: SET.expLength };
+    if (dir === "do") D.exp.dir = "do";
     save();
     UI.msg = null;
-    toast(L("expStarted", { exp: FMAP[k].exp }));
+    toast(L("expStarted", { exp: expText(FMAP[k], D.exp.dir) }));
     UI.tab = "exp"; closeSheet();
   }
 
@@ -2273,20 +2350,45 @@
         .filter(f => /\.(zip|json)$/i.test(f.name) && f.type !== "directory")
         .sort((a, b) => (b.mtime || 0) - (a.mtime || 0) || (a.name < b.name ? 1 : -1));
     } catch (e) { /* priečinok ešte neexistuje */ }
+    // celá cesta k priečinku (napr. /storage/emulated/0/Documents/SleepDetective), aby sa dal nájsť aj v inej appke
+    let full = "";
+    try {
+      const u = await FS.getUri({ path: BACKUP_DIR, directory: "DOCUMENTS" });
+      full = decodeURIComponent(String(u && u.uri || "").replace(/^file:\/\//, ""));
+    } catch (e) { /* cestu nepoznáme, ukážeme aspoň názov priečinka */ }
     let h = '<div class="sheet-top"><button class="icon-btn" data-act="settings" type="button" aria-label="' + L("back") + '">←</button><span class="eyebrow">' + L("backupEyebrow") + '</span><span style="width:38px"></span></div><div class="scroll">';
-    h += '<div class="head"><h2>' + L("btnImport") + '</h2><p class="small muted">' + L("restoreFrom", { dir: esc(backupPlace()) }) + "</p></div>";
+    h += '<div class="head"><h2>' + L("btnImport") + '</h2><p class="small muted">' + L("restoreFrom", { dir: esc(backupPlace()) }) + "</p>" +
+      (full ? '<p class="small muted">' + L("backupFullPath") + ' <span class="path">' + esc(full) + "</span></p>" : "") + "</div>";
     h += '<div class="card">';
     if (!files.length) h += '<p class="small muted">' + L("noBackups") + "</p>";
     files.forEach(f => {
       const when = f.mtime ? new Date(Number(f.mtime)).toLocaleString(LOC(), { day: "numeric", month: "numeric", year: "numeric", hour: "2-digit", minute: "2-digit" }) : "";
-      h += '<button class="sound-row" data-act="importNative" data-name="' + esc(f.name) + '" type="button"><span class="muted">' + esc(when) + "</span><span>" + esc(f.name) +
-        (f.size ? ' <span class="muted">· ' + mb(f.size) + (/\.json$/i.test(f.name) ? ", " + L("noRecsSuffix") : "") + "</span>" : "") + '</span><span class="t-lamp">→</span></button>';
+      h += '<div class="backup-row"><button class="sound-row" data-act="importNative" data-name="' + esc(f.name) + '" type="button"><span class="muted">' + esc(when) + "</span><span>" + esc(f.name) +
+        (f.size ? ' <span class="muted">· ' + mb(f.size) + (/\.json$/i.test(f.name) ? ", " + L("noRecsSuffix") : "") + "</span>" : "") + '</span><span class="t-lamp">→</span></button>' +
+        '<button class="icon-btn" data-act="delBackup" data-name="' + esc(f.name) + '" type="button" aria-label="' + esc(L("delBackupAria", { name: f.name })) + '">' +
+        '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M9 7V4h6v3M6 7l1 13h10l1-13"/></svg></button></div>';
     });
     h += "</div>";
     h += '<button class="btn ghost" data-act="importPick" type="button">' + L("pickOther") + "</button>" +
       '<input id="import-file" type="file" accept=".zip,.json,application/zip,application/json" hidden>' +
       '<p class="small muted">' + L("pickOtherHint") + (isIOSApp() ? "" : " " + L("pickOtherAndroid")) + "</p></div>";
     showSheet(h);
+  }
+  // Vymazanie zálohy z priečinka záloh (po potvrdení). Android niekedy nedovolí vymazať súbor, ktorý uložila
+  // predchádzajúca inštalácia appky – vtedy poradíme appku Súbory.
+  function delBackup(name) {
+    const FS = plugin("Filesystem");
+    if (!FS || !/^[\w.\-]+\.(zip|json)$/i.test(name)) return;
+    confirmModal({ title: L("delBackupQ"), text: L("delBackupText", { name: esc(name) }), ok: L("delete"), danger: true }, async () => {
+      closeModal();
+      try {
+        await FS.deleteFile({ path: BACKUP_DIR + "/" + name, directory: "DOCUMENTS" });
+        toast(L("backupDeleted"));
+      } catch (e) {
+        infoModal(L("delBackupFailTitle"), L("delBackupFailText", { dir: esc(backupPlace()) }));
+      }
+      openBackups();
+    });
   }
   // Veľký ZIP sa číta cez lokálnu adresu súboru (po častiach); keď to nejde, celý cez readFile (base64).
   async function nativeBlob(FS, path) {
@@ -2431,7 +2533,7 @@
 
   function eveningRecord() {
     const t = UI.evDate || today();
-    if (!D.evenings[t]) D.evenings[t] = { f: {}, temp: 20, saved: false };
+    if (!D.evenings[t]) D.evenings[t] = { f: {}, saved: false };
     return D.evenings[t];
   }
   function markEveningDirty() {
@@ -2472,6 +2574,7 @@
         confirmModal({ title: L("stopQ"), text: L("stopText"), ok: L("btnStopRec") }, () => { closeModal(); stopRecording(); });
         break;
       case "soundReport": openSoundReport(b.dataset.key); break;
+      case "nightDetail": if (okDate(b.dataset.date)) openNightDetail(b.dataset.date); break;
       case "playClip": playClip(b); break;
       case "dlFile": downloadFile(b); break;
       case "askDelSound": {
@@ -2499,9 +2602,9 @@
       case "detail": openDetail(b.dataset.k); break;
       case "close": closeSheet(); break;
       case "gotoExp": UI.tab = "exp"; closeSheet(); break;
-      case "startExp": startExp(b.dataset.k); break;
+      case "startExp": startExp(b.dataset.k, b.dataset.dir); break;
       case "cancelExp":
-        confirmModal({ title: L("cancelExpQ"), text: L("cancelExpText", { exp: FMAP[D.exp.k].exp }), ok: L("end"), danger: true }, () => {
+        confirmModal({ title: L("cancelExpQ"), text: L("cancelExpText", { exp: expText(FMAP[D.exp.k], D.exp.dir) }), ok: L("end"), danger: true }, () => {
           D.exp = null; save(); closeModal(); render(); toast(L("expCancelled"));
         });
         break;
@@ -2536,6 +2639,7 @@
         // falls through
       case "importPick": { const f = $("#import-file"); if (f) { f.value = ""; f.click(); } break; }
       case "importNative": importNative(b.dataset.name); break;
+      case "delBackup": delBackup(b.dataset.name); break;
       case "askReset":
         confirmModal({
           title: L("resetQ"),
@@ -2591,7 +2695,6 @@
     }
   });
   document.addEventListener("input", e => {
-    if (e.target.id === "temp") { const ev = eveningRecord(); ev.temp = Number(e.target.value); $("#tempv").textContent = ev.temp + " °C"; markEveningDirty(); }
     if (e.target.id === "set-name") { SET.name = e.target.value.trim(); saveSet(); }
     if (e.target.id === "cf-name") UI.cfName = e.target.value;
     if (/^set-clip[ns]-(snore|noise)$/.test(e.target.id)) setClipNum(e.target);

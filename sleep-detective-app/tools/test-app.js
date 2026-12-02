@@ -33,7 +33,7 @@ function el(name) {
     addEventListener(t, f) { this['on' + t] = f; },
     querySelector() { return { focus() {}, scrollTop: 0, disabled: false, textContent: '' }; } };
 }
-const els = { '#night': el('night'), '#n-clock': el('nc'), '#n-sub': el('ns'), '#n-lvl': Object.assign(el('nl'), { style: {} }), '#n-snore': el('nsn'), '#n-noise': el('nno'), '#n-tip': el('nt'), '#view': el('view'), '#sheet': el('sheet'), '#modal': el('modal'), '#toast': el('toast'), '#theme-color': el('tc'), '#tempv': el('tempv') };
+const els = { '#night': el('night'), '#n-clock': el('nc'), '#n-sub': el('ns'), '#n-lvl': Object.assign(el('nl'), { style: {} }), '#n-snore': el('nsn'), '#n-noise': el('nno'), '#n-tip': el('nt'), '#view': el('view'), '#sheet': el('sheet'), '#modal': el('modal'), '#toast': el('toast'), '#theme-color': el('tc') };
 ['set-auto-from', 'set-auto-to', 'err-auto', 'set-clipn-snore', 'set-clips-snore', 'set-clipn-noise', 'set-clips-noise', 'err-snore', 'err-noise'].forEach(id => { els['#' + id] = Object.assign(el(id), { id, value: '' }); });
 const listeners = {};
 const store = {};
@@ -809,6 +809,139 @@ async function asyncTests() {
     assert.ok(view().includes('Čo sa dnes dialo?'), 'po uložení sa nevrátil dnešný večer');
   });
 
+  await at('teplá spálňa: faktor namiesto posuvníka teploty, staré teploty sa prevedú, vyhodnotí sa v spise', async () => {
+    // staršie verzie ukladali teplotu z posuvníka (predvolene 20 °C), ktorá sa nevyhodnocovala
+    const evenings = {}, nights = [];
+    for (let d = 1; d <= 12; d++) {
+      const warm = d % 2 === 0;
+      evenings[iso2(d)] = { f: {}, temp: warm ? 24 : 20, saved: true };
+      nights.push({ date: iso2(d + 1), quality: warm ? 2 : 4, duration: 7.5, latency: warm ? 45 : 10, wakes: warm ? 2 : 0, energy: warm ? 2 : 4 });
+    }
+    // podvrhnuté hodnoty zo zálohy: text, obrovské číslo, objekt
+    evenings[iso2(20)] = { f: {}, temp: '25', saved: true };
+    evenings[iso2(21)] = { f: {}, temp: { x: 1 }, saved: true };
+    evenings[iso2(22)] = { f: {}, temp: 1e308, saved: true };
+    evenings[iso2(23)] = { f: { coffee: true }, temp: 22, saved: true };
+    setData({ evenings, nights });
+    fakeNow = day(14, 20);
+    click({ tab: 'log' }); click({ mode: 'evening' });
+    assert.ok(!view().includes('type="range"') && !view().includes('°C'), 'večerný záznam má stále posuvník teploty');
+    assert.ok(view().includes('data-chip="warmRoom"') && view().includes('Teplá spálňa'), 'chýba faktor Teplá spálňa');
+    click({ chip: 'warmRoom' }); click({ act: 'saveEvening' });
+    const D2 = data();
+    assert.ok(D2.evenings[iso2(14)].f.warmRoom && !('temp' in D2.evenings[iso2(14)]), 'nový večer: faktor sa neuložil alebo sa ukladá teplota');
+    assert.ok(Object.values(D2.evenings).every(e => !('temp' in e)), 'teplota zostala v uložených dátach');
+    assert.ok(D2.evenings[iso2(2)].f.warmRoom && !D2.evenings[iso2(1)].f.warmRoom, '24 °C sa nepreviedlo na teplú spálňu alebo 20 °C áno');
+    assert.ok(D2.evenings[iso2(23)].f.warmRoom && D2.evenings[iso2(23)].f.coffee, '22 °C: faktor chýba alebo zmizli ostatné faktory');
+    assert.ok(!D2.evenings[iso2(20)].f.warmRoom && !D2.evenings[iso2(21)].f.warmRoom, 'z textu alebo objektu vznikla teplá spálňa');
+    // spis: teplá spálňa je medzi podozrivými
+    click({ tab: 'case' });
+    assert.ok(view().includes('Teplá spálňa'), 'teplá spálňa chýba v spise');
+    // CSV: bez stĺpca teploty, faktor v zozname večera
+    blobs = [];
+    click({ act: 'settings' }); click({ act: 'exportCsv' }); await settle();
+    const csv = await blobs[blobs.length - 1].text();
+    assert.ok(!csv.includes('Teplota') && csv.includes('Teplá spálňa'), 'CSV má stĺpec teploty alebo chýba faktor');
+    click({ act: 'close' });
+    // ochrana súkromia už teplotu nespomína
+    click({ act: 'settings' }); click({ act: 'privacy' });
+    assert.ok(!sheet().includes('teplota'), 'súkromie stále spomína teplotu v spálni');
+    click({ act: 'close' });
+  });
+
+  await at('spojenci: dobré návyky v spise zvlášť, vyhodnotenie oboch smerov, experiment „každý deň“', async () => {
+    const evenings = {}, nights = [];
+    for (let d = 1; d <= 14; d++) {
+      const out = d % 2 === 0;
+      evenings[iso2(d)] = { f: out ? { outdoor: true } : {}, saved: true };
+      nights.push({ date: iso2(d + 1), quality: out ? 4 : 3, duration: 7.5, latency: out ? 10 : 40, wakes: 1, energy: 3 });
+    }
+    setData({ evenings, nights, custom: [{ k: 'cyoga', name: 'Joga', icon: '🧘' }] });
+    fakeNow = day(16, 20);
+    // večerný záznam: čo mohlo uškodiť, čo si urobil pre spánok, vlastné stopy
+    click({ tab: 'log' }); click({ mode: 'evening' });
+    let v = view();
+    const iH = v.indexOf('Čo mohlo uškodiť'), iG = v.indexOf('Čo si urobil pre spánok'), iO = v.indexOf('Tvoje vlastné stopy');
+    assert.ok(iH > 0 && iG > iH && iO > iG, 'večerný záznam nie je rozdelený na skupiny');
+    const at = k => v.indexOf('data-chip="' + k + '"');
+    assert.ok(at('coffee') > iH && at('coffee') < iG && at('outdoor') > iG && at('warmShower') < iO && at('cyoga') > iO, 'faktory sú v nesprávnej skupine');
+    // spis: pohyb vonku je spojenec (zaspávanie 10 vs. 40 min), káva bez dát ostáva medzi podozrivými
+    click({ tab: 'case' });
+    v = view();
+    const iS = v.indexOf('>Podozriví<'), iA = v.indexOf('>Spojenci<'), iOut = v.indexOf('Pohyb vonku cez deň');
+    assert.ok(iS > 0 && iA > iS && iOut > iA, 'spojenci nie sú v spise zvlášť pod podozrivými');
+    assert.ok(v.slice(iOut, iOut + 400).includes('Spojenec') && v.slice(iOut, iOut + 400).includes('rýchlejšie'), 'pohyb vonku nie je spojenec: ' + v.slice(iOut, iOut + 400));
+    const iC = v.indexOf('Káva po 14:00');
+    assert.ok(iC > iS && iC < iA, 'káva nemá byť medzi spojencami');
+    // detail spojenca a experiment „každý deň“
+    click({ act: 'detail', k: 'outdoor' });
+    assert.ok(sheet().includes('Spojenec') && sheet().includes('lepšie'), 'detail spojenca');
+    assert.ok(sheet().includes('data-dir="do"') && sheet().includes('Aspoň 30 min pohybu vonku každý deň'), 'experiment spojenca nie je „každý deň“');
+    click({ act: 'startExp', k: 'outdoor', dir: 'do' });
+    assert.strictEqual(data().exp.dir, 'do', 'smer experimentu sa neuložil');
+    assert.ok(view().includes('Aspoň 30 min pohybu vonku každý deň'));
+    // 7 nocí experimentu (jeden večer zabudnutý = pravidlo porušené), posledné ráno dá verdikt
+    const D2 = data();
+    for (let d = 16; d <= 22; d++) D2.evenings[iso2(d)] = { f: d === 18 ? {} : { outdoor: true }, saved: true };
+    for (let d = 17; d <= 22; d++) D2.nights.push({ date: iso2(d), quality: 4, duration: 7.5, latency: 10, wakes: 1, energy: 4 });
+    setData(D2);
+    click({ tab: 'exp' });
+    assert.ok(view().includes('class="day broke"'), 'zabudnutý večer nie je porušenie pravidla');
+    fakeNow = day(23, 8);
+    click({ act: 'checkin' }); [4, 7.5, 10, 0, 4].forEach(x => click({ ans: String(x) }));
+    assert.ok(sheet().includes('naozaj ti pomáha spať'), 'chýba verdikt spojenca: ' + sheet());
+    click({ act: 'close' });
+    const D3 = data();
+    assert.ok(D3.verdicts.outdoor && D3.verdicts.outdoor.confirmed && D3.verdicts.outdoor.dir === 'do', 'verdikt „pomáha“ sa neuložil');
+    assert.ok(D3.closed[0].lab === 'helps' && D3.closed[0].dir === 'do' && D3.closed[0].tone === 't-good');
+    click({ tab: 'exp' });
+    v = view();
+    assert.ok(v.includes('Uzavreté prípady') && v.includes('>Pomáha<') && v.includes('v dňoch bez neho'), 'uzavretý prípad spojenca');
+    click({ tab: 'case' });
+    assert.ok(view().includes('Pomáha – overené'), 'spis neukazuje overeného spojenca');
+    click({ act: 'detail', k: 'outdoor' });
+    assert.ok(sheet().includes('Účinok potvrdený') && sheet().includes('pokračuj ďalej s pohybom vonku'), 'verdikt v detaile: ' + sheet());
+    click({ act: 'close' });
+    // podvrhnutý smer experimentu zo zálohy sa ignoruje (experiment „bez“)
+    setData({ evenings, nights, exp: { k: 'coffee', start: iso2(20), length: 7, dir: '<b>x' }, verdicts: { phone: { confirmed: true, r: { c: 'res', m: 'latency', before: 40, during: 10 }, dir: 'zle' } } });
+    click({ tab: 'exp' });
+    assert.ok(view().includes('Bez kávy po 14:00') && !view().includes('<b>x'), 'neznámy smer experimentu');
+    click({ tab: 'case' });
+    v = view(); const iP = v.indexOf('Mobil v posteli');
+    assert.ok(iP > 0 && v.slice(iP, iP + 200).includes('Potvrdené') && iP < v.indexOf('>Spojenci<'), 'verdikt s neznámym smerom má byť „bez“: ' + v.slice(iP, iP + 200));
+  });
+
+  await at('posledné noci: klik na riadok otvorí detail noci len na čítanie', async () => {
+    setData({
+      nights: [{ date: iso2(9), quality: 4, duration: 7.5, latency: 22, wakes: 1, energy: 3 },
+        { date: iso2(10), quality: 'zlé', duration: 6.5, latency: 10, wakes: 0, energy: 5 }],
+      evenings: { [iso2(8)]: { f: { coffee: true, outdoor: true }, saved: true } },
+      sounds: { [iso2(9)]: { rec: day(8, 23), start: day(8, 23), end: day(9, 6), snoreMin: 12, noise: 3, partial: false, clips: [], segs: [], timeline: [] } }
+    });
+    fakeNow = day(11, 9);
+    click({ tab: 'log' }); click({ mode: 'morning' });
+    assert.ok(view().includes('data-act="nightDetail" data-date="' + iso2(9) + '"'), 'riadok poslednej noci sa nedá otvoriť');
+    click({ act: 'nightDetail', date: iso2(9) });
+    const s = sheet();
+    assert.ok(s.includes('Ráno 9. 1.') && s.includes('Ranné odpovede') && s.includes('Večer pred tým (8. 1.)'), 'detail noci: nadpisy');
+    assert.ok(s.includes('Ako sa ti spalo?') && s.includes('4 – Dobre'), 'detail noci: kvalita');
+    assert.ok(s.includes('Káva po 14:00') && s.includes('Pohyb vonku cez deň'), 'detail noci: faktory večera');
+    assert.ok(s.includes('Zvuk v noci') && s.includes('12'), 'detail noci: zvuk');
+    assert.ok(s.includes('data-act="soundReport" data-key="' + iso2(9) + '"') && s.includes('Zvuková stopa →'), 'detail noci: chýba odkaz na zvukovú stopu');
+    assert.ok(!/data-(ans|chip|cichip)=|data-act="(saveEvening|checkin|checkinFor|ciFactorsDone|askDelSound)"/.test(s), 'detail noci sa dá upravovať');
+    click({ act: 'close' });
+    // noc bez večera a s podvrhnutou hodnotou: žiadny surový text, len pomlčka
+    click({ act: 'nightDetail', date: iso2(9) }); click({ act: 'soundReport', key: iso2(9) });
+    assert.ok(sheet().includes('Zvuková stopa') && !sheet().includes('Ranné odpovede'), 'odkaz neotvoril zvukovú stopu tej noci');
+    click({ act: 'close' });
+    click({ act: 'nightDetail', date: iso2(10) });
+    assert.ok(sheet().includes('bez večerného záznamu') && sheet().includes('<b>–</b>') && !sheet().includes('zlé'), 'neplatná hodnota v detaile noci');
+    click({ act: 'close' });
+    const before = sheet();
+    click({ act: 'nightDetail', date: '<x>' });
+    assert.strictEqual(sheet(), before, 'neplatný dátum otvoril detail');
+  });
+
   await at('dĺžka spánku sa navrhne z nočného záznamu', async () => {
     setData({ sounds: { [iso2(10)]: { rec: day(9, 23), start: day(9, 23), end: day(10, 6, 45), snoreMin: 0, noise: 2, partial: false, clips: [], segs: [], timeline: [] } } });
     fakeNow = day(10, 8);
@@ -873,8 +1006,8 @@ async function asyncTests() {
     assert.deepStrictEqual([...bytes.slice(0, 3)], [0xef, 0xbb, 0xbf], 'CSV bez BOM (Excel zle zobrazí diakritiku)');
     const lines = (await blobs[0].text()).trim().split(/\r\n/);
     assert.ok(lines[0].startsWith('Ráno;Kvalita'));
-    assert.ok(lines.includes('2027-01-06;3;6,5;22;1;3;Káva po 14:00;21;;;'), 'riadok s faktorom: ' + lines.join(' | '));
-    assert.ok(lines.includes('2027-01-07;3;6,5;22;1;3;;;12;3;'), 'riadok so zvukom');
+    assert.ok(lines.includes('2027-01-06;3;6,5;22;1;3;Káva po 14:00;;;'), 'riadok s faktorom: ' + lines.join(' | '));
+    assert.ok(lines.includes('2027-01-07;3;6,5;22;1;3;;12;3;'), 'riadok so zvukom');
     click({ act: 'close' });
   });
 
@@ -960,7 +1093,7 @@ async function asyncTests() {
     click({ act: 'close' });
     blobs = [];
     click({ act: 'exportCsv' });
-    assert.ok((await blobs[0].text()).includes('2027-01-11;;;;;;;;;;100'), 'CSV bez hmotnosti');
+    assert.ok((await blobs[0].text()).includes('2027-01-11;;;;;;;;;100'), 'CSV bez hmotnosti');
     click({ act: 'settings' }); click({ act: 'privacy' });
     assert.ok(sheet().includes('výška, vývoj hmotnosti, rok narodenia a pohlavie'));
     click({ act: 'settings' }); click({ act: 'askDelBody' }); click({ act: 'modalOk' });
@@ -1090,7 +1223,9 @@ async function asyncTests() {
         },
         appendFile: async o => { const f = docs.get(o.directory + ':' + o.path); f.data += o.data; f.mtime = Date.now(); },
         readFile: async o => { const f = docs.get(o.directory + ':' + o.path); if (!f) throw new Error('File does not exist'); return { data: f.data }; },
-        rmdir: async o => { calls.push(['rmdir', o.path]); }
+        rmdir: async o => { calls.push(['rmdir', o.path]); },
+        getUri: async o => ({ uri: 'file:///storage/emulated/0/Documents/' + encodeURI(o.path) }),
+        deleteFile: async o => { if (global.failDel) throw new Error('not allowed'); calls.push(['delete', o.path]); docs.delete(o.directory + ':' + o.path); }
       },
       Share: { share: async o => { calls.push(['share', o.files[0]]); } },
       KeepAwake: { keepAwake: async () => { calls.push(['awake']); }, allowSleep: async () => { calls.push(['sleep']); } },
@@ -1124,6 +1259,8 @@ async function asyncTests() {
     assert.ok(before > 0, 'test potrebuje záznamy v zálohe');
     click({ act: 'import' }); await settle();
     assert.ok(sheet().includes('data-name="' + name + '"'), 'uložená záloha chýba v zozname na obnovenie');
+    assert.ok(sheet().includes('Celá cesta:') && sheet().includes('/storage/emulated/0/Documents/SleepDetective'), 'chýba celá cesta k priečinku záloh');
+    assert.ok(sheet().includes('data-act="delBackup" data-name="' + name + '"'), 'pri zálohe chýba vymazanie');
     assert.ok(sheet().includes('Vybrať súbor z iného miesta'));
     store['sleepDetective.data.v2'] = JSON.stringify({ nights: [], evenings: {}, sounds: {} });   // dáta sa medzitým zmenili
     winListeners.storage({ key: 'sleepDetective.data.v2' });
@@ -1133,6 +1270,22 @@ async function asyncTests() {
     assert.strictEqual(data().nights.length, before, 'záloha z priečinka sa neobnovila');
     click({ act: 'importNative', name: '../hack.json' }); await settle();
     assert.ok(modal().hidden, 'cesta mimo priečinka záloh sa nesmie otvoriť');
+    // vymazanie zálohy: najprv systém nedovolí (záloha z predchádzajúcej inštalácie), potom áno
+    click({ act: 'import' }); await settle();
+    click({ act: 'delBackup', name: '../hack.zip' });
+    assert.ok(modal().hidden, 'vymazanie mimo priečinka záloh');
+    global.failDel = true;
+    click({ act: 'delBackup', name }); await settle();
+    assert.ok(modal().innerHTML.includes('Vymazať zálohu?') && modal().innerHTML.includes(name), 'chýba potvrdenie vymazania zálohy');
+    click({ act: 'modalOk' }); await settle();
+    assert.ok(modal().innerHTML.includes('Zálohu sa nepodarilo vymazať') && modal().innerHTML.includes('Dokumenty/SleepDetective'), 'chýba hláška o neúspešnom vymazaní');
+    assert.ok(docs.has('DOCUMENTS:SleepDetective/' + name));
+    click({ act: 'modalOk' });
+    global.failDel = false;
+    click({ act: 'delBackup', name }); await settle();
+    click({ act: 'modalOk' }); await settle(); await settle();
+    assert.ok(!docs.has('DOCUMENTS:SleepDetective/' + name) && calls.some(c => c[0] === 'delete' && c[1] === 'SleepDetective/' + name), 'záloha sa nevymazala');
+    assert.ok(els['#toast'].textContent.includes('Záloha je vymazaná') && sheet().includes('V priečinku zatiaľ nie je žiadna záloha'), 'zoznam záloh sa po vymazaní neobnovil');
     click({ act: 'settings' });
     back();
     assert.strictEqual(els['#sheet'].hidden, true, 'Späť nezavrelo nastavenia');
