@@ -188,6 +188,7 @@ SDI18N.add("ko", {
   nightEveningBefore: "전날 저녁 ({date})",
   noRecords: "아직 기록이 없어요. 첫 아침 체크인 후에 생겨요.",
   noEvening: "저녁 기록 없음",
+  noCheckinYet: "아침 체크인 없음",
   nothingSpecial: "특별한 일 없음",
   soundNight: "밤의 소리",
 

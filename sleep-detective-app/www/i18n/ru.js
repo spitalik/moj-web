@@ -191,6 +191,7 @@ SDI18N.add("ru", {
   nightEveningBefore: "Вечер накануне ({date})",
   noRecords: "Пока нет записей. Первая появится после утреннего check-in.",
   noEvening: "без вечерней записи",
+  noCheckinYet: "без утренней отметки",
   nothingSpecial: "ничего особенного",
   soundNight: "Звук ночью",
 

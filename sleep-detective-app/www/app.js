@@ -511,31 +511,32 @@
         '<button class="link" data-act="checkinFor" data-date="' + y + '" type="button">' + L(yChecked ? "fixYesterday" : "addYesterday", { date: short(y) }) + "</button></div>";
     }
 
+    // Posledné noci: jeden riadok na noc – ranný check-in, faktory večera a pod nimi zvuk z nočného záznamu.
+    // Noc s check-inom otvorí detail noci (odkiaľ vedie odkaz na zvukovú stopu), noc len so zvukom rovno zvukovú stopu.
     h += '<div class="card"><div class="eyebrow">' + L("recentNights") + "</div>";
-    const recent = nightsF().slice(-7).reverse();
-    if (!recent.length) {
+    const byDate = {};
+    nightsF().forEach(n => { byDate[n.date] = n; });
+    const dates = Array.from(new Set(Object.keys(byDate).concat(Object.keys(D.sounds).filter(okDate)))).sort().reverse().slice(0, 7);
+    if (!dates.length) {
       h += '<p class="small muted">' + L("noRecords") + "</p>";
     } else {
       h += '<div class="hist">';
-      recent.forEach(n => {
-        const icons = n.f ? FACTORS.filter(F => n.f[F.k]).map(F => '<span title="' + F.name + '">' + F.icon + "</span>").join(" ") : "";
-        const what = !n.f ? '<span class="muted">' + L("noEvening") + "</span>" : (icons || '<span class="muted">' + L("nothingSpecial") + "</span>");
-        h += '<button class="hist-row" type="button" data-act="nightDetail" data-date="' + n.date + '"><span class="muted">' + short(n.date) + "</span><span>" + what + "</span>" +
-          '<span class="small" style="text-align:right">' + L("unitMin", { n: n.latency }) + " · " + n.quality + "/5</span></button>";
+      dates.forEach(d => {
+        const n = byDate[d], s = D.sounds[d];
+        let what;
+        if (!n) what = '<span class="muted">' + L("noCheckinYet") + "</span>";
+        else {
+          const icons = n.f ? FACTORS.filter(F => n.f[F.k]).map(F => '<span title="' + F.name + '">' + F.icon + "</span>").join(" ") : "";
+          what = !n.f ? '<span class="muted">' + L("noEvening") + "</span>" : (icons || '<span class="muted">' + L("nothingSpecial") + "</span>");
+        }
+        if (s) what += '<span class="hist-sound small muted"><span aria-hidden="true">🎙️ </span>' + soundLine(s) + "</span>";
+        const act = n ? 'data-act="nightDetail" data-date="' + d + '"' : 'data-act="soundReport" data-key="' + d + '"';
+        h += '<button class="hist-row" type="button" ' + act + '><span class="muted">' + short(d) + '</span><span class="hist-what">' + what + "</span>" +
+          '<span class="small" style="text-align:right">' + (n ? L("unitMin", { n: n.latency }) + " · " + n.quality + "/5" : '<span class="t-lamp">→</span>') + "</span></button>";
       });
       h += "</div>";
     }
     h += "</div>";
-
-    const soundKeys = Object.keys(D.sounds).sort().reverse().slice(0, 7);
-    if (soundKeys.length) {
-      h += '<div class="card"><div class="eyebrow">' + L("soundNight") + "</div>";
-      soundKeys.forEach(k => {
-        const s = D.sounds[k];
-        h += '<button class="sound-row" data-act="soundReport" data-key="' + k + '" type="button"><span class="muted">' + short(k) + "</span><span>" + soundLine(s) + '</span><span class="t-lamp">→</span></button>';
-      });
-      h += "</div>";
-    }
     return h;
   }
 

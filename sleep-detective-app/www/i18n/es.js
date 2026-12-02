@@ -190,6 +190,7 @@ SDI18N.add("es", {
   nightEveningBefore: "Noche anterior ({date})",
   noRecords: "Aún no hay registros. El primero aparecerá tras el check-in de la mañana.",
   noEvening: "sin registro de noche",
+  noCheckinYet: "sin registro de la mañana",
   nothingSpecial: "nada especial",
   soundNight: "Sonido nocturno",
 

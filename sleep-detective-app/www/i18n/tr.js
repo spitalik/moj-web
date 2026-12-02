@@ -189,6 +189,7 @@ SDI18N.add("tr", {
   nightEveningBefore: "Önceki akşam ({date})",
   noRecords: "Henüz kayıt yok. İlki sabah check-in'inden sonra eklenir.",
   noEvening: "akşam kaydı yok",
+  noCheckinYet: "sabah girişi yok",
   nothingSpecial: "özel bir şey yok",
   soundNight: "Gece sesi",
 

@@ -188,6 +188,7 @@ SDI18N.add("zh", {
   nightEveningBefore: "前一晚（{date}）",
   noRecords: "还没有记录。第一条会在早晨打卡后出现。",
   noEvening: "无晚间记录",
+  noCheckinYet: "没有早晨记录",
   nothingSpecial: "无特别情况",
   soundNight: "夜间声音",
 

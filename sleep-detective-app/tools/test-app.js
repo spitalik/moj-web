@@ -306,7 +306,11 @@ async function asyncTests() {
     assert.ok(sheet().includes('Zvuk v noci'), 'check-in neukazuje zvuk');
     click({ act: 'close' });
     click({ tab: 'log' });
-    assert.ok(view().includes('data-act="soundReport"'));
+    // jeden spoločný prehľad: noc s check-inom aj zvukom je jeden riadok so zvukom, otvorí detail noci
+    const v = view();
+    assert.ok(!v.includes('>Zvuk v noci<'), 'samostatná karta Zvuk v noci ešte existuje');
+    const r = v.indexOf('data-act="nightDetail" data-date="2026-12-02"');
+    assert.ok(r > 0 && v.slice(r, v.indexOf('</button>', r)).includes('hist-sound'), 'riadok noci nemá zvuk');
   });
 
   await at('vymazanie jednej noci vyžaduje potvrdenie', async () => {
@@ -921,6 +925,14 @@ async function asyncTests() {
     fakeNow = day(11, 9);
     click({ tab: 'log' }); click({ mode: 'morning' });
     assert.ok(view().includes('data-act="nightDetail" data-date="' + iso2(9) + '"'), 'riadok poslednej noci sa nedá otvoriť');
+    // noc len so zvukom (bez check-inu) je v tom istom zozname a otvorí rovno zvukovú stopu
+    D_sound_only: {
+      const d = data(); d.sounds[iso2(11)] = Object.assign({}, d.sounds[iso2(9)], { rec: day(10, 23), start: day(10, 23), end: day(11, 6) });
+      setData(d); fakeNow = day(11, 9); click({ tab: 'log' }); click({ mode: 'morning' });
+      const v = view(), i = v.indexOf('data-act="soundReport" data-key="' + iso2(11) + '"');
+      assert.ok(i > 0 && v.slice(i, v.indexOf('</button>', i)).includes('bez ranného check-inu'), 'noc len so zvukom chýba v Posledných nociach');
+      assert.ok(i < v.indexOf('data-date="' + iso2(9) + '"'), 'noci nie sú zoradené od najnovšej');
+    }
     click({ act: 'nightDetail', date: iso2(9) });
     const s = sheet();
     assert.ok(s.includes('Ráno 9. 1.') && s.includes('Ranné odpovede') && s.includes('Večer pred tým (8. 1.)'), 'detail noci: nadpisy');

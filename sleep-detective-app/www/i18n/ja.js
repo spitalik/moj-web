@@ -188,6 +188,7 @@ SDI18N.add("ja", {
   nightEveningBefore: "前日の夜（{date}）",
   noRecords: "まだ記録がありません。最初の記録は朝のチェックイン後に追加されます。",
   noEvening: "夜の記録なし",
+  noCheckinYet: "朝のチェックインなし",
   nothingSpecial: "特になし",
   soundNight: "夜間の音",
 

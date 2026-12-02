@@ -192,6 +192,7 @@ SDI18N.add("sk", {
   nightEveningBefore: "Večer pred tým ({date})",
   noRecords: "Zatiaľ žiadne záznamy. Prvý pribudne po rannom check-ine.",
   noEvening: "bez večerného záznamu",
+  noCheckinYet: "bez ranného check-inu",
   nothingSpecial: "nič zvláštne",
   soundNight: "Zvuk v noci",
 
