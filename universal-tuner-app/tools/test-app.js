@@ -574,6 +574,41 @@ t('metronóm: spustenie, tempo, ťukanie, takt, vypnutie pri odchode', () => {
   assert.strictEqual(intervals.size, 0, 'metronóm sa pri odchode z karty vypne');
 });
 
+t('kresba nástroja: kolíky a struny sa dajú ťuknúť, ručička pri cimbale a v nastaveniach', () => {
+  // posledný zvolený nástroj je tenorové bendžo (4 struny, hlava 2+2)
+  assert.ok(view().includes('id="t-inst"') && !view().includes('class="needle"'), 'predvolene kresba nástroja');
+  const canvasClick = (x, y) => listeners.click({ target: { id: 't-inst', clientWidth: 300, getBoundingClientRect: () => ({ left: 0, top: 0 }), closest: () => null }, clientX: x, clientY: y });
+  canvasClick(159, 250);                              // 3. struna zľava na hmatníku = 2. struna
+  assert.ok(view().includes('Ladíš ručne 2. strunu'), 'ťuknutie na strunu');
+  canvasClick(75, 106);                               // ľavý dolný kolík = najhrubšia struna
+  assert.ok(view().includes('Ladíš ručne 4. strunu'), 'ťuknutie na kolík');
+  canvasClick(5, 5);                                  // mimo nástroja sa nič nezmení
+  assert.ok(view().includes('Ladíš ručne 4. strunu'));
+  click({ str: '0' });
+  // výber zobrazenia priamo na Ladiť, pri každom nástroji zvlášť
+  assert.ok(view().includes('data-view="instrument" type="button" aria-pressed="true"') && view().includes('data-view="gauge"'));
+  click({ view: 'zle' });
+  assert.deepStrictEqual(settings().views, {});
+  click({ view: 'gauge' });
+  assert.deepStrictEqual(settings().views, { tbanjo: 'gauge' });
+  assert.ok(view().includes('class="needle"') && !view().includes('id="t-inst"'));
+  click({ tab: 'inst' }); click({ open: 'violin' }); click({ inst: 'violin', tuning: 'std' });
+  assert.ok(view().includes('id="t-inst"'), 'husle si drží vlastné zobrazenie (kresbu)');
+  click({ tab: 'inst' }); click({ open: 'tbanjo' }); click({ inst: 'tbanjo', tuning: 'irish' });
+  assert.ok(view().includes('class="needle"'), 'bendžo si pamätá ručičku');
+  click({ tab: 'inst' }); click({ open: 'cimbal' }); click({ inst: 'cimbal', tuning: 'concert' });
+  assert.ok(view().includes('class="needle"') && !view().includes('id="t-inst"') && !view().includes('data-view='), 'cimbal má len ručičku');
+  click({ view: 'instrument' });
+  assert.ok(!('cimbal' in settings().views), 'pri cimbale sa zobrazenie nedá zmeniť');
+  // podvrhnuté hodnoty v úložisku sa zahodia
+  const st = settings();
+  store['universalTuner.settings.v1'] = JSON.stringify(Object.assign(st, { views: { guitar: 'gauge', violin: '<b>', __proto__: { x: 1 }, nic: 'gauge' } }));
+  winListeners.storage({ key: 'universalTuner.settings.v1' });
+  click({ tab: 'inst' }); click({ open: 'violin' }); click({ inst: 'violin', tuning: 'std' });   // uloží opravené nastavenia
+  assert.deepStrictEqual(settings().views, { guitar: 'gauge' });
+  assert.ok(view().includes('id="t-inst"'));
+});
+
 t('jazyky: úplné slovníky, po inštalácii angličtina, výber jazyka v nastaveniach', () => {
   const I = global.UTI18N, sk = I.dict('sk');
   const ph = x => [...new Set(JSON.stringify(x).match(/\{\w+\}/g) || [])].sort().join();

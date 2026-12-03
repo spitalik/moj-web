@@ -32,8 +32,9 @@
   // notation "sk" = stredoeurópske názvy (H a B), "en" = anglické (B a B♭)
   const defaults = () => ({ theme: "dark", lang: I18.DEFAULT, inst: "guitar", tuning: "std", a4: 440, notation: "sk", accidental: "sharp",
     tol: 10, gate: "medium", transpose: "c", custom: [], installDismissed: false,
-    stringMode: "auto", temper: "equal", temperKey: 0, bpm: 100, beats: 4 });
+    stringMode: "auto", views: {}, temper: "equal", temperKey: 0, bpm: 100, beats: 4 });
   const BPM_MIN = 30, BPM_MAX = 250, BEATS = [1, 2, 3, 4, 5, 6, 7];
+  const VIEWS = ["instrument", "gauge"];   // kresba nástroja alebo ručička
   let SET = defaults();
 
   // Každé nastavenie (z úložiska aj zo zálohy) prejde touto kontrolou: neplatná hodnota = predvolená.
@@ -51,6 +52,12 @@
     pick("transpose", v => P.TRANSPOSE.some(t => t.id === v));
     pick("installDismissed", v => typeof v === "boolean");
     pick("stringMode", v => v === "auto" || v === "next");
+    // zobrazenie pri každom nástroji zvlášť: { guitar: "gauge", violin: "instrument", … }, len známe nástroje
+    if (s.views && typeof s.views === "object" && !Array.isArray(s.views)) {
+      P.INSTRUMENTS.map(i => i.id).concat(["custom"]).forEach(id => {
+        if (Object.prototype.hasOwnProperty.call(s.views, id) && VIEWS.includes(s.views[id])) d.views[id] = s.views[id];
+      });
+    }
     pick("temper", v => typeof v === "string" && P.TEMPERAMENTS.some(t => t.id === v));
     pick("temperKey", v => Number.isInteger(v) && v >= 0 && v <= 11);
     pick("bpm", v => Number.isInteger(v) && v >= BPM_MIN && v <= BPM_MAX);
@@ -156,7 +163,7 @@
   //   mode: na čo mikrofón počúva (tune = ladenie, calib = kalibrácia A4, inton = kontrola intonácie),
   //   modeOwn: kalibrácia/intonácia si mikrofón zapla sama, resume: po návrate na Ladiť znova počúvať,
   //   cal/ion: stav kalibrácie a kontroly intonácie, taps: časy ťuknutí pre tempo metronómu
-  function resetTuned() { UI.tuned = {}; UI.lock = null; if (L) { L.tracker.reset(); L.inTune = null; } }
+  function resetTuned() { UI.tuned = {}; UI.lock = null; if (L) { L.tracker.reset(); L.inTune = null; } resetVis(); }
 
   // ---------- Ladiť ----------
   // Ručička: ±50 centov = ±60°. Stred kruhu (160, 170), polomer 140.
@@ -222,17 +229,155 @@
     });
     return d;
   }
+
+  // ---------- Kresba nástroja a kmitajúca struna ----------
+  // Hlava nástroja s kolíkmi a strunami (canvas). Zvolená struna sa vlní ako na stroboskopickej ladičke:
+  // vlna sa posúva tým rýchlejšie, čím je struna rozladenejšia (doprava = vysoko, doľava = nízko),
+  // naladená struna stojí. Výchylka ide podľa hlasitosti z mikrofónu, takže pri doznievaní slabne.
+  // Skutočné kmitanie (desiatky až stovky kmitov za sekundu) by displej nevedel ukázať.
+  const SHAPES = { violin: "scroll", viola: "scroll", cello: "scroll", dbass: "scroll", gamba: "scroll", banjo: "banjo" };
+  // kresba sa dá pri každom nástroji so strunami (nie cimbal s 51 tónmi, nie chromatická ladička)
+  const canInstView = () => { const tu = curTuning(); return !!tu && tu.notes.length <= MAX_STRINGS; };
+  const viewOf = id => SET.views[id] || "instrument";
+  const instView = () => canInstView() && viewOf(SET.inst) === "instrument";
+  const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)");
+  const VIS = { active: -1, cents: 0, ok: false, live: false, amp: 0, target: 0, phase: 0, t: 0 };
+  let raf = 0;
+  const INST_H = 290;
+  // Rozloženie: kolíky, poloha strún, pražcová hmatník. n = počet strún, w = šírka plátna (CSS px).
+  function instLayout(n, shape, w) {
+    const cx = w / 2, nutY = Math.round(INST_H * 0.44), botY = INST_H - 8;
+    const fw = Math.min(w * 0.46, Math.max(56, 18 * n)), sx = i => cx - fw / 2 + fw * (i + 0.5) / n;
+    const head = shape === "banjo" ? [1, 2, 3, 4] : Array.from({ length: n }, (_, i) => i);
+    const nl = Math.ceil(head.length / 2), nr = head.length - nl, rows = Math.max(nl, nr);
+    const top = 30, step = rows > 1 ? (nutY - top - 22) / (rows - 1) : 0;
+    const headW = shape === "scroll" ? fw + 14 : fw + 54;
+    const r = Math.max(7, Math.min(11, step * 0.4));
+    const pegs = [];
+    head.forEach((i, k) => {
+      const left = k < nl, row = left ? nl - 1 - k : k - nl;           // ľavá strana: najhrubšia struna pri nultom pražci
+      const y = rows === 1 ? (top + nutY) / 2 : top + (left ? row + (rows - nl) : row) * step;
+      const x = left ? cx - headW / 2 - (shape === "scroll" ? 26 : 12) : cx + headW / 2 + (shape === "scroll" ? 26 : 12);
+      pegs[i] = { x, y, left, post: left ? cx - headW / 2 + 6 : cx + headW / 2 - 6 };
+    });
+    // 5. struna bendža má kolík na krku pri 5. pražci
+    if (shape === "banjo") { const y = nutY + (botY - nutY) * 0.42; pegs[0] = { x: cx - fw / 2 - 16, y, left: true, post: sx(0), neck: true }; }
+    return { cx, nutY, botY, fw, sx, pegs, headW, r, top, shape };
+  }
+  // Na ktorú strunu sa ťuklo (kolík v hlave alebo struna na hmatníku); null = mimo
+  function instHit(lay, px, py) {
+    let best = null, bd = 1e9;
+    lay.pegs.forEach((p, i) => {
+      if (!p) return;
+      const d = py < lay.nutY || p.neck ? Math.hypot(px - p.x, py - p.y) : 1e9;
+      if (d < bd && d < 30) { bd = d; best = i; }
+    });
+    if (best !== null || py < lay.nutY) return best;
+    lay.pegs.forEach((p, i) => { const d = Math.abs(px - lay.sx(i)); if (d < bd && d < 24) { bd = d; best = i; } });
+    return best;
+  }
+  function instColors() {
+    const cs = getComputedStyle(document.documentElement), v = n => cs.getPropertyValue(n).trim();
+    return { wood: v("--dusk-2"), board: v("--night"), line: v("--line"), muted: v("--muted"), fg: v("--fg"), good: v("--good"), warn: v("--warn"), lamp: v("--lamp"), ink: v("--lamp-ink"), font: v("--f-body") };
+  }
+  function drawInst() {
+    const cv = $("#t-inst"), tu = curTuning();
+    if (!cv || !cv.getContext || !tu) return;
+    const w = Math.round(cv.clientWidth || 300), dpr = window.devicePixelRatio || 1;
+    if (cv.width !== Math.round(w * dpr)) { cv.width = Math.round(w * dpr); cv.height = Math.round(INST_H * dpr); }
+    const x = cv.getContext("2d"), c = instColors(), n = tu.notes.length;
+    const shape = SHAPES[SET.inst] === "banjo" && n !== 5 ? "head" : SHAPES[SET.inst] || "head";
+    const lay = instLayout(n, shape, w), { cx, nutY, botY, fw, sx, pegs, headW, r } = lay;
+    x.setTransform(dpr, 0, 0, dpr, 0, 0);
+    x.clearRect(0, 0, w, INST_H);
+    // hlava (alebo hlavica so slimákom) a hmatník
+    x.fillStyle = c.wood; x.strokeStyle = c.line; x.lineWidth = 1;
+    x.beginPath();
+    if (shape === "scroll") {
+      x.moveTo(cx - fw / 2, nutY); x.lineTo(cx - headW / 2, lay.top + 14); x.lineTo(cx + headW / 2, lay.top + 14); x.lineTo(cx + fw / 2, nutY); x.closePath(); x.fill(); x.stroke();
+      x.beginPath(); x.arc(cx, lay.top + 2, Math.max(12, headW * 0.32), 0, Math.PI * 2); x.fill(); x.stroke();
+      x.beginPath(); x.arc(cx, lay.top + 2, Math.max(5, headW * 0.14), 0, Math.PI * 2); x.stroke();
+    } else {
+      x.moveTo(cx - fw / 2, nutY); x.lineTo(cx - headW / 2, lay.top + 4); x.quadraticCurveTo(cx, lay.top - 22, cx + headW / 2, lay.top + 4); x.lineTo(cx + fw / 2, nutY); x.closePath(); x.fill(); x.stroke();
+    }
+    x.fillStyle = c.board; x.fillRect(cx - fw / 2, nutY, fw, botY - nutY); x.strokeRect(cx - fw / 2, nutY, fw, botY - nutY);
+    for (let f = 1; f <= 4; f++) { const y = nutY + f * (botY - nutY) / 4.6; x.beginPath(); x.moveTo(cx - fw / 2, y); x.lineTo(cx + fw / 2, y); x.stroke(); }
+    x.fillStyle = c.muted; x.fillRect(cx - fw / 2 - 2, nutY - 3, fw + 4, 5);
+    const act = VIS.active, col = VIS.ok ? c.good : VIS.live ? c.warn : c.lamp;
+    x.textAlign = "center"; x.textBaseline = "middle";
+    tu.notes.forEach((m, i) => {
+      const p = pegs[i], on = i === act, sX = sx(i), y0 = p.neck ? p.y : nutY;
+      // struna od kolíka k nultému pražcu
+      x.strokeStyle = on ? col : c.muted; x.lineWidth = on ? 2 : 1 + (n - 1 - i) * 0.5 / Math.max(1, n - 1);
+      x.beginPath();
+      if (p.neck) { x.moveTo(p.x + 8, p.y); x.lineTo(sX, p.y); } else { x.moveTo(p.post, p.y); x.lineTo(sX, nutY - 2); }
+      x.stroke();
+      // kolík (pri slimáku bočná palička s hlavičkou)
+      if (lay.shape === "scroll" && !p.neck) { x.strokeStyle = c.line; x.lineWidth = 4; x.beginPath(); x.moveTo(p.post, p.y); x.lineTo(p.x, p.y); x.stroke(); }
+      x.fillStyle = on ? col : c.board; x.strokeStyle = on ? col : UI.tuned[i] ? c.good : c.line; x.lineWidth = 1.5;
+      x.beginPath(); x.arc(p.x, p.y, r, 0, Math.PI * 2); x.fill(); x.stroke();
+      x.fillStyle = on ? c.ink : c.fg; x.font = "600 " + Math.round(r * 0.95) + "px " + c.font;
+      x.fillText(P.noteName(m, nopts()).letter, p.x, p.y + 0.5);
+      // pri zvolenej strune: kam otočiť
+      if (on && VIS.live && !VIS.ok) {
+        // nad kolíkom, ale celý text vždy v plátne
+        const lbl = T(VIS.cents < 0 ? "pegUp" : "pegDown");
+        x.fillStyle = col; x.font = "600 11px " + c.font;
+        const tw = x.measureText(lbl).width;
+        x.fillText(lbl, Math.max(tw / 2 + 2, Math.min(w - tw / 2 - 2, p.x)), p.y - r - 8);
+      }
+      // struna na hmatníku; zvolená sa vlní
+      x.strokeStyle = on ? col : c.muted; x.lineWidth = on ? 2.5 : 1 + (n - 1 - i) * 0.5 / Math.max(1, n - 1);
+      x.beginPath();
+      const spacing = fw / n, A = on ? VIS.amp * Math.min(8, spacing * 0.42) : 0;
+      if (!A) { x.moveTo(sX, y0); x.lineTo(sX, botY); }
+      else for (let s = 0; s <= 1.0001; s += 0.0125) {
+        const off = A * Math.sin(Math.PI * s) * Math.sin(2 * Math.PI * 5 * s - VIS.phase), Y = y0 + s * (botY - y0);
+        if (s === 0) x.moveTo(sX + off, Y); else x.lineTo(sX + off, Y);
+      }
+      x.stroke();
+    });
+  }
+  // Animácia beží len počas ladenia na karte Ladiť.
+  function animFrame(t) {
+    raf = 0;
+    if (!L || UI.tab !== "tune" || !$("#t-inst")) return;
+    const dt = Math.min(60, VIS.t ? t - VIS.t : 16);
+    VIS.t = t;
+    // výchylka sa plynulo blíži k hlasitosti; posun vlny podľa centov (±50 ¢ ≈ 2,5 vlny za sekundu)
+    VIS.amp += (VIS.target - VIS.amp) * Math.min(1, dt / 120);
+    if (!reduceMotion.matches && VIS.live) VIS.phase += Math.max(-50, Math.min(50, VIS.cents)) * 0.0011 * dt;
+    if (reduceMotion.matches) VIS.amp = VIS.target ? 0.5 : 0;
+    drawInst();
+    raf = requestAnimationFrame(animFrame);
+  }
+  function animStart() {
+    if (!raf && typeof requestAnimationFrame === "function" && instView()) { VIS.t = 0; raf = requestAnimationFrame(animFrame); }
+  }
+  // údaje z detektora (volá show() každých 70 ms)
+  function feedInst(s, db, active, c, ok) {
+    VIS.active = active; VIS.cents = c; VIS.ok = ok; VIS.live = !!(s && s.live);
+    VIS.target = s ? Math.max(0.15, Math.min(1, (db + 62) / 40)) * (s.live ? 1 : 0.5) : 0;
+    animStart();
+  }
+  function resetVis() { VIS.active = -1; VIS.live = false; VIS.target = 0; VIS.amp = 0; VIS.ok = false; }
+
   function viewTune() {
     const ins = curInst(), tu = curTuning();
     let h = '<button class="inst-btn" data-goto="inst" type="button"><span class="ico">' + ins.icon + '</span><span class="txt"><span class="eyebrow">' + T("instrument") + '</span><b>' +
       esc(ins.name) + '</b><span class="small muted">' + (tu ? esc(tu.name) + " · " + esc(notesText(tu.notes)) : esc(T("transposeSummary", { t: transLetter(transpose()), hz: SET.a4 }))) +
       (temperLabel() ? " · " + esc(temperLabel()) : "") + '</span></span><span class="chev">›</span></button>';
-    h += '<div class="card gauge" id="t-gauge" data-state="' + (L ? "listen" : "idle") + '">' + gaugeSvg() +
+    const iv = instView();
+    // prepínač zobrazenia pre tento nástroj
+    if (canInstView()) h += '<div class="seg view-seg" role="group" aria-label="' + esc(T("viewLabel")) + '" style="--n:2">' +
+      VIEWS.map(v => '<button data-view="' + v + '" type="button" aria-pressed="' + (viewOf(SET.inst) === v) + '">' + T(v === "instrument" ? "viewInstrument" : "viewGauge") + "</button>").join("") + "</div>";
+    h += '<div class="card gauge' + (iv ? " instview" : "") + '" id="t-gauge" data-state="' + (L ? "listen" : "idle") + '">' + (iv ? "" : gaugeSvg()) +
       '<div class="note" id="t-note">–</div>' +
       '<div class="readout"><span id="t-cents"></span><span id="t-hz"></span></div>' +
       '<p class="status" id="t-status" aria-live="polite">' + T(L ? (tu ? "playString" : "playNote") : "tapStart") + "</p>" +
       '<p class="heard" id="t-heard"></p>' +
       (L ? traceSvg() : "") +
+      (iv ? '<canvas id="t-inst" class="inst-canvas" height="' + INST_H + '" role="img" aria-label="' + esc(T("instCanvas")) + '"></canvas>' : "") +
       '<div class="level" aria-hidden="true"><i id="t-level"></i></div></div>';
     if (tu) h += '<div id="t-strings">' + stringsHtml(-1) + '</div><p class="small muted" id="t-hint">' + stringsHint() + "</p>";
     h += '<button class="btn big" data-act="listen" type="button" id="t-listen">' + T(L ? "stop" : "startTuning") + "</button>";
@@ -405,6 +550,7 @@
     const tr = $("#t-trace");
     if (tr) tr.setAttribute("d", tracePath(L.trace));
     g.setAttribute("data-state", state);
+    if (instView()) feedInst(s, db, active, c, Math.abs(c) <= SET.tol);
     const nd = $("#t-needle");
     if (nd) nd.style.transform = "rotate(" + (s ? Math.max(-50, Math.min(50, c)) * DEG : 0).toFixed(1) + "deg)";
     const ne = $("#t-note");
@@ -954,6 +1100,7 @@
   function render() {
     const v = { tune: viewTune, inst: viewInst, tones: viewTones, metro: viewMetro }[UI.tab] || viewTune;
     $("#view").innerHTML = v();
+    if (UI.tab === "tune" && instView()) { if (!L) resetVis(); drawInst(); animStart(); }
     lastStrKey = "";
     document.querySelectorAll(".tab").forEach(t => t.setAttribute("aria-current", t.dataset.tab === UI.tab ? "page" : "false"));
   }
@@ -977,18 +1124,32 @@
     setTab(tab);
   }
 
+  function pickString(i) {
+    const tu = curTuning();
+    if (!tu || !(i >= 0 && i < tu.notes.length)) return;
+    // struna po strune: ťuknutie len prepne na inú strunu
+    UI.lock = UI.lock === i && SET.stringMode !== "next" ? null : i;
+    if (L) { L.tracker.reset(); L.inTune = null; }
+    render();
+  }
   document.addEventListener("click", e => {
+    // ťuknutie do kresby nástroja: kolík alebo struna
+    if (e.target && e.target.id === "t-inst" && instView()) {
+      const r = e.target.getBoundingClientRect(), tu = curTuning(), n = tu.notes.length;
+      const shape = SHAPES[SET.inst] === "banjo" && n !== 5 ? "head" : SHAPES[SET.inst] || "head";
+      const i = instHit(instLayout(n, shape, e.target.clientWidth || 300), e.clientX - r.left, e.clientY - r.top);
+      if (i !== null) pickString(i);
+      return;
+    }
     const b = e.target.closest("button");
     if (!b) return;
     const ds = b.dataset;
     if (ds.tab) { goTab(ds.tab); return; }
     if (ds.goto) { UI.open = null; goTab(ds.goto); return; }
-    if (ds.str !== undefined) {
-      const i = Number(ds.str);
-      // struna po strune: ťuknutie len prepne na inú strunu
-      UI.lock = UI.lock === i && SET.stringMode !== "next" ? null : i;
-      if (L) { L.tracker.reset(); L.inTune = null; }
-      render(); return;
+    if (ds.str !== undefined) { pickString(Number(ds.str)); return; }
+    if (ds.view) {
+      if (!VIEWS.includes(ds.view) || !canInstView()) return;
+      SET.views[SET.inst] = ds.view; saveSet(); render(); return;
     }
     if (ds.open) { UI.open = UI.open === ds.open ? "" : ds.open; render(); return; }
     if (ds.tuning !== undefined && ds.inst) { selectTuning(ds.inst, ds.tuning); return; }
