@@ -1,4 +1,4 @@
-/* Universal Tuner – spúšťa sa v <head> ešte pred vykreslením stránky.
+/* Spitalik All In One Tuner – spúšťa sa v <head> ešte pred vykreslením stránky.
    Je v samostatnom súbore, lebo Content-Security-Policy v index.html nedovoľuje skripty vložené priamo do stránky. */
   // Zvolený vzhľad nastavíme ešte pred vykreslením, aby stránka neblikla inými farbami.
   try {

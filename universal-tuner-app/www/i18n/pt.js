@@ -1,4 +1,4 @@
-/* Português – Universal Tuner. As chaves são as mesmas em todos os idiomas (fonte: i18n/sk.js). */
+/* Português – Spitalik All In One Tuner. As chaves são as mesmas em todos os idiomas (fonte: i18n/sk.js). */
 UTI18N.add("pt", {
   _flag: "🇵🇹", _name: "Português", _htmlLang: "pt", _dec: ",",
 
@@ -227,7 +227,7 @@ UTI18N.add("pt", {
   restore: "Restaurar",
   deleteAll: "Apagar tudo",
   privacyLink: "Privacidade e licenças",
-  footer: "Universal Tuner · funciona também sem internet",
+  footer: "Spitalik All In One Tuner · funciona também sem internet",
 
   // ---- privacidade ----
   privacyEyebrow: "Privacidade",
@@ -248,10 +248,10 @@ UTI18N.add("pt", {
   noticesFail: "Não foi possível carregar o ficheiro de licenças. Está incluído no app como THIRD-PARTY-NOTICES.txt.",
 
   // ---- backup ----
-  backupFile: "universal-tuner-backup",
+  backupFile: "spitalik-tuner-backup",
   backupDone: "Backup transferido.",
   notBackupTitle: "Isto não é um backup",
-  notBackupText: "O ficheiro não é um backup do Universal Tuner. Escolha um ficheiro {file}-….json.",
+  notBackupText: "O ficheiro não é um backup do Spitalik All In One Tuner. Escolha um ficheiro {file}-….json.",
   restored: "As definições e afinações próprias foram restauradas.",
   deleteAllQ: "Apagar tudo?",
   deleteAllText: "Todas as definições e afinações próprias serão apagadas. Sem um backup, isto não pode ser desfeito.",
@@ -269,5 +269,5 @@ UTI18N.add("pt", {
   // ---- natívna appka (Android, iOS) ----
   saveFail: "Não foi possível salvar nem compartilhar o arquivo.",
   micNoNative: "Este dispositivo não permite que o app use o microfone.",
-  micDeniedNative: "Permita o microfone para o Universal Tuner nas configurações do celular (Apps → Universal Tuner → Permissões) e tente de novo."
+  micDeniedNative: "Permita o microfone para o Spitalik All In One Tuner nas configurações do celular (Apps → Spitalik All In One Tuner → Permissões) e tente de novo."
 });

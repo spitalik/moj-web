@@ -1,4 +1,4 @@
-/* English – Universal Tuner. Keys are the same in all languages (source: i18n/sk.js). */
+/* English – Spitalik All In One Tuner. Keys are the same in all languages (source: i18n/sk.js). */
 UTI18N.add("en", {
   _flag: "🇬🇧", _name: "English", _htmlLang: "en", _dec: ".",
 
@@ -227,7 +227,7 @@ UTI18N.add("en", {
   restore: "Restore",
   deleteAll: "Delete everything",
   privacyLink: "Privacy and licences",
-  footer: "Universal Tuner · works offline too",
+  footer: "Spitalik All In One Tuner · works offline too",
 
   // ---- privacy ----
   privacyEyebrow: "Privacy",
@@ -248,10 +248,10 @@ UTI18N.add("en", {
   noticesFail: "The licence file couldn't be loaded. It is included in the app as THIRD-PARTY-NOTICES.txt.",
 
   // ---- backup ----
-  backupFile: "universal-tuner-backup",
+  backupFile: "spitalik-tuner-backup",
   backupDone: "Backup downloaded.",
   notBackupTitle: "This is not a backup",
-  notBackupText: "The file is not a Universal Tuner backup. Choose a file {file}-….json.",
+  notBackupText: "The file is not a Spitalik All In One Tuner backup. Choose a file {file}-….json.",
   restored: "Settings and custom tunings are restored.",
   deleteAllQ: "Delete everything?",
   deleteAllText: "All settings and custom tunings will be deleted. Without a backup this cannot be undone.",
@@ -269,5 +269,5 @@ UTI18N.add("en", {
   // ---- natívna appka (Android, iOS) ----
   saveFail: "The file couldn't be saved or shared.",
   micNoNative: "This device doesn't let the app use the microphone.",
-  micDeniedNative: "Allow the microphone for Universal Tuner in your phone settings (Apps → Universal Tuner → Permissions) and try again."
+  micDeniedNative: "Allow the microphone for Spitalik All In One Tuner in your phone settings (Apps → Spitalik All In One Tuner → Permissions) and try again."
 });

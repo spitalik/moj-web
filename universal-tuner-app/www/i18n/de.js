@@ -1,4 +1,4 @@
-/* Deutsch – Universal Tuner. Die Schlüssel sind in allen Sprachen gleich (Quelle: i18n/sk.js). */
+/* Deutsch – Spitalik All In One Tuner. Die Schlüssel sind in allen Sprachen gleich (Quelle: i18n/sk.js). */
 UTI18N.add("de", {
   _flag: "🇩🇪", _name: "Deutsch", _htmlLang: "de", _dec: ",",
 
@@ -227,7 +227,7 @@ UTI18N.add("de", {
   restore: "Wiederherstellen",
   deleteAll: "Alles löschen",
   privacyLink: "Datenschutz und Lizenzen",
-  footer: "Universal Tuner · funktioniert auch offline",
+  footer: "Spitalik All In One Tuner · funktioniert auch offline",
 
   // ---- Datenschutz ----
   privacyEyebrow: "Datenschutz",
@@ -248,10 +248,10 @@ UTI18N.add("de", {
   noticesFail: "Die Lizenzdatei konnte nicht geladen werden. Sie liegt der App als THIRD-PARTY-NOTICES.txt bei.",
 
   // ---- Sicherung ----
-  backupFile: "universal-tuner-sicherung",
+  backupFile: "spitalik-tuner-sicherung",
   backupDone: "Sicherung heruntergeladen.",
   notBackupTitle: "Das ist keine Sicherung",
-  notBackupText: "Die Datei ist keine Sicherung von Universal Tuner. Wähle eine Datei {file}-….json.",
+  notBackupText: "Die Datei ist keine Sicherung von Spitalik All In One Tuner. Wähle eine Datei {file}-….json.",
   restored: "Einstellungen und eigene Stimmungen sind wiederhergestellt.",
   deleteAllQ: "Alles löschen?",
   deleteAllText: "Alle Einstellungen und eigenen Stimmungen werden gelöscht. Ohne Sicherung lässt sich das nicht rückgängig machen.",
@@ -269,5 +269,5 @@ UTI18N.add("de", {
   // ---- natívna appka (Android, iOS) ----
   saveFail: "Die Datei konnte weder gespeichert noch geteilt werden.",
   micNoNative: "Dieses Gerät erlaubt der App nicht, das Mikrofon zu nutzen.",
-  micDeniedNative: "Erlaube das Mikrofon für Universal Tuner in den Einstellungen des Handys (Apps → Universal Tuner → Berechtigungen) und versuch es noch einmal."
+  micDeniedNative: "Erlaube das Mikrofon für Spitalik All In One Tuner in den Einstellungen des Handys (Apps → Spitalik All In One Tuner → Berechtigungen) und versuch es noch einmal."
 });

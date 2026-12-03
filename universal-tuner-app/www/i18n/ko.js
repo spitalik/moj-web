@@ -1,4 +1,4 @@
-/* 한국어 – Universal Tuner. Keys are the same in all languages (source: i18n/sk.js). */
+/* 한국어 – Spitalik All In One Tuner. Keys are the same in all languages (source: i18n/sk.js). */
 UTI18N.add("ko", {
   _flag: "🇰🇷", _name: "한국어", _htmlLang: "ko", _dec: ".",
 
@@ -227,7 +227,7 @@ UTI18N.add("ko", {
   restore: "복원",
   deleteAll: "모두 삭제",
   privacyLink: "개인정보 보호 및 라이선스",
-  footer: "Universal Tuner · 오프라인에서도 작동해요",
+  footer: "Spitalik All In One Tuner · 오프라인에서도 작동해요",
 
   // ---- privacy ----
   privacyEyebrow: "개인정보",
@@ -248,10 +248,10 @@ UTI18N.add("ko", {
   noticesFail: "라이선스 파일을 불러오지 못했어요. 앱에 THIRD-PARTY-NOTICES.txt로 포함되어 있어요.",
 
   // ---- backup ----
-  backupFile: "universal-tuner-backup",
+  backupFile: "spitalik-tuner-backup",
   backupDone: "백업을 다운로드했어요.",
   notBackupTitle: "백업 파일이 아니에요",
-  notBackupText: "이 파일은 Universal Tuner 백업이 아니에요. {file}-….json 파일을 선택하세요.",
+  notBackupText: "이 파일은 Spitalik All In One Tuner 백업이 아니에요. {file}-….json 파일을 선택하세요.",
   restored: "설정과 사용자 튜닝을 복원했어요.",
   deleteAllQ: "모두 삭제할까요?",
   deleteAllText: "모든 설정과 사용자 튜닝이 삭제돼요. 백업이 없으면 되돌릴 수 없어요.",
@@ -269,5 +269,5 @@ UTI18N.add("ko", {
   // ---- natívna appka (Android, iOS) ----
   saveFail: "파일을 저장하거나 공유하지 못했어요.",
   micNoNative: "이 기기는 앱의 마이크 사용을 허용하지 않아요.",
-  micDeniedNative: "휴대폰 설정에서 Universal Tuner의 마이크를 허용하고 (애플리케이션 → Universal Tuner → 권한) 다시 시도하세요."
+  micDeniedNative: "휴대폰 설정에서 Spitalik All In One Tuner의 마이크를 허용하고 (애플리케이션 → Spitalik All In One Tuner → 권한) 다시 시도하세요."
 });

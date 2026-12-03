@@ -1,4 +1,4 @@
-/* Русский – Universal Tuner. Keys are the same in all languages (source: i18n/sk.js). */
+/* Русский – Spitalik All In One Tuner. Keys are the same in all languages (source: i18n/sk.js). */
 UTI18N.add("ru", {
   _flag: "🇷🇺", _name: "Русский", _htmlLang: "ru", _dec: ",",
 
@@ -227,7 +227,7 @@ UTI18N.add("ru", {
   restore: "Восстановить",
   deleteAll: "Удалить всё",
   privacyLink: "Конфиденциальность и лицензии",
-  footer: "Universal Tuner · работает и без интернета",
+  footer: "Spitalik All In One Tuner · работает и без интернета",
 
   // ---- privacy ----
   privacyEyebrow: "Конфиденциальность",
@@ -248,10 +248,10 @@ UTI18N.add("ru", {
   noticesFail: "Не удалось загрузить файл лицензий. Он есть в приложении: THIRD-PARTY-NOTICES.txt.",
 
   // ---- backup ----
-  backupFile: "universal-tuner-kopiya",
+  backupFile: "spitalik-tuner-kopiya",
   backupDone: "Копия скачана.",
   notBackupTitle: "Это не резервная копия",
-  notBackupText: "Файл не является резервной копией Universal Tuner. Выбери файл {file}-….json.",
+  notBackupText: "Файл не является резервной копией Spitalik All In One Tuner. Выбери файл {file}-….json.",
   restored: "Настройки и свои строи восстановлены.",
   deleteAllQ: "Удалить всё?",
   deleteAllText: "Будут удалены все настройки и свои строи. Без резервной копии это нельзя отменить.",
@@ -269,5 +269,5 @@ UTI18N.add("ru", {
   // ---- natívna appka (Android, iOS) ----
   saveFail: "Файл не удалось ни сохранить, ни отправить.",
   micNoNative: "Это устройство не даёт приложению доступ к микрофону.",
-  micDeniedNative: "Разреши микрофон для Universal Tuner в настройках телефона (Приложения → Universal Tuner → Разрешения) и попробуй снова."
+  micDeniedNative: "Разреши микрофон для Spitalik All In One Tuner в настройках телефона (Приложения → Spitalik All In One Tuner → Разрешения) и попробуй снова."
 });

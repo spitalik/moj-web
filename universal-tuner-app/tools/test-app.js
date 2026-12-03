@@ -1,4 +1,4 @@
-/* Scenárový test appky Universal Tuner (index.html) s minimálnou náhradou DOM, času, mikrofónu a reproduktora.
+/* Scenárový test appky Spitalik All In One Tuner (index.html) s minimálnou náhradou DOM, času, mikrofónu a reproduktora.
    Spustenie (z priečinka universal-tuner-app):  node tools/test-app.js   (spúšťa ho aj node tools/test.js) */
 'use strict';
 const fs = require('fs');
@@ -377,7 +377,7 @@ t('záloha a obnovenie', async () => {
   click({ act: 'edSave' });
   click({ act: 'settings' }); click({ act: 'export' });
   const d = downloads[downloads.length - 1];
-  assert.ok(/^universal-tuner-zaloha-2026-11-19\.json$/.test(d.name), d.name);
+  assert.ok(/^spitalik-tuner-zaloha-2026-11-19\.json$/.test(d.name), d.name);
   const backup = await d.blob.text();
   assert.ok(JSON.parse(backup).settings.custom[0].name === 'Moje');
   click({ act: 'askReset' }); click({ act: 'modalOk' });
@@ -685,7 +685,7 @@ t('natívna appka (Capacitor): zdieľanie zálohy, zapnutá obrazovka, tlačidlo
     mic.deny = false;
     click({ act: 'settings' }); click({ act: 'export' }); await flush(); await flush();
     assert.strictEqual(downloads.length, dl0, 'v natívnej appke sa nič nesťahuje cez <a download>');
-    assert.ok(/^export\/universal-tuner-zaloha-\d{4}-\d\d-\d\d\.json$/.test(writes[0].path) && writes[0].directory === 'CACHE', writes[0].path);
+    assert.ok(/^export\/spitalik-tuner-zaloha-\d{4}-\d\d-\d\d\.json$/.test(writes[0].path) && writes[0].directory === 'CACHE', writes[0].path);
     assert.strictEqual(JSON.parse(Buffer.from(writes[0].data, 'base64').toString('utf8')).app, 'universal-tuner');
     assert.deepStrictEqual(shares[0].files, ['file:///cache/' + writes[0].path]);
     // Späť: zavrie okno, potom vráti na Ladiť, tam appku odloží

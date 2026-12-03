@@ -1,6 +1,6 @@
 {
   "appId": "sk.universaltuner.app",
-  "appName": "Universal Tuner",
+  "appName": "Spitalik All In One Tuner",
   "webDir": "www",
   "server": { "androidScheme": "https" }
 }

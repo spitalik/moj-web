@@ -1,4 +1,4 @@
-/* Türkçe – Universal Tuner. Keys are the same in all languages (source: i18n/sk.js). */
+/* Türkçe – Spitalik All In One Tuner. Keys are the same in all languages (source: i18n/sk.js). */
 UTI18N.add("tr", {
   _flag: "🇹🇷", _name: "Türkçe", _htmlLang: "tr", _dec: ",",
 
@@ -227,7 +227,7 @@ UTI18N.add("tr", {
   restore: "Geri yükle",
   deleteAll: "Her şeyi sil",
   privacyLink: "Gizlilik ve lisanslar",
-  footer: "Universal Tuner · internetsiz de çalışır",
+  footer: "Spitalik All In One Tuner · internetsiz de çalışır",
 
   // ---- privacy ----
   privacyEyebrow: "Gizlilik",
@@ -248,10 +248,10 @@ UTI18N.add("tr", {
   noticesFail: "Lisans dosyası yüklenemedi. Uygulamada THIRD-PARTY-NOTICES.txt olarak bulunur.",
 
   // ---- backup ----
-  backupFile: "universal-tuner-yedek",
+  backupFile: "spitalik-tuner-yedek",
   backupDone: "Yedek indirildi.",
   notBackupTitle: "Bu bir yedek değil",
-  notBackupText: "Dosya bir Universal Tuner yedeği değil. {file}-….json dosyasını seç.",
+  notBackupText: "Dosya bir Spitalik All In One Tuner yedeği değil. {file}-….json dosyasını seç.",
   restored: "Ayarlar ve özel akortlar geri yüklendi.",
   deleteAllQ: "Her şey silinsin mi?",
   deleteAllText: "Tüm ayarlar ve özel akortlar silinecek. Yedek yoksa bu geri alınamaz.",
@@ -269,5 +269,5 @@ UTI18N.add("tr", {
   // ---- natívna appka (Android, iOS) ----
   saveFail: "Dosya kaydedilemedi ve paylaşılamadı.",
   micNoNative: "Bu cihaz uygulamanın mikrofonu kullanmasına izin vermiyor.",
-  micDeniedNative: "Telefon ayarlarından Universal Tuner için mikrofona izin ver (Uygulamalar → Universal Tuner → İzinler) ve tekrar dene."
+  micDeniedNative: "Telefon ayarlarından Spitalik All In One Tuner için mikrofona izin ver (Uygulamalar → Spitalik All In One Tuner → İzinler) ve tekrar dene."
 });

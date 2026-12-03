@@ -1,6 +1,6 @@
 {
-  "name": "Universal Tuner",
-  "short_name": "Tuner",
+  "name": "Spitalik All In One Tuner",
+  "short_name": "Spitalik Tuner",
   "description": "Tuner for guitar, bass, ukulele, violin and other instruments. Works offline too.",
   "lang": "en",
   "start_url": "./index.html",

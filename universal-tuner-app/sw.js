@@ -1,6 +1,6 @@
-/* Service worker Universal Tuner: offline režim a inštalovateľnosť.
+/* Service worker Spitalik All In One Tuner: offline režim a inštalovateľnosť.
    Pri zmene súborov zvýš verziu CACHE, inak si používatelia načítajú starú verziu. */
-const CACHE = 'universal-tuner-v10';
+const CACHE = 'universal-tuner-v11';
 const ASSETS = [
   './',
   './index.html',

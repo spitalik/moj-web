@@ -1,7 +1,7 @@
-Universal Tuner — Third-party notices
-=====================================
+Spitalik All In One Tuner — Third-party notices
+===============================================
 
-Universal Tuner's own code is released under the MIT licence (see LICENSE).
+Spitalik All In One Tuner's own code is released under the MIT licence (see LICENSE).
 The web app (PWA) contains no third-party code; it bundles only the fonts in
 section 1. The Android and iOS apps are built with Capacitor and additionally
 contain the libraries in sections 2 and 3. All of them are under permissive

@@ -1,4 +1,4 @@
-/* Slovenčina – zdrojový jazyk Universal Tuner. Kľúče sú rovnaké vo všetkých jazykoch.
+/* Slovenčina – zdrojový jazyk Spitalik All In One Tuner. Kľúče sú rovnaké vo všetkých jazykoch.
    {premenná} sa nahradí hodnotou; objekt { one, few, many, other } je množné číslo podľa {n};
    HTML značky (<b>) v texte treba zachovať. Názvy tónov (C, D, E…) a ladení ako „Drop D“ sa neprekladajú. */
 UTI18N.add("sk", {
@@ -229,7 +229,7 @@ UTI18N.add("sk", {
   restore: "Obnoviť",
   deleteAll: "Vymazať všetko",
   privacyLink: "Ochrana súkromia a licencie",
-  footer: "Universal Tuner · funguje aj bez internetu",
+  footer: "Spitalik All In One Tuner · funguje aj bez internetu",
 
   // ---- súkromie ----
   privacyEyebrow: "Súkromie",
@@ -250,10 +250,10 @@ UTI18N.add("sk", {
   noticesFail: "Súbor s licenciami sa nepodarilo načítať. Nájdeš ho v appke ako THIRD-PARTY-NOTICES.txt.",
 
   // ---- záloha ----
-  backupFile: "universal-tuner-zaloha",
+  backupFile: "spitalik-tuner-zaloha",
   backupDone: "Záloha je stiahnutá.",
   notBackupTitle: "Toto nie je záloha",
-  notBackupText: "Súbor nie je záloha z Universal Tuner. Vyber súbor {file}-….json.",
+  notBackupText: "Súbor nie je záloha z Spitalik All In One Tuner. Vyber súbor {file}-….json.",
   restored: "Nastavenia a vlastné ladenia sú obnovené.",
   deleteAllQ: "Vymazať všetko?",
   deleteAllText: "Vymažú sa všetky nastavenia a vlastné ladenia. Ak nemáš zálohu, nedá sa to vrátiť späť.",
@@ -271,5 +271,5 @@ UTI18N.add("sk", {
   // ---- natívna appka (Android, iOS) ----
   saveFail: "Súbor sa nepodarilo uložiť ani zdieľať.",
   micNoNative: "Toto zariadenie nedovoľuje appke použiť mikrofón.",
-  micDeniedNative: "Povoľ mikrofón pre Universal Tuner v nastaveniach telefónu (Aplikácie → Universal Tuner → Povolenia) a skús to znova."
+  micDeniedNative: "Povoľ mikrofón pre Spitalik All In One Tuner v nastaveniach telefónu (Aplikácie → Spitalik All In One Tuner → Povolenia) a skús to znova."
 });

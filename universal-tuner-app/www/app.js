@@ -1,4 +1,4 @@
-/* Universal Tuner – hlavný skript appky (ladenie, nástroje, referenčné tóny, nastavenia).
+/* Spitalik All In One Tuner – hlavný skript appky (ladenie, nástroje, referenčné tóny, nastavenia).
    Je v samostatnom súbore, lebo Content-Security-Policy v index.html nedovoľuje skripty vložené priamo do stránky.
    Texty sú v i18n/*.js (zdroj i18n/sk.js), detektor tónu v pitch.js. */
 (function () {
