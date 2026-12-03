@@ -317,6 +317,31 @@ test('graf: priemer pri rovnakom čase, zoradenie, pulz z oboch zdrojov', () => 
   assert.deepStrictEqual(HC.measureDates(list, 'pulse'), ['2026-11-20', '2026-11-21']);
 });
 
+test('rozvrh lieku: dni v týždni, každých N dní, podľa potreby', () => {
+  // 2026-11-30 je pondelok
+  const wk = { id: 'a', name: 'A', times: ['08:00'], repeat: 'weekdays', weekdays: [0, 2, 4] };
+  assert.strictEqual(HC.medScheduledOn(wk, '2026-11-30'), true);
+  assert.strictEqual(HC.medScheduledOn(wk, '2026-12-01'), false);
+  assert.strictEqual(HC.medScheduledOn(wk, '2026-12-02'), true);
+  const iv = { id: 'b', name: 'B', times: ['08:00', '20:00'], repeat: 'interval', everyDays: 3, startDate: '2026-11-30' };
+  assert.strictEqual(HC.medScheduledOn(iv, '2026-11-30'), true);
+  assert.strictEqual(HC.medScheduledOn(iv, '2026-12-01'), false);
+  assert.strictEqual(HC.medScheduledOn(iv, '2026-12-03'), true);
+  assert.strictEqual(HC.medScheduledOn(iv, '2026-11-27'), false);
+  const prn = { id: 'c', name: 'C', times: [], repeat: 'prn', stock: 10 };
+  assert.strictEqual(HC.medDosesOn([wk, iv, prn], {}, '2026-12-03').map(d => d.medId).join(), 'b,b');
+  assert.strictEqual(HC.daysOfSupply(Object.assign({ stock: 6 }, iv)), 9);
+  assert.strictEqual(HC.daysOfSupply(Object.assign({ stock: 6 }, wk)), 14);
+  assert.strictEqual(HC.daysOfSupply(prn), null);
+  assert.strictEqual(HC.validateMed(prn), null);
+  assert.ok(HC.validateMed({ name: 'X', times: ['08:00'], repeat: 'weekdays', weekdays: [] }));
+  assert.ok(HC.validateMed({ name: 'X', times: ['08:00'], repeat: 'interval', everyDays: 1, startDate: '2026-11-30' }));
+  assert.ok(HC.validateMed({ name: 'X', times: [] }));
+  const st = { meds: [prn], taken: {}, prnLog: [{ id: '1', medId: 'c', date: '2026-12-01', time: '10:00' }, { id: '2', medId: 'c', date: '2026-12-02', time: '09:00' }] };
+  assert.deepStrictEqual(HC.prnUses(st, 'c').map(u => u.id), ['2', '1']);
+  assert.deepStrictEqual(HC.medsBeforeSymptom(st, { date: '2026-12-02' }, 3), ['C']);
+});
+
 test('rozsah grafu: podľa meraní, pevné obdobie, všetko', () => {
   assert.deepStrictEqual(HC.chartRange(['2026-11-20'], '2026-11-23', 'auto'), { from: '2026-11-20', to: '2026-11-26' });
   assert.deepStrictEqual(HC.chartRange(['2026-01-01', '2026-11-20'], '2026-11-23', 'auto'), { from: '2026-01-01', to: '2026-11-20' });

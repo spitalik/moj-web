@@ -11,7 +11,7 @@
   var SNOOZE_MINUTES = 10;
   var MAX_ATTACHMENT_BYTES = 5 * 1024 * 1024;
   // Všetky zoznamy záznamov v stave (poradie nie je dôležité).
-  var COLLECTIONS = ['meds', 'symptoms', 'problems', 'visits', 'checkups', 'questions', 'measurements', 'labs', 'vaccinations', 'contacts', 'attachments'];
+  var COLLECTIONS = ['meds', 'symptoms', 'problems', 'visits', 'checkups', 'questions', 'measurements', 'labs', 'vaccinations', 'contacts', 'attachments', 'prnLog'];
 
   var I18N = (typeof HCI18N !== 'undefined') ? HCI18N
     : (typeof require === 'function' ? require('./i18n/core.js') : null);
@@ -99,6 +99,29 @@
     return true;
   }
 
+  // Rozvrh lieku: repeat = 'daily' (predvolené), 'weekdays' (weekdays: 0 = pondelok … 6 = nedeľa),
+  // 'interval' (každých everyDays dní od startDate) alebo 'prn' (podľa potreby, bez pevných časov).
+  function isPrn(med) { return !!med && med.repeat === 'prn'; }
+  function weekdayIdx(dateIso) { var d = parseISO(dateIso); return d ? (d.getDay() + 6) % 7 : -1; }
+  function medScheduledOn(med, dateIso) {
+    if (!medActiveOn(med, dateIso) || isPrn(med)) return false;
+    if (med.repeat === 'weekdays') return Array.isArray(med.weekdays) && med.weekdays.indexOf(weekdayIdx(dateIso)) >= 0;
+    if (med.repeat === 'interval') {
+      var n = Number(med.everyDays);
+      if (!med.startDate || !(n >= 2)) return true;
+      var diff = daysBetween(med.startDate, dateIso);
+      return diff >= 0 && diff % n === 0;
+    }
+    return true;
+  }
+  // Priemerný počet dávok za deň podľa rozvrhu (na odhad zásob).
+  function dosesPerDay(med) {
+    var t = (med.times || []).length;
+    if (med.repeat === 'weekdays') return t * ((med.weekdays || []).length || 7) / 7;
+    if (med.repeat === 'interval' && Number(med.everyDays) >= 2) return t / Number(med.everyDays);
+    return t;
+  }
+
   // Stav dávky z uloženej hodnoty: true (stará verzia) alebo 'taken' = užité, 'skipped' = vynechané.
   function doseStatus(value) {
     if (value === true || value === 'taken') return 'taken';
@@ -110,7 +133,7 @@
   function medDosesOn(meds, taken, dateIso) {
     var doses = [];
     (meds || []).forEach(function (med) {
-      if (!medActiveOn(med, dateIso)) return;
+      if (!medScheduledOn(med, dateIso)) return;
       (med.times || []).forEach(function (time) {
         var key = med.id + '|' + time;
         var status = doseStatus(taken && taken[dateIso] ? taken[dateIso][key] : null);
@@ -173,9 +196,10 @@
   }
 
   // Zásoby: koľko dní vystačí, ak je zadaný počet kusov (stock).
+  // Pri lieku podľa potreby sa dni neodhadujú (null).
   function daysOfSupply(med) {
-    if (!med || typeof med.stock !== 'number') return null;
-    var perDay = (med.times || []).length || 1;
+    if (!med || typeof med.stock !== 'number' || isPrn(med)) return null;
+    var perDay = dosesPerDay(med) || 1;
     return Math.floor(med.stock / perDay);
   }
 
@@ -216,6 +240,9 @@
         var medId = key.split('|')[0];
         if (byId[medId]) out.push({ date: date, name: byId[medId].name });
       });
+    });
+    (state.prnLog || []).forEach(function (u) {
+      if (u.date >= fromIso && u.date <= toIso && byId[u.medId]) out.push({ date: u.date, name: byId[u.medId].name });
     });
     return out.sort(function (a, b) { return a.date < b.date ? -1 : a.date > b.date ? 1 : 0; });
   }
@@ -492,9 +519,21 @@
     return v !== '' && v != null && isFinite(Number(v));
   }
 
+  // Užitia lieku podľa potreby v intervale (najnovšie prvé).
+  function prnUses(state, medId, fromIso, toIso) {
+    return (state.prnLog || []).filter(function (u) {
+      return u.medId === medId && (!fromIso || u.date >= fromIso) && (!toIso || u.date <= toIso);
+    }).sort(function (a, b) { var x = a.date + ' ' + a.time, y = b.date + ' ' + b.time; return x < y ? 1 : x > y ? -1 : 0; });
+  }
+
   function validateMed(m) {
+    var prn = m.repeat === 'prn';
     return requireText(m.name, T('labelMedName')) ||
-      (m.times && m.times.length ? (m.times.every(isValidTime) ? null : T('errTimeFormat')) : T('errNeedTime')) ||
+      (prn ? ((m.times || []).every(isValidTime) ? null : T('errTimeFormat')) :
+        (m.times && m.times.length ? (m.times.every(isValidTime) ? null : T('errTimeFormat')) : T('errNeedTime'))) ||
+      (m.repeat === 'weekdays' && !(m.weekdays || []).length ? T('errNeedWeekday') : null) ||
+      (m.repeat === 'interval' && !(Number.isInteger(m.everyDays) && m.everyDays >= 2 && m.everyDays <= 90) ? T('errEveryDays') : null) ||
+      (m.repeat === 'interval' && !m.startDate ? T('errIntervalStart') : null) ||
       (m.startDate && !parseISO(m.startDate) ? T('errStartDate') : null) ||
       (m.endDate && !parseISO(m.endDate) ? T('errEndDate') : null) ||
       (m.startDate && m.endDate && m.endDate < m.startDate ? T('errEndBeforeStart') : null) ||
@@ -711,7 +750,7 @@
     vaccinationStatus: vaccinationStatus,
     MEASURE_TYPES: MEASURE_TYPES, measurementSeries: measurementSeries, measurementsCSV: measurementsCSV,
     splitContact: splitContact, telHref: telHref, niceTicks: niceTicks,
-    averageSameTime: averageSameTime, pulseSeries: pulseSeries, measureDates: measureDates, chartRange: chartRange,
+    averageSameTime: averageSameTime, pulseSeries: pulseSeries, isPrn: isPrn, medScheduledOn: medScheduledOn, dosesPerDay: dosesPerDay, prnUses: prnUses, weekdayIdx: weekdayIdx, LOW_STOCK_DAYS: LOW_STOCK_DAYS, measureDates: measureDates, chartRange: chartRange,
     measureStats: measureStats, BP_CLASSES: BP_CLASSES, bpClass: bpClass, bpHighCount: bpHighCount, outsideCount: outsideCount,
     displayUnit: displayUnit, toDisplay: toDisplay, fromDisplay: fromDisplay, bmi: bmi, measureRemindersFor: measureRemindersFor,
     labStatus: labStatus, labNames: labNames, labSeries: labSeries,

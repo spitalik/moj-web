@@ -117,7 +117,12 @@ main[data-tab="checkups"] { --sec: var(--c-checkups); }
 .row.link:hover, .row.link:focus-visible { background: var(--card-2); outline: none; }
 .row.link .go { display: flex; align-items: center; gap: 6px; flex: none; }
 .row.link .go > .ico { width: 18px; height: 18px; color: var(--muted); }
-.card.flash { animation: flash 1.6s ease-out; }
+.card.flash, .problem-line.flash { animation: flash 1.6s ease-out; }
+.search-res { display: flex; flex-direction: column; gap: 4px; margin-top: 10px; }
+.search-res h3 { margin: 10px 0 2px; font-size: 13px; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
+.search-hit { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; width: 100%; text-align: left; padding: 9px 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--card-2); color: var(--fg); font: inherit; cursor: pointer; }
+.search-hit .muted { font-size: 13px; }
+.search-hit mark { background: color-mix(in srgb, var(--accent) 35%, transparent); color: inherit; border-radius: 3px; }
 .stack.inline.subtabs { margin: 2px 0 4px; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; gap: 6px; }
 .subtabs::-webkit-scrollbar { display: none; }
 .subtabs .chip { flex: 1 0 auto; padding: 7px 8px; text-align: center; white-space: nowrap; }
@@ -235,8 +240,20 @@ input[type="file"] { padding: 7px; }
 textarea { min-height: 70px; resize: vertical; }
 .form-error { color: var(--danger); font-weight: 600; font-size: 14px; }
 .form-actions { display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap; }
-.check-row { display: flex; align-items: center; gap: 8px; color: var(--fg); font-weight: 500; font-size: 15px; }
+.check-row { display: flex; flex-direction: row; justify-content: flex-start; align-items: center; gap: 8px; color: var(--fg); font-weight: 500; font-size: 15px; }
 .check-row input { width: 18px; height: 18px; padding: 0; }
+.days-field { border: 0; margin: 0; padding: 0; min-width: 0; }
+.days-field legend { padding: 0; margin-bottom: 6px; font-size: 13px; color: var(--muted); font-weight: 600; }
+.day-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.day-chip { position: relative; display: inline-flex; flex-direction: row; margin: 0; }
+.day-chip input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.day-chip span { display: inline-block; min-width: 42px; text-align: center; padding: 7px 8px; border-radius: 999px; border: 1px solid var(--line); background: var(--card-2); color: var(--fg); font-weight: 600; font-size: 13px; cursor: pointer; }
+.day-chip input:checked + span { background: var(--accent); border-color: var(--accent); color: var(--on-accent, #fff); }
+.day-chip input:focus-visible + span { outline: 2px solid var(--accent); outline-offset: 2px; }
+.prn-uses { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.prn-use { display: inline-flex; align-items: center; gap: 2px; padding: 2px 2px 2px 10px; border-radius: 999px; background: var(--card-2); font-size: 13px; }
+.prn-use .x { width: 28px; height: 28px; border: 0; border-radius: 50%; background: none; color: var(--muted); display: grid; place-items: center; padding: 0; }
+.prn-use .x svg { width: 14px; height: 14px; }
 
 .problem-line, .question-line { display: flex; gap: 10px; align-items: flex-start; padding: 8px 0; border-top: 1px solid var(--line); }
 .problem-line:first-child, .question-line:first-child { border-top: 0; }
@@ -336,6 +353,9 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
   <button class="brand" id="btn-home" data-i18n-aria="homeAria"><span class="brand-1">Health</span> <span>Companion</span></button>
   <div class="top-actions">
     <button class="btn small" id="btn-install" hidden data-i18n="install">Nainštalovať</button>
+    <button class="btn icon" id="btn-search" data-i18n-aria="searchTitle" data-i18n-title="searchTitle">
+      <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>
+    </button>
     <button class="btn icon" id="btn-info" data-i18n-aria="infoAria" data-i18n-title="infoAria">
       <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5"/><circle cx="12" cy="7.5" r="0.6" fill="currentColor"/></svg>
     </button>
@@ -415,6 +435,7 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
   var view = 'today';
   var measureType = 'bp';
   var measurePeriod = getPref('mPeriod') || 'auto';
+  var symName = null, symPeriod = 'all'; // graf priebehu príznaku na záložke Zdravie
   var reportDays = [30, 90, 180].indexOf(Number(getPref('rptDays'))) >= 0 ? Number(getPref('rptDays')) : 90; // obdobie prehľadu pre lekára   // obdobie grafu meraní (predvoľba zariadenia mPeriod)
   var hiddenAt = null;          // kedy appka odišla do pozadia (automatické zamknutie)
   var autoLocked = false;       // zamknuté automaticky: naplánované pripomienky ostávajú
@@ -700,9 +721,14 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
   }
   function setPalette(name) { setPref('palette', name); applyPalette(); }
   function setMode(mode) { setPref('mode', mode); applyPalette(); }
+  // Veľkosť písma (predvoľba zariadenia): celé rozhranie sa zväčší.
+  var FONT_SCALES = [100, 115, 130];
+  function fontScale() { var z = Number(getPref('fontScale')); return FONT_SCALES.indexOf(z) >= 0 ? z : 100; }
+  function applyFont() { var z = fontScale(); document.documentElement.style.zoom = z === 100 ? '' : String(z / 100); }
 
   function boot() {
     applyPalette();
+    applyFont();
     applyLang(getPref('lang') || detectLang());
     HCStore.open().then(migrateLegacy).then(function () {
       return HCStore.listProfiles();
@@ -797,7 +823,9 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
     map: '<path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/>',
     back: '<path d="M15 6l-6 6 6 6"/>',
     share: '<circle cx="18" cy="5" r="2.5"/><circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="19" r="2.5"/><path d="M8.2 10.8l7.6-4.4M8.2 13.2l7.6 4.4"/>',
-    print: '<path d="M7 9V3h10v6"/><rect x="3" y="9" width="18" height="8" rx="2"/><path d="M7 14h10v7H7z"/>'
+    print: '<path d="M7 9V3h10v6"/><rect x="3" y="9" width="18" height="8" rx="2"/><path d="M7 14h10v7H7z"/>',
+    target: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.2"/>',
+    search: '<circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/>'
   };
   function icon(name) { return '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true">' + (ICON_PATHS[name] || '') + '</svg>'; }
 
@@ -926,7 +954,10 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
     var parts = [t('statAvg') + ' <strong>' + esc(f('avg')) + '</strong>' + (two ? ' ' + bpPill(st.main.avg, st.second.avg) : ''),
       t('statMin') + ' ' + esc(f('min')), t('statMax') + ' ' + esc(f('max')), esc(t('statCount', { n: st.n }))];
     if (type === 'bp') parts.push(esc(t('statHigh', { n: HC.bpHighCount(pts, 135, 85) })));
-    if (type === 'pulse') parts.push(esc(t('statOutPulse', { n: HC.outsideCount(pts, IDEAL_PULSE.min, IDEAL_PULSE.max) })));
+    if (type === 'pulse') parts.push(esc(t('statOutPulse', { min: pulseRange().min, max: pulseRange().max, n: HC.outsideCount(pts, pulseRange().min, pulseRange().max) })));
+    if (type === 'glucose' && tgt('gluMin') != null && tgt('gluMax') != null) {
+      parts.push(esc(t('statOutPulse', { min: dispVal('glucose', tgt('gluMin')), max: dispVal('glucose', tgt('gluMax')), n: HC.outsideCount(pts, tgt('gluMin'), tgt('gluMax')) })));
+    }
     var bmi = type === 'weight' ? HC.bmi(st.main.avg, state.settings.heightCm) : null;
     if (bmi) parts.push(t('bmiLabel') + ' ' + fmtNum(bmi));
     return '<div class="stats">' + parts.map(function (p) { return '<span>' + p + '</span>'; }).join('') + '</div>';
@@ -944,6 +975,18 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
   var IDEAL_BP = { sys: 120, dia: 80 };
   // Ideálny rozsah tepu v kľude (úder/min).
   var IDEAL_PULSE = { min: 60, max: 100 };
+  // Vlastné cieľové hodnoty (Merania → ⋯ → Cieľové hodnoty), uložené v základných jednotkách. Prázdne = predvolené.
+  function tgt(k) { var v = (state.settings.targets || {})[k]; return v == null || v === '' || !isFinite(Number(v)) ? null : Number(v); }
+  function bpTarget() { return { sys: tgt('bpSys') || IDEAL_BP['sys'], dia: tgt('bpDia') || IDEAL_BP['dia'] }; }
+  function pulseRange() { return { min: tgt('pulseMin') || IDEAL_PULSE['min'], max: tgt('pulseMax') || IDEAL_PULSE['max'] }; }
+  // Čiary cieľa v grafe hmotnosti a glykémie (v zobrazovaných jednotkách).
+  function targetRefs(type) {
+    var refs = [];
+    function add(k, color) { var v = tgt(k); if (v != null) { var d = Number(HC.toDisplay(type, v, units())); refs.push({ y: d, color: color, label: fmtNum(Math.round(d * 10) / 10) }); } }
+    if (type === 'weight') add('weight', 'var(--ok)');
+    if (type === 'glucose') { add('gluMax', 'var(--ok)'); add('gluMin', 'var(--ok)'); }
+    return refs.length ? refs : null;
+  }
   // refs (nepovinné): vodorovné prerušované čiary, napr. ideálne hodnoty [{y, color, label}].
   function lineChart(series, fromIso, toIso, refs) {
     var all = [];
@@ -1029,6 +1072,13 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
           '<button type="button" class="btn small add-time" data-add-time>' + icon('plus') + ' ' + esc(t('addTime')) + '</button></fieldset>';
       }
       else if (f.type === 'week') return weekField(f, v);
+      else if (f.type === 'days') {
+        var sel = Array.isArray(v) ? v : [];
+        return '<fieldset class="days-field" name="' + f.name + '"><legend>' + esc(f.label) + '</legend><div class="day-chips">' +
+          [0, 1, 2, 3, 4, 5, 6].map(function (i) {
+            return '<label class="day-chip" title="' + esc(dayName(i)) + '"><input type="checkbox" value="' + i + '"' + (sel.indexOf(i) >= 0 ? ' checked' : '') + ' aria-label="' + esc(dayName(i)) + '"><span>' + esc(dayName(i, 'short')) + '</span></label>';
+          }).join('') + '</div></fieldset>';
+      }
       else if (f.type === 'file') input = '<input name="' + f.name + '" type="file"' + (f.accept ? ' accept="' + esc(f.accept) + '"' : '') + (f.multiple ? ' multiple' : '') + req + '>';
       else input = '<input name="' + f.name + '" type="' + (f.type || 'text') + '" value="' + esc(v) + '"' + ph + req +
         (f.min != null ? ' min="' + f.min + '"' : '') + (f.max != null ? ' max="' + f.max + '"' : '') + (f.step ? ' step="' + f.step + '"' : '') + '>';
@@ -1038,6 +1088,18 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
     setDlgMode(true);
     dlg.showModal();
     if (spec.some(function (f) { return f.name === 'pulse'; })) syncMeasureForm();
+    if (spec.some(function (f) { return f.name === 'repeat'; })) syncMedForm();
+  }
+  // Formulár lieku: polia podľa opakovania (dni v týždni, každých N dní, podľa potreby bez časov).
+  function syncMedForm() {
+    var r = dlgForm.elements['repeat'] ? dlgForm.elements['repeat'].value : 'daily';
+    var days = dlgForm.querySelector('fieldset[name="weekdays"]');
+    if (days) days.hidden = r !== 'weekdays';
+    var ev = dlgForm.elements['everyDays'];
+    if (ev) { ev.closest('label').hidden = r !== 'interval'; ev.disabled = r !== 'interval'; } // skryté pole nesmie blokovať uloženie
+    var times = dlgForm.querySelector('fieldset[name="times"]');
+    if (times) times.hidden = r === 'prn';
+    if (dlgForm.elements['remindersOff']) dlgForm.elements['remindersOff'].closest('label').hidden = r === 'prn';
   }
   // Formulár merania: pri krvnom tlaku sa ukazuje „Horný“, dolný tlak a pulz; pri ostatných len „Hodnota“.
   function syncMeasureForm() {
@@ -1106,6 +1168,10 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
     dlgState.spec.forEach(function (f) {
       if (f.type === 'note') return;
       if (f.type === 'week') { out[f.name] = readWeek(f.name); return; }
+      if (f.type === 'days') {
+        out[f.name] = [].slice.call(dlgForm.querySelectorAll('fieldset[name="' + f.name + '"] input:checked')).map(function (i) { return Number(i.value); });
+        return;
+      }
       if (f.type === 'times') {
         // vyplnené časy, bez duplicít, zoradené
         var vals = [].slice.call(dlgForm.querySelectorAll('fieldset[name="' + f.name + '"] input[type="time"]'))
@@ -1235,7 +1301,7 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
     if (!state.meds.length) {
       html += '<div class="empty"><span>' + t('noMedsYet') + '</span><button class="btn primary small" data-act="add-med">' + t('add') + '</button></div>';
     } else if (!doses.length) {
-      html += '<p class="muted">' + t('noDosesToday') + '</p>';
+      html += '<p class="muted">' + t(state.meds.every(HC.isPrn) ? 'noScheduledMeds' : 'noDosesToday') + '</p>';
     } else {
       html += doses.map(function (d) {
         var med = findBy(state.meds, d.medId);
@@ -1258,6 +1324,16 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
       }).join('');
     }
     html += '</section>';
+
+    var prnMeds = state.meds.filter(function (m) { return HC.isPrn(m) && HC.medActiveOn(m, tod); });
+    if (prnMeds.length) {
+      html += '<section class="card"><h2>' + t('prnTitle') + '</h2><div class="stack">' + prnMeds.map(function (m) {
+        var u = HC.prnUses(state, m.id, tod, tod);
+        var sub = [m.dose || '', u.length ? t('prnToday', { n: u.length, time: u[0].time }) : ''].filter(Boolean).join(' · ');
+        return '<div class="row"><div><strong>' + esc(m.name) + '</strong>' + (sub ? '<div class="muted">' + esc(sub) + '</div>' : '') + '</div>' +
+          '<button class="btn small primary" data-act="prn-take" data-id="' + esc(m.id) + '">' + esc(t('prnTakeNow')) + '</button></div>';
+      }).join('') + '</div></section>';
+    }
 
     if (missedToday.length || missedYesterday.length) {
       html += '<section class="banner"><h3>' + t('missedTitle') + '</h3><p class="muted" style="margin:4px 0 8px">' + t('missedText') + '</p>' +
@@ -1303,29 +1379,62 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
     return html;
   };
 
+  // Rozvrh lieku jedným riadkom: časy a opakovanie.
+  function medScheduleText(m) {
+    if (HC.isPrn(m)) return t('rep_prn');
+    var times = (m.times || []).join(', ');
+    if (m.repeat === 'weekdays') return times + ' · ' + (m.weekdays || []).slice().sort().map(function (i) { return dayName(i, 'short'); }).join(', ');
+    if (m.repeat === 'interval' && m.everyDays >= 2) return times + ' · ' + t('everyNDays', { n: m.everyDays });
+    return times;
+  }
+  // Užitie lieku podľa potreby: zápis s časom, odpočíta kus zo zásoby.
+  function takePrn(m) {
+    var tm = nowTime();
+    haptic('light');
+    commit(function () {
+      state.prnLog.push({ id: HC.newId(), medId: m.id, date: today(), time: tm });
+      if (typeof m.stock === 'number') m.stock = Math.max(0, m.stock - 1);
+    });
+    toast(t('prnSaved', { name: m.name, time: tm }));
+  }
+
   // Lieky
   views.meds = function () {
     var tod = today(), now = nowTime();
     var html = '<div class="section-head"><h1>' + t('tabMeds') + '</h1>' + roundAdd('add-med') + '</div>';
     if (!state.meds.length) return html + '<div class="empty">' + t('medsEmptyHint') + '</div>';
+    var ru = getPref('remindUntil');
+    if (NATIVE && ru && state.meds.some(function (m) { return !HC.isPrn(m) && !m.remindersOff && m.active !== false; })) {
+      html += '<p class="muted small-note" style="margin:0 0 8px">' + esc(t('remUntil', { date: fmtDate(ru) })) + '</p>';
+    }
     html += state.meds.map(function (m) {
       var active = HC.medActiveOn(m, tod);
       var badge = m.active === false ? '<span class="badge">' + t('badgePaused') + '</span>' : active ? '<span class="badge ok">' + t('badgeActive') + '</span>' : (m.startDate > tod ? '<span class="badge">' + t('badgePlanned') + '</span>' : '<span class="badge">' + t('badgeEnded') + '</span>');
+      var prn = HC.isPrn(m);
       var days = HC.daysOfSupply(m);
-      var stock = days === null ? '' : '<div class="' + (HC.lowStock(m) ? 'badge warn' : 'muted') + '" style="margin-top:6px;display:inline-block">' + t('stockLeft', { n: m.stock, days: days }) + (HC.lowStock(m) ? ' – ' + t('refillHint') : '') + '</div>';
-      var adh = HC.adherence(state, HC.addDays(tod, -29), tod, tod, now, m.id);
-      var adhLine = '<div class="muted" style="margin-top:6px">' + t('adherenceLabel') + ' ' +
-        (adh.percent === null ? t('adherenceNone') : '<strong>' + adh.percent + ' %</strong> · ' + t('adherenceDetail', { taken: adh.taken, skipped: adh.skipped, missed: adh.missed })) + '</div>';
-      return '<section class="card"><div class="row"><div><h3>' + esc(m.name) + '</h3><div class="muted">' + esc(m.dose || t('noDose')) + '</div></div>' + badge + '</div>' +
-        '<div class="muted" style="margin-top:8px">' + t('timeLabel') + ' ' + (m.times || []).map(esc).join(', ') + '</div>' +
+      var stock = days === null ? (prn && typeof m.stock === 'number' ? '<div class="muted" style="margin-top:6px">' + t('stockLeftPrn', { n: m.stock }) + '</div>' : '') :
+        '<div class="' + (HC.lowStock(m) ? 'badge warn' : 'muted') + '" style="margin-top:6px;display:inline-block">' + t('stockLeft', { n: m.stock, days: days }) + (HC.lowStock(m) ? ' – ' + t('refillHint') : '') + '</div>';
+      var usage;
+      if (prn) {
+        var uses = HC.prnUses(state, m.id, HC.addDays(tod, -29), tod);
+        usage = '<div class="muted" style="margin-top:6px">' + esc(t('prnUses30', { n: uses.length })) + '</div>' +
+          (uses.length ? '<div class="prn-uses">' + uses.slice(0, 3).map(function (u) {
+            return '<span class="prn-use">' + esc(fmtShortDate(u.date) + ' ' + u.time) + '<button type="button" class="x" data-act="prn-del" data-id="' + esc(u.id) + '" aria-label="' + esc(t('prnDel')) + '" title="' + esc(t('prnDel')) + '">' + icon('close') + '</button></span>';
+          }).join('') + '</div>' : '');
+      } else {
+        var adh = HC.adherence(state, HC.addDays(tod, -29), tod, tod, now, m.id);
+        usage = '<div class="muted" style="margin-top:6px">' + t('adherenceLabel') + ' ' +
+          (adh.percent === null ? t('adherenceNone') : '<strong>' + adh.percent + ' %</strong> · ' + t('adherenceDetail', { taken: adh.taken, skipped: adh.skipped, missed: adh.missed })) + '</div>';
+      }
+      return '<section class="card" id="med-' + esc(m.id) + '"><div class="row"><div><h3>' + esc(m.name) + '</h3><div class="muted">' + esc(m.dose || t('noDose')) + '</div></div>' + badge + '</div>' +
+        '<div class="muted" style="margin-top:8px">' + (prn ? '' : t('timeLabel') + ' ') + esc(medScheduleText(m)) + '</div>' +
         '<div class="muted">' + t('fromLabel') + ' ' + (m.startDate ? fmtDate(m.startDate) : t('notSpecified')) + (m.endDate ? ' · ' + t('toLabel') + ' ' + fmtDate(m.endDate) : ' · ' + t('noEnd')) + '</div>' +
-        stock + adhLine +
-        (m.remindersOff ? '<div class="muted" style="margin-top:4px">' + t('remindersOffBadge') + '</div>' : '') +
+        stock + usage +
+        (m.remindersOff && !prn ? '<div class="muted" style="margin-top:4px">' + t('remindersOffBadge') + '</div>' : '') +
         (m.notes ? '<p style="margin-top:6px">' + esc(m.notes) + '</p>' : '') +
-        '<div class="form-actions" style="margin-top:10px"><button class="btn small" data-act="toggle-med" data-id="' + esc(m.id) + '">' + (m.active === false ? t('resume') : t('pause')) + '</button>' +
-        '<button class="btn small" data-act="toggle-reminders" data-id="' + esc(m.id) + '">' + (m.remindersOff ? t('remindersOn') : t('remindersOff')) + '</button>' +
-        '<button class="btn small" data-act="edit-med" data-id="' + esc(m.id) + '">' + t('edit') + '</button>' +
-        '<button class="btn small danger" data-act="del-med" data-id="' + esc(m.id) + '">' + t('remove') + '</button></div></section>';
+        '<div class="form-actions" style="margin-top:10px">' +
+        (prn && active ? '<button class="btn small primary" data-act="prn-take" data-id="' + esc(m.id) + '">' + esc(t('prnTakeNow')) + '</button>' : '') +
+        editDelBtns('med', m.id) + '</div></section>';
     }).join('');
     return html;
   };
@@ -1336,11 +1445,28 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
     html += '<div class="section-head"><h2>' + t('problemsTitle') + '</h2>' + roundAdd('add-problem') + '</div><section class="card">';
     if (!state.problems.length) html += '<p class="muted">' + t('problemsHint') + '</p>';
     html += state.problems.map(function (p) {
-      return '<div class="problem-line"><div class="info"><strong>' + esc(p.name) + '</strong> <span class="badge ' + (p.status === 'aktívny' ? 'warn' : 'ok') + '">' + esc(problemStatusLabel(p.status)) + '</span>' +
+      return '<div class="problem-line" id="prob-' + esc(p.id) + '"><div class="info"><strong>' + esc(p.name) + '</strong> <span class="badge ' + (p.status === 'aktívny' ? 'warn' : 'ok') + '">' + esc(problemStatusLabel(p.status)) + '</span>' +
         '<div class="muted">' + t('sinceLabel') + ' ' + (p.since ? fmtDate(p.since) : t('notStated')) + '</div>' + (p.notes ? '<div>' + esc(p.notes) + '</div>' : '') + '</div>' +
         '<div class="stack"><button class="btn small" data-act="edit-problem" data-id="' + esc(p.id) + '">' + t('edit') + '</button><button class="btn small danger" data-act="del-problem" data-id="' + esc(p.id) + '">' + t('remove') + '</button></div></div>';
     }).join('');
     html += '</section>';
+
+    // Priebeh vybraného príznaku v čase (závažnosť 1–10)
+    var symNames = [];
+    sortBy(state.symptoms, 'date', true).forEach(function (x) { if (symNames.indexOf(x.name) < 0) symNames.push(x.name); });
+    if (symNames.length) {
+      if (symNames.indexOf(symName) < 0) symName = symNames[0];
+      var sPts = state.symptoms.filter(function (x) { return x.name === symName; }).map(function (x) { return { x: x.date, t: x.time || '', y: Number(x.severity) }; });
+      var sRng = HC.chartRange(sPts.map(function (p) { return p.x; }).sort(), today(), symPeriod);
+      html += '<section class="card"><h2>' + t('symChartTitle') + '</h2>' +
+        '<div class="chart-sub"><select class="mini-select" data-change="symname" aria-label="' + esc(t('symChartPick')) + '">' + symNames.map(function (n) {
+          return '<option' + (n === symName ? ' selected' : '') + '>' + esc(n) + '</option>';
+        }).join('') + '</select><select class="mini-select" data-change="symperiod" aria-label="' + esc(t('fPeriod')) + '">' + ['7', '30', '90', 'all'].map(function (p) {
+          return '<option value="' + p + '"' + (p === symPeriod ? ' selected' : '') + '>' + esc(periodLabel(p)) + '</option>';
+        }).join('') + '</select></div>' +
+        lineChart([{ color: 'var(--danger)', points: sPts.filter(function (p) { return p.x >= sRng.from && p.x <= sRng.to; }) }], sRng.from, sRng.to) +
+        '<p class="muted small-note">' + esc(fmtDate(sRng.from) + ' – ' + fmtDate(sRng.to)) + ' · ' + esc(t('symChartNote')) + '</p></section>';
+    }
 
     html += '<div class="section-head"><h2>' + t('symptomsLog') + '</h2>' + roundAdd('add-symptom', t('logSymptom')) + '</div>';
     var list = sortBy(state.symptoms, 'date', true);
@@ -1349,7 +1475,7 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
       var cls = s.severity >= 8 ? 'danger' : s.severity >= 5 ? 'warn' : 'ok';
       var meds = HC.medsBeforeSymptom(state, s, 3);
       var med = s.medId ? findBy(state.meds, s.medId) : null;
-      return '<section class="card"><div class="row"><div><strong>' + esc(s.name) + '</strong><div class="muted">' + fmtDate(s.date) + (s.time ? ' · ' + esc(s.time) : '') + (s.duration ? ' · ' + t('lastsLabel') + ' ' + esc(s.duration) : '') + '</div></div><span class="badge ' + cls + '">' + s.severity + '/10</span></div>' +
+      return '<section class="card" id="sym-' + esc(s.id) + '"><div class="row"><div><strong>' + esc(s.name) + '</strong><div class="muted">' + fmtDate(s.date) + (s.time ? ' · ' + esc(s.time) : '') + (s.duration ? ' · ' + t('lastsLabel') + ' ' + esc(s.duration) : '') + '</div></div><span class="badge ' + cls + '">' + s.severity + '/10</span></div>' +
         (med ? '<div class="badge warn" style="margin-top:6px">' + esc(t('sideEffectOf', { name: med.name })) + '</div>' : '') +
         (meds.length ? '<div class="muted" style="margin-top:6px">' + t('medsLast3') + ' ' + meds.map(esc).join(', ') + '</div>' : '') +
         (s.notes ? '<p style="margin-top:6px">' + esc(s.notes) + '</p>' : '') +
@@ -1390,8 +1516,8 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
     var ty = HC.MEASURE_TYPES[measureType];
     var unit = HC.displayUnit(measureType, units());
     var pulseIdeal = [
-      { y: IDEAL_PULSE.max, color: 'var(--ok)', label: String(IDEAL_PULSE.max) },
-      { y: IDEAL_PULSE.min, color: 'var(--ok)', label: String(IDEAL_PULSE.min) }
+      { y: pulseRange().max, color: 'var(--ok)', label: String(pulseRange().max) },
+      { y: pulseRange().min, color: 'var(--ok)', label: String(pulseRange().min) }
     ];
     if (measureType === 'pulse') {
       // Tep: samostatné merania aj pulz zapísaný pri krvnom tlaku.
@@ -1406,9 +1532,9 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
       if (ty.two) chartSeries.push({ color: 'var(--danger)', points: series.map(function (p) { return { x: p.date, t: p.time, y: p.value2 }; }) });
       html += '<section class="card"><h2>' + esc(measureLabel(measureType)) + ' (' + unit + ')</h2>' + rangeP +
         lineChart(chartSeries, from, to, ty.two ? [
-          { y: IDEAL_BP.sys, color: 'var(--accent)', label: String(IDEAL_BP.sys) },
-          { y: IDEAL_BP.dia, color: 'var(--danger)', label: String(IDEAL_BP.dia) }
-        ] : null) +
+          { y: bpTarget().sys, color: 'var(--accent)', label: String(bpTarget().sys) },
+          { y: bpTarget().dia, color: 'var(--danger)', label: String(bpTarget().dia) }
+        ] : targetRefs(measureType)) +
         (ty.two ? '<div class="chart-legend"><span style="color:var(--accent)">' + t('fValueSys') + '</span><span style="color:var(--danger)">' + t('fValue2') + '</span></div>' : '') +
         statsHtml(measureType, raw) +
         (ty.two ? '<p class="muted small-note">' + t('bpClassNote') + '</p>' : '') + '</section>';
@@ -1576,7 +1702,7 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
         '<div class="form-actions" style="margin-top:10px">' +
           (c.phone ? '<a class="btn small primary" data-act="noop" href="' + esc(HC.telHref(c.phone)) + '">' + icon('phone') + t('callBtn') + '</a>' : '') +
           editDelBtns('contact', c.id) + '</div>';
-      return '<section class="card">' + head + body + '</section>';
+      return '<section class="card" id="contact-' + esc(c.id) + '">' + head + body + '</section>';
     }).join('');
   }
   function docAtts() {
@@ -1617,7 +1743,7 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
     html += items.map(function (x) {
       var labels = { overdue: [t('statusOverdue'), 'danger'], soon: [t('statusSoon'), 'warn'], unknown: [t('statusUnknown'), ''], ok: [t('statusOk'), 'ok'] };
       var lab = labels[x.s.status];
-      return '<section class="card' + (x.s.status === 'overdue' ? ' flag-danger' : x.s.status === 'soon' ? ' flag-warn' : '') + '"><div class="row"><h3>' + esc(x.c.name) + '</h3><span class="badge ' + lab[1] + '">' + lab[0] + '</span></div>' +
+      return '<section class="card' + (x.s.status === 'overdue' ? ' flag-danger' : x.s.status === 'soon' ? ' flag-warn' : '') + '" id="chk-' + esc(x.c.id) + '"><div class="row"><h3>' + esc(x.c.name) + '</h3><span class="badge ' + lab[1] + '">' + lab[0] + '</span></div>' +
         '<div class="muted" style="margin-top:6px">' + t('intervalLabel', { n: x.c.intervalMonths }) +
         (x.c.lastDate ? ' · ' + t('lastLabel', { date: fmtDate(x.c.lastDate) }) : '') + '</div>' +
         (x.s.dueDate ? '<div>' + t('nextDue') + ' <strong>' + fmtDate(x.s.dueDate) + '</strong></div>' : '<div class="muted">' + t('enterLastDate') + '</div>') +
@@ -1629,7 +1755,7 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
     if (!state.vaccinations.length) html += '<div class="empty">' + t('vaccEmpty') + '</div>';
     html += sortBy(state.vaccinations, 'date', true).map(function (v) {
       var s = HC.vaccinationStatus(v, tod);
-      return '<section class="card"><div class="row"><div><strong>' + esc(v.name) + '</strong><div class="muted">' + t('fVaccDate') + ' ' + fmtDate(v.date) + (v.nextDate ? ' · ' + t('nextDue') + ' ' + fmtDate(v.nextDate) : ' · ' + t('vaccNoNext')) + '</div></div>' + statusBadge(s.status) + '</div>' +
+      return '<section class="card" id="vac-' + esc(v.id) + '"><div class="row"><div><strong>' + esc(v.name) + '</strong><div class="muted">' + t('fVaccDate') + ' ' + fmtDate(v.date) + (v.nextDate ? ' · ' + t('nextDue') + ' ' + fmtDate(v.nextDate) : ' · ' + t('vaccNoNext')) + '</div></div>' + statusBadge(s.status) + '</div>' +
         (v.notes ? '<p class="muted" style="margin-top:4px">' + esc(v.notes) + '</p>' : '') +
         '<div class="form-actions" style="margin-top:8px"><button class="btn small" data-act="edit-vacc" data-id="' + esc(v.id) + '">' + t('edit') + '</button><button class="btn small danger" data-act="del-vacc" data-id="' + esc(v.id) + '">' + t('remove') + '</button></div></section>';
     }).join('');
@@ -1640,27 +1766,42 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
   var forms = {
     med: function (m) {
       var isEdit = !!m;
+      var repOpts = ['daily', 'weekdays', 'interval', 'prn'].map(function (k) { return { value: k, label: t('rep_' + k) }; });
       openForm(isEdit ? t('formMedEdit') : t('formMedNew'), [
         { name: 'name', label: t('fMedName'), required: true, placeholder: t('phMed') },
         { name: 'dose', label: t('fDose'), placeholder: t('phDose') },
+        { name: 'repeat', label: t('fRepeat'), type: 'select', options: repOpts },
+        { name: 'weekdays', label: t('fWeekdays'), type: 'days' },
+        { name: 'everyDays', label: t('fEveryDays'), type: 'number', min: 2, max: 90, step: 1 },
         { name: 'times', label: t('fTimes'), type: 'times' },
         { name: 'stock', label: t('fStock'), type: 'number', min: 0 },
         { name: 'startDate', label: t('fStart'), type: 'date' },
         { name: 'endDate', label: t('fEnd'), type: 'date' },
+        { name: 'paused', label: t('fMedPaused'), type: 'checkbox' },
+        { name: 'remindersOff', label: t('fRemindersOff'), type: 'checkbox' },
         { name: 'notes', label: t('fNotes'), type: 'textarea' }
-      ], isEdit ? { name: m.name, dose: m.dose, times: (m.times || []).slice(), stock: m.stock, startDate: m.startDate, endDate: m.endDate, notes: m.notes } : { startDate: today() },
+      ], isEdit ? {
+        name: m.name, dose: m.dose, repeat: m.repeat || 'daily', weekdays: (m.weekdays || [HC.weekdayIdx(today())]).slice(), everyDays: m.everyDays || 2,
+        times: (m.times || []).slice(), stock: m.stock, startDate: m.startDate, endDate: m.endDate, paused: m.active === false, remindersOff: !!m.remindersOff, notes: m.notes
+      } : { startDate: today(), repeat: 'daily', weekdays: [HC.weekdayIdx(today())], everyDays: 2 },
       function (v) {
+        var r = v.repeat || 'daily';
         var obj = {
           name: v.name, dose: v.dose, notes: v.notes,
-          times: v.times,
+          repeat: r,
+          weekdays: r === 'weekdays' ? v.weekdays : null,
+          everyDays: r === 'interval' ? (v.everyDays === '' ? NaN : Number(v.everyDays)) : null,
+          times: r === 'prn' ? [] : v.times,
           stock: v.stock === '' || v.stock == null ? null : Number(v.stock),
-          startDate: v.startDate || null, endDate: v.endDate || null
+          startDate: v.startDate || null, endDate: v.endDate || null,
+          active: !v.paused,
+          remindersOff: r === 'prn' ? false : !!v.remindersOff
         };
         var err = HC.validateMed(obj);
         if (err) return err;
         commit(function () {
           if (isEdit) Object.assign(m, obj);
-          else state.meds.push(Object.assign({ id: HC.newId(), active: true }, obj));
+          else state.meds.push(Object.assign({ id: HC.newId() }, obj));
         });
         toast(isEdit ? t('medUpdated') : t('medAdded'));
         return null;
@@ -1828,6 +1969,39 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
           else state.measurements.push(Object.assign({ id: HC.newId() }, obj));
         });
         toast(t('measureSaved'));
+        return null;
+      });
+    },
+    // Cieľové hodnoty meraní (napr. podľa lekára); prázdne pole = predvolená hodnota.
+    targets: function () {
+      var g = state.settings.targets || {}, u = units();
+      var F = [
+        ['bpSys', 'bp', t('tBpSys') + ' (mmHg)', String(IDEAL_BP['sys'])],
+        ['bpDia', 'bp', t('tBpDia') + ' (mmHg)', String(IDEAL_BP['dia'])],
+        ['pulseMin', 'pulse', t('tPulseMin') + ' (/min)', String(IDEAL_PULSE['min'])],
+        ['pulseMax', 'pulse', t('tPulseMax') + ' (/min)', String(IDEAL_PULSE['max'])],
+        ['weight', 'weight', t('tWeight') + ' (' + HC.displayUnit('weight', u) + ')', ''],
+        ['gluMin', 'glucose', t('tGluMin') + ' (' + HC.displayUnit('glucose', u) + ')', ''],
+        ['gluMax', 'glucose', t('tGluMax') + ' (' + HC.displayUnit('glucose', u) + ')', '']
+      ];
+      var vals = {};
+      F.forEach(function (f) { vals[f[0]] = g[f[0]] == null ? '' : inputNum(HC.toDisplay(f[1], g[f[0]], u)); });
+      openForm(t('targetsTitle'), [{ name: '_n', type: 'note', label: t('targetsNote') }].concat(F.map(function (f) {
+        return { name: f[0], label: f[2], type: 'number', step: 'any', placeholder: f[3] };
+      })), vals, function (v) {
+        var out = {};
+        for (var i = 0; i < F.length; i++) {
+          var f = F[i], raw = v[f[0]];
+          if (raw === '' || raw == null) continue;
+          var base = HC.fromDisplay(f[1], Number(raw), u), ty = HC.MEASURE_TYPES[f[1]];
+          if (!isFinite(base) || base < ty.min || base > ty.max) return t('errTargetRange', { label: f[2] });
+          out[f[0]] = base;
+        }
+        if ((out.bpSys != null && out.bpDia != null && out.bpDia >= out.bpSys) ||
+            (out.pulseMin != null && out.pulseMax != null && out.pulseMin >= out.pulseMax) ||
+            (out.gluMin != null && out.gluMax != null && out.gluMin >= out.gluMax)) return t('errTargetOrder');
+        commit(function () { state.settings.targets = out; });
+        toast(t('targetsSaved'));
         return null;
       });
     },
@@ -2133,6 +2307,9 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
         '<label>' + t('palMode') + '<select id="d-mode">' +
           '<option value="dark"' + (getPref('mode') === 'light' ? '' : ' selected') + '>' + t('palDark') + '</option>' +
           '<option value="light"' + (getPref('mode') === 'light' ? ' selected' : '') + '>' + t('palLight') + '</option></select></label>' +
+        '<label>' + t('fontLabel') + '<select id="d-font">' + FONT_SCALES.map(function (z, i) {
+          return '<option value="' + z + '"' + (z === fontScale() ? ' selected' : '') + '>' + esc(t(['fontNormal', 'fontLarge', 'fontXLarge'][i])) + '</option>';
+        }).join('') + '</select></label>' +
         '<label>' + t('emergencyCountryLabel') + '<select id="d-emergency">' + emergencyOptions() + '</select></label>' +
         '<h3 style="margin-top:6px">' + t('unitsTitle') + '</h3>' +
         '<label>' + t('fGlucoseUnit') + '<select id="d-u-glu"><option value="mmol">mmol/L</option><option value="mgdl"' + (units().glucose === 'mgdl' ? ' selected' : '') + '>mg/dL</option></select></label>' +
@@ -2158,6 +2335,7 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
   // Udalosti dialógu nastavení sú zavesené raz (delegujú sa cez dlgFields).
   dlgFields.addEventListener('click', onDataClick);
   dlgFields.addEventListener('input', function (e) {
+    if (e.target.id === 'search-q') { runSearch(e.target.value); return; }
     var tr = e.target.closest && e.target.closest('.week-table tr[data-day]');
     if (tr) tr.classList.toggle('off', !tr.querySelector('[data-w="from"]').value && !tr.querySelector('[data-w="to"]').value);
   });
@@ -2313,6 +2491,7 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
     }
     if (target.id === 'd-pal') { setPalette(target.value); openData(); return; }
     if (target.id === 'd-mode') { setMode(target.value); openData(); return; }
+    if (target.id === 'd-font') { setPref('fontScale', target.value); applyFont(); return; }
     if (target.name === 'contactId' && target.value === '__new' && visitCtx) {
       var ctx = visitCtx, draft = readForm();
       forms.contact(null, function (c) { forms.visit(ctx.v0, Object.assign(draft, { contactId: c.id })); });
@@ -2336,6 +2515,7 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
       return;
     }
     if (target.name === 'type' && dlgState && dlgState.spec.some(function (f) { return f.name === 'pulse'; })) { syncMeasureForm(); return; }
+    if (target.name === 'repeat' && dlgState) { syncMedForm(); return; }
     if (target.id === 'd-emergency') {
       commit(function () { state.settings.emergency = target.value || null; });
       openData();
@@ -2388,8 +2568,11 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
 
     h += '<h2>' + t('rptMeds') + '</h2>' + (activeMeds.length
       ? '<table><tr><th>' + t('thMed') + '</th><th>' + t('thDose') + '</th><th>' + t('thTimes') + '</th><th>' + t('thTakenSkipped') + '</th><th>' + t('thAdherence') + '</th></tr>' + activeMeds.map(function (m) {
+          if (HC.isPrn(m)) {
+            return '<tr><td>' + esc(m.name) + '</td><td>' + esc(m.dose || '—') + '</td><td>' + esc(t('rep_prn')) + '</td><td>' + esc(t('prnUsesN', { n: HC.prnUses(state, m.id, from, tod).length })) + '</td><td>—</td></tr>';
+          }
           var c = HC.adherence(state, from, tod, tod, now, m.id);
-          return '<tr><td>' + esc(m.name) + '</td><td>' + esc(m.dose || '—') + '</td><td>' + esc((m.times || []).join(', ')) + '</td><td>' + c.taken + ' / ' + c.skipped + '</td><td>' + (c.percent === null ? '—' : c.percent + ' %') + '</td></tr>';
+          return '<tr><td>' + esc(m.name) + '</td><td>' + esc(m.dose || '—') + '</td><td>' + esc(medScheduleText(m)) + '</td><td>' + c.taken + ' / ' + c.skipped + '</td><td>' + (c.percent === null ? '—' : c.percent + ' %') + '</td></tr>';
         }).join('') + '</table>'
       : '<p class="muted">' + t('rptNoMeds') + '</p>');
 
@@ -2442,8 +2625,8 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
           { color: '#1f5fbf', points: bpS.map(function (p) { return { x: p.date, t: p.time, y: p.value }; }) },
           { color: '#b3261e', points: bpS.map(function (p) { return { x: p.date, t: p.time, y: p.value2 }; }) }
         ], from, tod, [
-          { y: IDEAL_BP.sys, color: '#1f5fbf', label: String(IDEAL_BP.sys) },
-          { y: IDEAL_BP.dia, color: '#b3261e', label: String(IDEAL_BP.dia) }
+          { y: bpTarget().sys, color: '#1f5fbf', label: String(bpTarget().sys) },
+          { y: bpTarget().dia, color: '#b3261e', label: String(bpTarget().dia) }
         ]) + '<p class="muted">' + t('bpClassNote') + '</p>';
       }
     }
@@ -2539,6 +2722,95 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
       '<article class="report-paper">' + buildReport(reportDays) + '</article>';
   };
 
+  // Hľadanie naprieč údajmi profilu (bez diakritiky, všetky slová musia sedieť).
+  function normText(x) { return String(x || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase(); }
+  function searchItems() {
+    var out = [];
+    function add(kind, id, title, sub, parts) { out.push({ kind: kind, id: id, title: title || '', sub: sub || '', hay: normText(parts.join(' ')) }); }
+    state.meds.forEach(function (m) { add('med', m.id, m.name, [m.dose, medScheduleText(m)].filter(Boolean).join(' · '), [m.name, m.dose, m.notes]); });
+    state.problems.forEach(function (p) { add('problem', p.id, p.name, problemStatusLabel(p.status), [p.name, p.notes]); });
+    state.symptoms.forEach(function (x) { add('symptom', x.id, x.name, fmtDate(x.date) + ' · ' + x.severity + '/10', [x.name, x.notes, x.duration]); });
+    state.visits.forEach(function (v) { add('visit', v.id, v.doctor || v.specialty || v.reason, fmtDate(v.date) + (v.reason ? ' · ' + v.reason : ''), [v.doctor, v.specialty, v.reason, v.diagnosis, v.prescriptions, v.notes]); });
+    state.contacts.forEach(function (c) { add('contact', c.id, c.name, c.specialty, [c.name, c.specialty, c.address, c.phone, c.notes]); });
+    state.questions.forEach(function (q) { add('question', q.id, q.text, q.answer || '', [q.text, q.answer]); });
+    state.attachments.forEach(function (a) { add('att', a.id, a.name, fmtDate(a.date), [a.name]); });
+    state.checkups.forEach(function (c) { add('checkup', c.id, c.name, c.lastDate ? fmtDate(c.lastDate) : '', [c.name, c.notes]); });
+    state.vaccinations.forEach(function (v) { add('vacc', v.id, v.name, fmtDate(v.date), [v.name, v.notes]); });
+    state.labs.forEach(function (l) { add('lab', l.id, l.name, fmtDate(l.date) + ' · ' + l.value + (l.unit ? ' ' + l.unit : ''), [l.name, l.notes]); });
+    state.measurements.forEach(function (m) { if (m.notes) add('measure', m.id, measureText(m), fmtDate(m.date) + ' · ' + m.notes, [m.notes, measureLabel(m.type)]); });
+    return out;
+  }
+  var SEARCH_KINDS = { med: 'tabMeds', problem: 'problemsTitle', symptom: 'symptomsLog', visit: 'docTabVisits', contact: 'docTabDoctors', question: 'docTabQuestions', att: 'attTitle', checkup: 'checkupsTitle', vacc: 'vaccTitle', lab: 'labsTitle', measure: 'measureTitle' };
+  function hilite(text, words) {
+    var h = esc(text);
+    if (!words.length) return h;
+    // zvýraznenie len pri zhode bez ohľadu na veľkosť písmen (diakritika musí sedieť)
+    words.forEach(function (w) {
+      if (w.length < 2) return;
+      var re = new RegExp('(' + w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + ')', 'ig');
+      h = h.replace(re, '<mark>$1</mark>');
+    });
+    return h;
+  }
+  function runSearch(q) {
+    var box = document.getElementById('search-res');
+    if (!box) return;
+    var words = normText(q).split(/\s+/).filter(Boolean);
+    if (!words.length || normText(q).trim().length < 2) { box.innerHTML = '<p class="muted">' + esc(t('searchHint')) + '</p>'; return; }
+    var hits = searchItems().filter(function (it) { return words.every(function (w) { return it.hay.indexOf(w) >= 0; }); });
+    if (!hits.length) { box.innerHTML = '<p class="muted">' + esc(t('searchNone')) + '</p>'; return; }
+    var raw = String(q).trim().split(/\s+/);
+    var html = '', last = null;
+    hits.slice(0, 60).forEach(function (it) {
+      if (it.kind !== last) { html += '<h3>' + esc(t(SEARCH_KINDS[it.kind])) + '</h3>'; last = it.kind; }
+      html += '<button type="button" class="search-hit" data-sr="' + it.kind + '|' + esc(it.id) + '"><strong>' + hilite(it.title, raw) + '</strong>' +
+        (it.sub ? '<span class="muted">' + hilite(it.sub, raw) + '</span>' : '') + '</button>';
+    });
+    box.innerHTML = html;
+  }
+  function openSearch() {
+    document.getElementById('dlg-title').textContent = t('searchTitle');
+    dlgFields.innerHTML = '<input type="search" id="search-q" placeholder="' + esc(t('searchPh')) + '" aria-label="' + esc(t('searchTitle')) + '" autocomplete="off" enterkeyhint="search">' +
+      '<div id="search-res" class="search-res" aria-live="polite"></div>';
+    dlgErr.hidden = true;
+    setDlgMode(false);
+    if (!dlg.open) dlg.showModal();
+    runSearch('');
+    document.getElementById('search-q').focus();
+  }
+  function flashEl(elId) {
+    var el = document.getElementById(elId);
+    if (!el) return;
+    el.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    el.classList.add('flash');
+    setTimeout(function () { el.classList.remove('flash'); }, 1700);
+  }
+  function goSearch(kind, id) {
+    dlg.close();
+    switch (kind) {
+      case 'med': setView('meds'); flashEl('med-' + id); break;
+      case 'problem': setView('symptoms'); flashEl('prob-' + id); break;
+      case 'symptom': setView('symptoms'); flashEl('sym-' + id); break;
+      case 'visit': handleAct('open-visit', id); break;
+      case 'contact': docTab = 'doctors'; setPref('docTab', docTab); openContacts[id] = true; setView('doctor'); flashEl('contact-' + id); break;
+      case 'question': docTab = 'questions'; setPref('docTab', docTab); qFilter = ''; setView('doctor'); break;
+      case 'att': docTab = 'att'; setPref('docTab', docTab); attFilter = ''; setView('doctor'); break;
+      case 'checkup': setView('checkups'); flashEl('chk-' + id); break;
+      case 'vacc': setView('checkups'); flashEl('vac-' + id); break;
+      case 'lab': measureType = 'labs'; setView('measure'); break;
+      case 'measure': var mm = findBy(state.measurements, id); if (mm) measureType = mm.type; setView('measure'); break;
+    }
+  }
+  dlgFields.addEventListener('click', function (e) {
+    var b = e.target.closest && e.target.closest('[data-sr]');
+    if (!b) return;
+    var p = b.dataset.sr.split('|');
+    goSearch(p[0], p.slice(1).join('|'));
+  });
+  dlgFields.addEventListener('keydown', function (e) {
+    if (e.target.id === 'search-q' && e.key === 'Enter') { e.preventDefault(); var first = dlgFields.querySelector('[data-sr]'); if (first) first.click(); }
+  });
+
   // Príloha: otvorí sa v dialógu (fotka) alebo ako odkaz na stiahnutie (PDF).
   function openAttachment(id) {
     var meta = findBy(state.attachments, id);
@@ -2591,6 +2863,8 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
   document.getElementById('view').addEventListener('change', function (e) {
     if (e.target.dataset && e.target.dataset.change === 'qfilter') { qFilter = e.target.value; render(); return; }
     if (e.target.dataset && e.target.dataset.change === 'afilter') { attFilter = e.target.value; render(); return; }
+    if (e.target.dataset && e.target.dataset.change === 'symname') { symName = e.target.value; render(); return; }
+    if (e.target.dataset && e.target.dataset.change === 'symperiod') { symPeriod = e.target.value; render(); return; }
     if (e.target.dataset && e.target.dataset.change === 'mperiod') {
       measurePeriod = e.target.value; setPref('mPeriod', measurePeriod); render();
     }
@@ -2606,6 +2880,7 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
     if (b) setView(b.dataset.tab);
   });
   document.getElementById('btn-info').addEventListener('click', openInfo);
+  document.getElementById('btn-search').addEventListener('click', function () { if (profile && !(profile.encrypted && !encKey)) openSearch(); });
   document.getElementById('btn-data').addEventListener('click', openData);
   document.getElementById('btn-home').addEventListener('click', function () { setView('today'); });
 
@@ -2613,24 +2888,36 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
     var el = e.target.closest('[data-act]');
     if (el) handleAct(el.dataset.act, el.dataset.id, el);
   });
+  // Stav dávky: 'taken', 'skipped' alebo null. Zásoby: užitie odpočíta kus, zrušenie ho vráti.
+  function setDose(date, key, next) {
+    var curStatus = HC.doseStatus((state.taken[date] && state.taken[date][key]) || null);
+    justTaken = next === 'taken' ? key + '|' + date : null;
+    if (next === 'taken') haptic('light');
+    commit(function () {
+      state.taken = HC.setDoseStatus(state.taken, date, key, next);
+      var med = findBy(state.meds, key.split('|')[0]);
+      if (med && typeof med.stock === 'number') {
+        if (curStatus !== 'taken' && next === 'taken') med.stock = Math.max(0, med.stock - 1);
+        if (curStatus === 'taken' && next !== 'taken') med.stock = med.stock + 1;
+      }
+    });
+  }
   function handleAct(act, id, el) {
     var m, s, p, v, q, c, added;
     switch (act) {
       case 'toggle-dose':
         var key = el.dataset.key, date = el.dataset.date, mode = el.dataset.mode;
-        var cur = (state.taken[date] && state.taken[date][key]) || null;
-        var curStatus = HC.doseStatus(cur);
-        var next = curStatus === mode ? null : mode;
-        justTaken = next === 'taken' ? key + '|' + date : null;
-        if (next === 'taken') haptic('light');
+        var curStatus = HC.doseStatus((state.taken[date] && state.taken[date][key]) || null);
+        setDose(date, key, curStatus === mode ? null : mode);
+        break;
+      case 'prn-take': m = findBy(state.meds, id); if (m) takePrn(m); break;
+      case 'prn-del':
+        var pu = findBy(state.prnLog, id);
+        if (!pu) break;
         commit(function () {
-          state.taken = HC.setDoseStatus(state.taken, date, key, next);
-          // Zásoby: označenie ako užité odpočíta kus, zrušenie ho vráti.
-          var med = findBy(state.meds, key.split('|')[0]);
-          if (med && typeof med.stock === 'number') {
-            if (curStatus !== 'taken' && next === 'taken') med.stock = Math.max(0, med.stock - 1);
-            if (curStatus === 'taken' && next !== 'taken') med.stock = med.stock + 1;
-          }
+          state.prnLog = removeBy(state.prnLog, id);
+          var pm = findBy(state.meds, pu.medId);
+          if (pm && typeof pm.stock === 'number') pm.stock += 1;
         });
         break;
       case 'snooze-dose':
@@ -2652,10 +2939,6 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
       case 'show-ice': showIce(); break;
       case 'add-med': forms.med(null); break;
       case 'edit-med': forms.med(findBy(state.meds, id)); break;
-      case 'toggle-med':
-        m = findBy(state.meds, id); commit(function () { m.active = m.active === false; }); break;
-      case 'toggle-reminders':
-        m = findBy(state.meds, id); commit(function () { m.remindersOff = !m.remindersOff; }); break;
       case 'del-med':
         confirmDelete(t('confirmDeleteMed')).then(function (ok) { if (ok) commit(function () { state.meds = removeBy(state.meds, id); }); }); break;
       case 'add-symptom': forms.symptom(null); break;
@@ -2671,6 +2954,7 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
       case 'measure-menu':
         openSheet(t('measureTitle'), [
           { ico: 'bell', label: t('mRemindTitle'), run: function () { forms.measureRemind(); } },
+          { ico: 'target', label: t('targetsTitle'), run: function () { forms.targets(); } },
           { ico: 'download', label: t('csvBtn'), run: function () { dlg.close(); exportMeasureCsv(); } }
         ]);
         break;
@@ -2791,11 +3075,46 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
   // ---------- Natívne pripomienky (Capacitor): systémové budíky aj so zamknutou obrazovkou ----------
   var NATIVE = !!(window.Capacitor && typeof window.Capacitor.isNativePlatform === 'function' && window.Capacitor.isNativePlatform());
   var LN = NATIVE && window.Capacitor.Plugins ? window.Capacitor.Plugins.LocalNotifications : null;
-  var NATIVE_DAYS = 2;   // koľko dní dopredu sa dávky plánujú (obnoví sa pri každej zmene a otvorení)
-  var NATIVE_MAX = 60;   // limit čakajúcich pripomienok (iOS povoľuje 64)
+  var NATIVE_DAYS = 7;   // koľko dní dopredu sa pripomienky plánujú (obnoví sa pri každej zmene a otvorení)
+  // Limit čakajúcich pripomienok: iOS povoľuje 64, Android ~500.
+  var NATIVE_MAX = NATIVE && typeof window.Capacitor.getPlatform === 'function' && window.Capacitor.getPlatform() === 'android' ? 250 : 60;
   // Zvuk: res/raw/reminder_chime.wav (2 s), názov bez prípony (Android). iOS používa vlastný súbor v bundle.
   var NATIVE_CHANNEL = 'meds_chime'; var NATIVE_SOUND = 'reminder_chime';
   var channelReady = false;
+
+  // Ďalšie pripomienky pre deň „day“: návštevy (deň vopred 18:00 a 2 h pred), prehliadky a očkovania
+  // (3 dni vopred a v deň termínu o 9:00) a dochádzajúce lieky (raz, o 9:00). view = kam otvoriť appku.
+  function extraReminders(day, tod) {
+    var out = [];
+    state.visits.forEach(function (v) {
+      var name = v.doctor || v.specialty || v.reason || '';
+      if (v.date === HC.addDays(day, 1)) out.push({ key: 'visit1|' + v.id, time: '18:00', title: t('remVisitTitle'), body: t('remVisitTomorrow', { name: name }) + (v.time ? ' (' + v.time + ')' : ''), view: 'doctor' });
+      if (v.date === day) {
+        if (v.time) {
+          var at = HC.addMinutes(v.time, -120);
+          if (at < v.time) out.push({ key: 'visit2|' + v.id, time: at, title: t('remVisitTitle'), body: t('remVisitSoon', { name: name }) + ' (' + v.time + ')', view: 'doctor' });
+        } else out.push({ key: 'visit0|' + v.id, time: '07:30', title: t('remVisitTitle'), body: t('remVisitToday', { name: name }), view: 'doctor' });
+      }
+    });
+    function due(k, name, date) {
+      if (!date) return;
+      if (date === HC.addDays(day, 3)) out.push({ key: k + '|3', time: '09:00', title: t('remDueTitle'), body: t('remDueSoon', { name: name, date: fmtDate(date) }), view: 'checkups' });
+      if (date === day) out.push({ key: k + '|0', time: '09:00', title: t('remDueTitle'), body: t('remDueToday', { name: name }), view: 'checkups' });
+    }
+    state.checkups.forEach(function (c) { due('chk|' + c.id, c.name, HC.checkupStatus(c, tod).dueDate); });
+    state.vaccinations.forEach(function (x) { due('vac|' + x.id, t('dueVacc', { name: x.name }), x.nextDate); });
+    // Zásoby: keď lieku ostane na LOW_STOCK_DAYS dní; ak už dochádza, len najbližšie ráno.
+    var firstMorning = nowTime() < '09:00' ? tod : HC.addDays(tod, 1);
+    state.meds.forEach(function (m) {
+      if (!HC.medActiveOn(m, day) || HC.isPrn(m)) return;
+      var d = HC.daysOfSupply(m);
+      if (d === null) return;
+      var lowDay = d <= HC.LOW_STOCK_DAYS ? firstMorning : HC.addDays(tod, d - HC.LOW_STOCK_DAYS);
+      if (lowDay !== day) return;
+      out.push({ key: 'stock|' + m.id, time: '09:00', title: t('remStockTitle'), body: t('remStockBody', { name: m.name, days: Math.min(d, HC.LOW_STOCK_DAYS) }), view: 'meds' });
+    });
+    return out;
+  }
 
   // Stabilné číslo pripomienky, aby sa dala neskôr zrušiť.
   function nativeId(s) {
@@ -2823,6 +3142,7 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
     if (!LN) return Promise.resolve();
     // Zamknutý profil: pripomienky sa zrušia; pri automatickom zamknutí ostanú naplánované.
     if (!profile || (profile.encrypted && !encKey)) return autoLocked ? Promise.resolve() : cancelNative().catch(function () {});
+    if (pendingNotif) { var pe = pendingNotif; pendingNotif = null; setTimeout(function () { onNotifAction(pe); }, 0); }
     var now = new Date(), tod = today(), list = [];
     for (let i = 0; i <= NATIVE_DAYS; i++) {
       let day = HC.addDays(tod, i);
@@ -2837,8 +3157,17 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
           body: d.name + (d.dose ? ' – ' + d.dose : '') + ' (' + rt + ')',
           channelId: NATIVE_CHANNEL,
           sound: NATIVE_SOUND,
+          autoCancel: true,
+          actionTypeId: 'HC_DOSE',
+          extra: { kind: 'dose', date: day, key: d.key },
           schedule: { at: at, allowWhileIdle: true }
         });
+      });
+      extraReminders(day, tod).forEach(function (r) {
+        var at = new Date(day + 'T' + r.time + ':00');
+        if (at <= now) return;
+        list.push({ id: nativeId(day + '|' + r.key), title: r.title, body: r.body, channelId: NATIVE_CHANNEL, sound: NATIVE_SOUND, autoCancel: true,
+          extra: { kind: 'open', view: r.view }, schedule: { at: at, allowWhileIdle: true } });
       });
       var mr = state.settings.measureRemind;
       HC.measureRemindersFor(mr, state.measurements, day).forEach(function (rt) {
@@ -2855,16 +3184,52 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
       });
     }
     list.sort(function (a, b) { return a.schedule.at - b.schedule.at; });
-    list = list.slice(0, NATIVE_MAX);
+    var truncated = list.length > NATIVE_MAX - 1;
+    list = list.slice(0, NATIVE_MAX - 1);
+    // Posledná pripomienka: ak sa appka dlho neotvorí, upozorní, že pripomienky končia.
+    // Pri každom otvorení sa preplánuje, takže príde len vtedy, keď appka naozaj nebola otvorená.
+    var until = null;
+    if (list.length) {
+      var lastAt = list[list.length - 1].schedule.at;
+      var keepAt = new Date(HC.addDays(tod, NATIVE_DAYS - 1) + 'T10:00:00');
+      if (truncated && lastAt < keepAt) keepAt = new Date(lastAt.getTime() - 60000);
+      if (keepAt > now) list.push({ id: nativeId('keepalive'), title: t('remKeepTitle'), body: t('remKeepBody'), channelId: NATIVE_CHANNEL, sound: NATIVE_SOUND, autoCancel: true, schedule: { at: keepAt, allowWhileIdle: true } });
+      until = truncated ? lastAt.getFullYear() + '-' + ('0' + (lastAt.getMonth() + 1)).slice(-2) + '-' + ('0' + lastAt.getDate()).slice(-2) : HC.addDays(tod, NATIVE_DAYS);
+    }
     return LN.checkPermissions().then(function (p) {
       return p.display === 'granted' ? p : LN.requestPermissions();
     }).then(function (p) {
       if (!p || p.display !== 'granted') return null;
-      return ensureChannel().then(cancelNative).then(function () {
+      return ensureChannel().then(function () {
+        return LN.registerActionTypes({ types: [{ id: 'HC_DOSE', actions: [
+          { id: 'taken', title: t('notifTaken') },
+          { id: 'snooze', title: t('notifSnooze', { n: HC.SNOOZE_MINUTES }) }
+        ] }] }).catch(function () {});
+      }).then(cancelNative).then(function () {
         return list.length ? LN.schedule({ notifications: list }) : null;
-      });
+      }).then(function () { setPref('remindUntil', until || ''); });
     }).catch(function () { /* bez oprávnenia sa nič neplánuje */ });
   }
+
+  // Ťuknutie na notifikáciu alebo na jej tlačidlo (Užité / Odložiť). Pri zamknutom profile počká na odomknutie.
+  var pendingNotif = null;
+  function onNotifAction(ev) {
+    var n = ev && ev.notification, x = n && n.extra;
+    if (!x) return;
+    if (!profile || (profile.encrypted && !encKey)) { pendingNotif = ev; return; }
+    pendingNotif = null;
+    if (x.kind === 'dose' && ev.actionId === 'taken') {
+      setDose(x.date, x.key, 'taken');
+      toast(t('notifTakenDone'));
+    } else if (x.kind === 'dose' && ev.actionId === 'snooze') {
+      var until = HC.addMinutes(nowTime(), HC.SNOOZE_MINUTES);
+      commit(function () { state.snoozes = HC.setSnooze(state.snoozes, today(), x.key, until); });
+      toast(t('snoozedTo', { time: until }));
+    } else if (x.kind === 'dose') setView('today');
+    else if (x.view && views[x.view]) setView(x.view);
+    if (n.id) LN.removeDeliveredNotifications({ notifications: [{ id: n.id }] }).catch(function () {});
+  }
+  if (LN) LN.addListener('localNotificationActionPerformed', onNotifAction);
 
   // Tlačidlo Späť na Androide: zatvorí okno, potom sa vráti na Dnes, až potom ukončí appku.
   (function () {
@@ -2913,6 +3278,12 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
       if (!(rt > prev && rt <= now) || notified[k]) return;
       notified[k] = true;
       showReminder(t('mRemindTitle'), { body: t('mRemindBody', { type: measureLabel(mr.type) }) + ' (' + rt + ')', tag: k, icon: 'icons/icon-192.png' });
+    });
+    extraReminders(tod, tod).forEach(function (r) {
+      var k = tod + '|' + r.key;
+      if (!(r.time > prev && r.time <= now) || notified[k]) return;
+      notified[k] = true;
+      showReminder(r.title, { body: r.body, tag: k, icon: 'icons/icon-192.png' });
     });
     due.forEach(function (d) {
       var rt = HC.reminderTime(d, state.snoozes, tod);
