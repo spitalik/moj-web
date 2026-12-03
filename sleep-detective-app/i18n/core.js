@@ -1,4 +1,4 @@
-/* Sleep Detective – jadro prekladov. Slovníky sú v i18n/<kód>.js a registrujú sa cez SDI18N.add().
+/* Spitalik Sleep – jadro prekladov. Slovníky sú v i18n/<kód>.js a registrujú sa cez SDI18N.add().
    Zdrojový jazyk je slovenčina: chýbajúci kľúč sa doplní zo slovenčiny, inak sa vráti samotný kľúč.
    Hodnota môže byť:
      - text s premennými {name} → nahradia sa hodnotami z vars,

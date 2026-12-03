@@ -1,4 +1,4 @@
-/* Sleep Detective – rozpoznávanie chrápania a hluku zo zvuku v noci.
+/* Spitalik Sleep – rozpoznávanie chrápania a hluku zo zvuku v noci.
    Čistá logika bez prehliadačových API, aby sa dala testovať v Node (tools/test.js).
 
    Vstup: snímky približne každých 100 ms – čas (ms), hlasitosť v dBFS a podiel energie

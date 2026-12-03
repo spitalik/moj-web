@@ -255,6 +255,10 @@ BPI18N.add("ru", {
   privOptions: "В любой момент ты можешь скачать резервную копию (JSON) или таблицу (CSV), исправить или удалить отдельное измерение, удалить все данные в настройках или удалить приложение и очистить данные сайта в браузере.",
   privLicTitle: "Лицензия",
   privLic: "Приложение опубликовано под лицензией MIT (файл LICENSE). Шрифты Bricolage Grotesque, Instrument Sans и IBM Plex Mono распространяются под лицензией SIL Open Font License 1.1 (папка fonts/).",
+  privLicLibs: "Приложение для Android и iOS также содержит сторонние библиотеки (Capacitor, AndroidX, Kotlin и другие) под лицензиями MIT и Apache 2.0. Они не изменены.",
+  noticesBtn: "Лицензии сторонних компонентов →",
+  noticesTitle: "Лицензии сторонних компонентов",
+  noticesFail: "Не удалось загрузить файл лицензий. Он есть в приложении: THIRD-PARTY-NOTICES.txt.",
   notMedical: "Blood Pressure не является медицинским изделием.",
 
   // ---- backup, CSV, doctor's report ----

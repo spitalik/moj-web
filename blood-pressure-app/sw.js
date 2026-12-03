@@ -1,11 +1,12 @@
 /* Service worker Blood Pressure: offline režim a inštalovateľnosť.
    Pri zmene súborov zvýš verziu CACHE, inak si používatelia načítajú starú verziu. */
-const CACHE = 'blood-pressure-v3';
+const CACHE = 'blood-pressure-v5';
 const ASSETS = [
   './',
   './index.html',
   './boot.js',
   './app.js',
+  './THIRD-PARTY-NOTICES.txt',
   './i18n/core.js',
   './i18n/sk.js',
   './i18n/en.js',
@@ -29,10 +30,12 @@ const ASSETS = [
   './fonts/fonts.css',
   './fonts/bricolage-grotesque-500-latin.woff2',
   './fonts/bricolage-grotesque-500-latin-ext.woff2',
-  './fonts/ibm-plex-mono-400-latin.woff2',
-  './fonts/ibm-plex-mono-400-latin-ext.woff2',
-  './fonts/ibm-plex-mono-500-latin.woff2',
-  './fonts/ibm-plex-mono-500-latin-ext.woff2',
+  './fonts/IBMPlexMono-Regular-Latin1.woff2',
+  './fonts/IBMPlexMono-Regular-Latin2.woff2',
+  './fonts/IBMPlexMono-Regular-Latin3.woff2',
+  './fonts/IBMPlexMono-Medium-Latin1.woff2',
+  './fonts/IBMPlexMono-Medium-Latin2.woff2',
+  './fonts/IBMPlexMono-Medium-Latin3.woff2',
   './fonts/instrument-sans-400-latin.woff2',
   './fonts/instrument-sans-400-latin-ext.woff2'
 ];

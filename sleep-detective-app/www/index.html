@@ -7,13 +7,13 @@
      a dáta neodošle. blob: = nahrávky a malý AudioWorklet, ktoré appka vytvára sama. -->
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' blob:; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; font-src 'self'; connect-src 'self' blob:; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-src 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Sleep Detective</title>
+<title>Spitalik Sleep</title>
 <meta name="description" content="Find out what ruins your sleep: morning and evening log, suspects and experiments.">
 <meta name="theme-color" content="#141a2d" id="theme-color">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="Sleep Detective">
+<meta name="apple-mobile-web-app-title" content="Spitalik Sleep">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/logo.svg" type="image/svg+xml">
 <link rel="icon" href="icons/icon-192.png" type="image/png">
@@ -140,6 +140,19 @@ p { margin: 0; }
 .suspect:hover { border-color: var(--line); }
 .suspect .ico { grid-row: span 3; font-size: 22px; line-height: 1; padding-top: 2px; }
 .suspect .name { font-weight: 600; font-size: 16px; display: flex; justify-content: space-between; gap: 8px; align-items: center; flex-wrap: wrap; }
+.conf { display: block; margin-top: 3px; color: var(--muted); }
+.conf::before { content: ""; display: inline-block; width: 7px; height: 7px; border-radius: 50%; margin-right: 6px; vertical-align: 1px; background: currentColor; }
+.conf-high { color: var(--good); } .conf-mid { color: var(--mid); }
+p > .conf { display: inline; }
+.notices { white-space: pre-wrap; word-break: break-word; font-family: 'IBM Plex Mono', ui-monospace, monospace; font-size: 11px; line-height: 1.5; color: var(--muted); background: var(--dusk); border-radius: 14px; padding: 14px; margin: 0; }
+/* Veľkosť písma (Nastavenia): obsah sa zväčší celý, lebo rozmery sú v px. Lišty a nočná obrazovka ostávajú. */
+html[data-font="large"] :is(#view, .sheet > :not(.sheet-top), .modal-card) { zoom: 1.15; }
+html[data-font="xlarge"] :is(#view, .sheet > :not(.sheet-top), .modal-card) { zoom: 1.3; }
+.few-group { background: var(--dusk); border-radius: 18px; padding: 12px 16px; }
+.few-group summary { cursor: pointer; font-weight: 600; font-size: 15px; padding: 2px 0; }
+.few-group[open] summary { margin-bottom: 6px; }
+.few-row { display: flex; justify-content: space-between; gap: 10px; align-items: center; width: 100%; border: 0; border-top: 1px solid var(--line); background: none; color: inherit; font: inherit; font-size: 14px; text-align: left; padding: 10px 0; cursor: pointer; }
+.card > .seg { margin: 8px 0 10px; }
 .meter { display: block; height: 5px; border-radius: 3px; background: var(--dusk-2); overflow: hidden; margin-top: 4px; }
 .meter i { display: block; height: 100%; border-radius: 3px; background: currentColor; }
 
@@ -307,7 +320,7 @@ ul.plain { margin: 0; padding-left: 18px; display: flex; flex-direction: column;
       <button class="icon-btn" data-act="settings" type="button" aria-label="Settings" title="Settings" data-i18n-aria="settings">
         <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
       </button>
-      <div class="brand">Sleep <span>Detective</span></div>
+      <div class="brand">Spitalik <span>Sleep</span></div>
       <button class="icon-btn" data-act="about" type="button" aria-label="About the app" title="About the app" data-i18n-aria="aboutAria">
         <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v6"/><path d="M12 7.5v.01"/></svg>
       </button>
@@ -344,5 +357,9 @@ ul.plain { margin: 0; padding-left: 18px; display: flex; flex-direction: column;
 <script src="i18n/zh.js"></script>
 <script src="sound.js"></script>
 <script src="app.js"></script>
+<script src="views.js"></script>
+<script src="backup.js"></script>
+<script src="record.js"></script>
+<script src="main.js"></script>
 </body>
 </html>

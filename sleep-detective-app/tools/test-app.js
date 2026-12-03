@@ -1,4 +1,4 @@
-/* Scenárový test appky Sleep Detective (index.html) s minimálnou náhradou DOM, času, mikrofónu a IndexedDB.
+/* Scenárový test appky Spitalik Sleep (index.html) s minimálnou náhradou DOM, času, mikrofónu a IndexedDB.
    Spustenie (z priečinka sleep-detective):  node tools/test-app.js   (spúšťa ho aj node tools/test.js) */
 'use strict';
 const fs = require('fs');
@@ -6,8 +6,11 @@ const path = require('path');
 const assert = require('assert');
 const INDEX = path.join(__dirname, '..', 'index.html');
 const html = fs.readFileSync(INDEX, 'utf8');
-// hlavný skript appky je v app.js (index.html ho načíta cez <script src>, Content-Security-Policy nepovolí vložený skript)
-const script = fs.readFileSync(path.join(__dirname, '..', 'app.js'), 'utf8');
+// skripty appky (app.js, views.js, backup.js, record.js, main.js) v poradí, v akom ich načíta index.html cez <script src>;
+// zdieľajú jeden rozsah, preto ich test spojí do jednej funkcie (Content-Security-Policy nepovolí vložený skript)
+const APP_FILES = Array.from(html.matchAll(/<script src="([a-z]+\.js)"><\/script>/g), m => m[1]).filter(f => !['boot.js', 'sound.js'].includes(f));
+assert.deepStrictEqual(APP_FILES, ['app.js', 'views.js', 'backup.js', 'record.js', 'main.js'], 'index.html načíta skripty appky v inom poradí');
+const script = APP_FILES.map(f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8')).join('\n');
 assert.ok(!/<script>/.test(html), 'index.html obsahuje skript vložený priamo do stránky – CSP ho zablokuje');
 assert.ok(/http-equiv="Content-Security-Policy"/.test(html), 'index.html nemá Content-Security-Policy');
 
@@ -34,7 +37,7 @@ function el(name) {
     querySelector() { return { focus() {}, scrollTop: 0, disabled: false, textContent: '' }; } };
 }
 const els = { '#night': el('night'), '#n-clock': el('nc'), '#n-sub': el('ns'), '#n-lvl': Object.assign(el('nl'), { style: {} }), '#n-snore': el('nsn'), '#n-noise': el('nno'), '#n-tip': el('nt'), '#view': el('view'), '#sheet': el('sheet'), '#modal': el('modal'), '#toast': el('toast'), '#theme-color': el('tc') };
-['set-auto-from', 'set-auto-to', 'err-auto', 'set-clipn-snore', 'set-clips-snore', 'set-clipn-noise', 'set-clips-noise', 'err-snore', 'err-noise'].forEach(id => { els['#' + id] = Object.assign(el(id), { id, value: '' }); });
+['set-auto-from', 'set-auto-to', 'err-auto', 'set-clipn-snore', 'set-clips-snore', 'set-clipn-noise', 'set-clips-noise', 'err-snore', 'err-noise', 'set-rem-morning', 'set-rem-evening', 'err-rem'].forEach(id => { els['#' + id] = Object.assign(el(id), { id, value: '' }); });
 const listeners = {};
 const store = {};
 global.localStorage = {
@@ -476,10 +479,10 @@ async function asyncTests() {
     const origCreate = document.createElement;
     document.createElement = () => ({ click() { downloaded = this.download; }, remove() {} });
     const id = s.segs[0].id;
-    listeners.click({ target: { closest: () => ({ dataset: { act: 'dlFile', id, name: 'sleep-detective-' + key + '-2300' }, id: '' }) } });
+    listeners.click({ target: { closest: () => ({ dataset: { act: 'dlFile', id, name: 'spitalik-sleep-' + key + '-2300' }, id: '' }) } });
     for (let i = 0; i < 5; i++) await flush();
     document.createElement = origCreate;
-    assert.strictEqual(downloaded, 'sleep-detective-' + key + '-2300.webm');
+    assert.strictEqual(downloaded, 'spitalik-sleep-' + key + '-2300.webm');
     // vymazanie noci zmaže aj časti
     click({ act: 'askDelSound', key }); click({ act: 'modalOk' });
     for (let i = 0; i < 5; i++) await flush();
@@ -869,14 +872,16 @@ async function asyncTests() {
     assert.ok(iH > 0 && iG > iH && iO > iG, 'večerný záznam nie je rozdelený na skupiny');
     const at = k => v.indexOf('data-chip="' + k + '"');
     assert.ok(at('coffee') > iH && at('coffee') < iG && at('outdoor') > iG && at('warmShower') < iO && at('cyoga') > iO, 'faktory sú v nesprávnej skupine');
-    // spis: pohyb vonku je spojenec (zaspávanie 10 vs. 40 min), káva bez dát ostáva medzi podozrivými
+    // spis: pohyb vonku je spojenec (zaspávanie 10 vs. 40 min); káva bez dát je v zbalenej skupine „Čakajú na dôkazy“
     click({ tab: 'case' });
     v = view();
-    const iS = v.indexOf('>Podozriví<'), iA = v.indexOf('>Spojenci<'), iOut = v.indexOf('Pohyb vonku cez deň');
-    assert.ok(iS > 0 && iA > iS && iOut > iA, 'spojenci nie sú v spise zvlášť pod podozrivými');
+    const iA = v.indexOf('>Spojenci<'), iOut = v.indexOf('Pohyb vonku cez deň'), iFew = v.indexOf('Čakajú na dôkazy');
+    assert.ok(iA > 0 && iOut > iA && iFew > iOut, 'spojenci nie sú v spise zvlášť alebo chýba skupina s málo dôkazmi');
+    assert.ok(!v.includes('>Podozriví<'), 'prázdna skupina podozrivých má nadpis');
+    assert.ok(v.indexOf('data-k="coffee"') > iFew, 'káva bez dát nie je medzi faktormi s málo dôkazmi');
     assert.ok(v.slice(iOut, iOut + 400).includes('Spojenec') && v.slice(iOut, iOut + 400).includes('rýchlejšie'), 'pohyb vonku nie je spojenec: ' + v.slice(iOut, iOut + 400));
     const iC = v.indexOf('Káva po 14:00');
-    assert.ok(iC > iS && iC < iA, 'káva nemá byť medzi spojencami');
+    assert.ok(iC > iFew, 'káva nemá byť medzi spojencami');
     // detail spojenca a experiment „každý deň“
     click({ act: 'detail', k: 'outdoor' });
     assert.ok(sheet().includes('Spojenec') && sheet().includes('lepšie'), 'detail spojenca');
@@ -1254,24 +1259,24 @@ async function asyncTests() {
     assert.ok(typeof back === 'function', 'chýba obsluha tlačidla Späť');
 
     calls.length = 0;
-    // Stiahnuť zálohu a Obnoviť zo zálohy používajú ten istý priečinok Dokumenty/SleepDetective
+    // Stiahnuť zálohu a Obnoviť zo zálohy používajú ten istý priečinok Dokumenty/SpitalikSleep
     store['sleepDetective.data.v2'] = JSON.stringify({ nights: [{ date: '2027-01-08', quality: 4, duration: 7.5, latency: 10, wakes: 0, energy: 4 }, { date: '2027-01-09', quality: 3, duration: 6.5, latency: 22, wakes: 1, energy: 3 }], evenings: {}, sounds: {} });
     winListeners.storage({ key: 'sleepDetective.data.v2' });
     click({ act: 'settings' });
-    assert.ok(sheet().includes('Zálohy sa ukladajú do priečinka Dokumenty/SleepDetective'), 'nastavenia neuvádzajú priečinok záloh');
+    assert.ok(sheet().includes('Zálohy sa ukladajú do priečinka Dokumenty/SpitalikSleep'), 'nastavenia neuvádzajú priečinok záloh');
     click({ act: 'import' }); await settle();
     assert.ok(sheet().includes('V priečinku zatiaľ nie je žiadna záloha'), 'prázdny priečinok záloh');
     click({ act: 'settings' }); click({ act: 'export' }); await settle();
     const w = calls.find(c => c[0] === 'write');
-    assert.ok(w && /^SleepDetective\/sleep-detective-\d{4}-\d\d-\d\d\.zip$/.test(w[1]) && w[2] === 'DOCUMENTS' && w[3], 'záloha sa nezapísala: ' + JSON.stringify(calls));
+    assert.ok(w && /^SpitalikSleep\/spitalik-sleep-\d{4}-\d\d-\d\d\.zip$/.test(w[1]) && w[2] === 'DOCUMENTS' && w[3], 'záloha sa nezapísala: ' + JSON.stringify(calls));
     assert.ok(!calls.some(c => c[0] === 'share'), 'záloha sa má uložiť do priečinka, nie zdieľať');
-    assert.ok(els['#toast'].textContent.includes('Dokumenty/SleepDetective/sleep-detective-'), 'toast neuvádza, kam sa záloha uložila');
+    assert.ok(els['#toast'].textContent.includes('Dokumenty/SpitalikSleep/spitalik-sleep-'), 'toast neuvádza, kam sa záloha uložila');
     const name = w[1].split('/')[1];
     const before = data().nights.length;
     assert.ok(before > 0, 'test potrebuje záznamy v zálohe');
     click({ act: 'import' }); await settle();
     assert.ok(sheet().includes('data-name="' + name + '"'), 'uložená záloha chýba v zozname na obnovenie');
-    assert.ok(sheet().includes('Celá cesta:') && sheet().includes('/storage/emulated/0/Documents/SleepDetective'), 'chýba celá cesta k priečinku záloh');
+    assert.ok(sheet().includes('Celá cesta:') && sheet().includes('/storage/emulated/0/Documents/SpitalikSleep'), 'chýba celá cesta k priečinku záloh');
     assert.ok(sheet().includes('data-act="delBackup" data-name="' + name + '"'), 'pri zálohe chýba vymazanie');
     assert.ok(sheet().includes('Vybrať súbor z iného miesta'));
     store['sleepDetective.data.v2'] = JSON.stringify({ nights: [], evenings: {}, sounds: {} });   // dáta sa medzitým zmenili
@@ -1290,14 +1295,34 @@ async function asyncTests() {
     click({ act: 'delBackup', name }); await settle();
     assert.ok(modal().innerHTML.includes('Vymazať zálohu?') && modal().innerHTML.includes(name), 'chýba potvrdenie vymazania zálohy');
     click({ act: 'modalOk' }); await settle();
-    assert.ok(modal().innerHTML.includes('Zálohu sa nepodarilo vymazať') && modal().innerHTML.includes('Dokumenty/SleepDetective'), 'chýba hláška o neúspešnom vymazaní');
-    assert.ok(docs.has('DOCUMENTS:SleepDetective/' + name));
+    assert.ok(modal().innerHTML.includes('Zálohu sa nepodarilo vymazať') && modal().innerHTML.includes('Dokumenty/SpitalikSleep'), 'chýba hláška o neúspešnom vymazaní');
+    assert.ok(docs.has('DOCUMENTS:SpitalikSleep/' + name));
     click({ act: 'modalOk' });
     global.failDel = false;
     click({ act: 'delBackup', name }); await settle();
     click({ act: 'modalOk' }); await settle(); await settle();
-    assert.ok(!docs.has('DOCUMENTS:SleepDetective/' + name) && calls.some(c => c[0] === 'delete' && c[1] === 'SleepDetective/' + name), 'záloha sa nevymazala');
+    assert.ok(!docs.has('DOCUMENTS:SpitalikSleep/' + name) && calls.some(c => c[0] === 'delete' && c[1] === 'SpitalikSleep/' + name), 'záloha sa nevymazala');
     assert.ok(els['#toast'].textContent.includes('Záloha je vymazaná') && sheet().includes('V priečinku zatiaľ nie je žiadna záloha'), 'zoznam záloh sa po vymazaní neobnovil');
+    // premenovanie (predtým Sleep Detective): zálohy zo starého priečinka SleepDetective sa dajú obnoviť aj vymazať
+    const OLD = 'sleep-detective-2027-01-05.json';
+    const oldJson = JSON.stringify({ app: 'sleep-detective', exported: '2027-01-05T08:00:00Z', data: { nights: [{ date: '2027-01-05', quality: 2, duration: 5.5, latency: 40, wakes: 2, energy: 2 }], evenings: {}, sounds: {} } });
+    docs.set('DOCUMENTS:SleepDetective/' + OLD, { data: Buffer.from(oldJson).toString('base64'), mtime: Date.now() });
+    click({ act: 'import' }); await settle();
+    assert.ok(sheet().includes('data-name="' + OLD + '" data-dir="SleepDetective"'), 'stará záloha zo SleepDetective chýba v zozname');
+    click({ act: 'importNative', name: OLD, dir: 'SleepDetective' }); await settle();
+    assert.ok(modal().innerHTML.includes('Obnoviť zo zálohy?'), 'stará záloha sa neotvorila');
+    click({ act: 'modalOk' }); await settle();
+    assert.ok(data().nights.length === 1 && data().nights[0].date === '2027-01-05', 'stará záloha sa neobnovila');
+    // podvrhnutý priečinok: použije sa priečinok záloh, nie cesta z tlačidla
+    calls.length = 0;
+    click({ act: 'import' }); await settle();
+    click({ act: 'delBackup', name: OLD, dir: '../../Download' }); await settle();
+    click({ act: 'modalOk' }); await settle(); await settle();
+    click({ act: 'delBackup', name: OLD, dir: 'SleepDetective' }); await settle();
+    click({ act: 'modalOk' }); await settle(); await settle();
+    const dels = calls.filter(c => c[0] === 'delete').map(c => c[1]);
+    assert.deepStrictEqual(dels, ['SpitalikSleep/' + OLD, 'SleepDetective/' + OLD], 'mazanie mimo priečinkov záloh: ' + JSON.stringify(dels));
+    assert.ok(!docs.has('DOCUMENTS:SleepDetective/' + OLD), 'stará záloha sa nevymazala');
     click({ act: 'settings' });
     back();
     assert.strictEqual(els['#sheet'].hidden, true, 'Späť nezavrelo nastavenia');
@@ -1542,7 +1567,7 @@ async function asyncTests() {
     assert.ok(bar.indexOf('data-act="settings"') < bar.indexOf('class="brand"') && bar.indexOf('class="brand"') < bar.indexOf('data-act="about"'), 'poradie v hlavičke: nastavenia – názov – i');
     click({ act: 'about' });
     const s = sheet();
-    assert.ok(s.includes('O aplikácii') && s.includes('Sleep Detective') && s.includes('Ako to funguje') && s.includes('Nočný záznam'), 'popis aplikácie: nadpisy');
+    assert.ok(s.includes('O aplikácii') && s.includes('Spitalik Sleep') && s.includes('Ako to funguje') && s.includes('Nočný záznam'), 'popis aplikácie: nadpisy');
     ['Dnes', 'Záznam', 'Spis', 'Experimenty'].forEach(t => assert.ok(s.includes('<b>' + t + '</b>'), 'popis záložky ' + t));
     assert.ok(s.includes('data-act="privacy"') && s.includes('nie je zdravotnícka pomôcka'), 'popis aplikácie: súkromie a upozornenie');
     click({ act: 'close' });
@@ -1628,6 +1653,191 @@ async function asyncTests() {
     winListeners.storage({ key: 'sleepDetective.settings.v1' });
     assert.strictEqual(SDI18N.lang(), 'en');
     forceSk = true;
+    store['sleepDetective.settings.v1'] = JSON.stringify({ lang: 'sk' });
+    winListeners.storage({ key: 'sleepDetective.settings.v1' });
+  });
+  await at('úvod a záznam: check-in pred zálohou, staré dáta, doplnenie dňa, staršie noci, ikony pre čítačku', async () => {
+    const evenings = {}, nights = [];
+    for (let d = 1; d <= 12; d++) {
+      evenings[iso2(d)] = { f: d % 3 === 0 ? { coffee: true } : {}, saved: true };
+      nights.push({ date: iso2(d + 1), quality: d % 3 === 0 ? 2 : 4, duration: 7, latency: d % 3 === 0 ? 40 : 15, wakes: 1, energy: 3 });
+    }
+    setData({ evenings, nights });
+    fakeNow = day(20, 8);   // posledný ranný záznam 13. 1., dnes 20. 1.
+    store['sleepDetective.settings.v1'] = JSON.stringify({ lang: 'sk', lastBackup: null, backupSnooze: null });
+    winListeners.storage({ key: 'sleepDetective.settings.v1' });
+    click({ tab: 'today' });
+    let v = view();
+    const iCi = v.indexOf('data-act="checkin"'), iBk = v.indexOf('data-act="export"');
+    assert.ok(iCi > 0 && (iBk < 0 || iCi < iBk), 'ranný check-in nie je nad zálohou');
+    assert.ok(v.includes('Dní bez ranného záznamu: 7') && v.includes('data-act="pickDay"'), 'chýba upozornenie na staré dáta');
+    // výber dňa: posledných 7 dní, chýbajúce označené, starší alebo budúci deň sa nedá otvoriť
+    click({ act: 'pickDay' });
+    assert.ok(sheet().includes('Ktoré ráno chceš zapísať?') && (sheet().match(/data-act="checkinFor"/g) || []).length === 7, 'výber dňa nemá 7 dní');
+    assert.ok(sheet().includes('data-date="' + iso2(13) + '"') && sheet().includes('chýba'), 'výber dňa: chýba deň alebo označenie');
+    click({ act: 'checkinFor', date: iso2(10) });
+    assert.ok(!sheet().includes('class="opt'), 'otvoril sa check-in na deň mimo posledného týždňa');
+    click({ act: 'checkinFor', date: iso2(21) });
+    assert.ok(!sheet().includes('class="opt'), 'otvoril sa check-in na budúci deň');
+    click({ act: 'checkinFor', date: iso2(16) });
+    assert.ok(sheet().includes('class="opt') && sheet().includes('16. 1.'), 'check-in na doplnený deň sa neotvoril');
+    ['4', '7', '15', '1', '3'].forEach(a => click({ ans: a }));
+    if (sheet().includes('data-act="ciFactorsDone"')) click({ act: 'ciFactorsDone' });
+    click({ act: 'close' });
+    assert.ok(data().nights.some(n => n.date === iso2(16)), 'doplnený deň sa neuložil');
+    // záznam: odkaz na iný deň a staršie noci po 7
+    click({ tab: 'log' }); click({ mode: 'morning' });
+    v = view();
+    assert.ok(v.includes('Iný deň') && v.includes('data-act="moreNights"'), 'chýba výber dňa alebo staršie noci');
+    assert.strictEqual((v.match(/class="hist-row"/g) || []).length, 7);
+    click({ act: 'moreNights' });
+    assert.strictEqual((view().match(/class="hist-row"/g) || []).length, 13, 'staršie noci sa nezobrazili');
+    assert.ok(!view().includes('data-act="moreNights"'), 'tlačidlo staršie noci ostalo, hoci už nie sú');
+    assert.ok(view().includes('role="img" title="Káva po 14:00" aria-label="Káva po 14:00"'), 'ikona faktora nemá názov pre čítačku');
+  });
+
+  await at('spis: zbalené faktory s málo dôkazmi, istota, spolupáchatelia, trend 7/30/90', async () => {
+    const evenings = {}, nights = [];
+    for (let d = 1; d <= 20; d++) {
+      const bad = d % 2 === 0;
+      evenings[iso2(d)] = { f: bad ? (d % 4 === 0 ? { coffee: true, phone: true } : { coffee: true }) : (d % 5 === 0 ? { phone: true } : {}), saved: true };
+      nights.push({ date: iso2(d + 1), quality: bad ? 2 : 4, duration: bad ? 6 : 7.5, latency: bad ? 45 : 12, wakes: bad ? 2 : 0, energy: bad ? 2 : 4 });
+    }
+    setData({ evenings, nights });
+    fakeNow = day(22, 9);
+    click({ tab: 'case' });
+    const v = view();
+    const iFew = v.indexOf('Čakajú na dôkazy');
+    assert.ok(iFew > 0 && v.includes('<details class="few-group">'), 'faktory s málo dôkazmi nie sú zbalené');
+    assert.ok(v.indexOf('data-k="alcohol"') > iFew && v.indexOf('data-k="coffee"') < iFew, 'káva (veľa dôkazov) je v zbalenej skupine alebo alkohol mimo nej');
+    assert.ok(/Istota: (vysoká|stredná)/.test(v.slice(v.indexOf('data-k="coffee"'), iFew)), 'pri káve chýba istota');
+    assert.ok(v.includes('rozhodne až experiment'), 'chýba upozornenie na faktory, ktoré chodia spolu');
+    // trend: prepínač období
+    assert.ok(v.includes('data-trend="7"') && v.includes('data-trend="30"') && v.includes('Trend · 20 nocí'), 'chýba prepínač trendu');
+    assert.ok(!v.includes('data-trend="90"'), '90 nocí sa ponúka, hoci je nocí len 20');
+    click({ trend: '7' });
+    assert.ok(view().includes('Trend · 7 nocí') && view().includes('(predtým'), 'trend za 7 nocí nemá porovnanie');
+    click({ trend: '30' });
+    // detail: istota s vysvetlením
+    click({ act: 'detail', k: 'coffee' });
+    assert.ok(/Istota: (vysoká|stredná)/.test(sheet()) && sheet().includes('kolísanie'), 'detail nemá istotu');
+    click({ act: 'close' });
+  });
+
+  await at('pripomienky v natívnej appke: povolenie, plánovanie, vynechanie zapísaných dní, jazyk, súkromie', async () => {
+    let perm = 'granted';
+    const scheduled = [];
+    window.Capacitor = { isNativePlatform: () => true, getPlatform: () => 'android', Plugins: {
+      LocalNotifications: {
+        requestPermissions: async () => ({ display: perm }),
+        cancel: async o => { o.notifications.forEach(n => { const i = scheduled.findIndex(x => x.id === n.id); if (i >= 0) scheduled.splice(i, 1); }); },
+        schedule: async o => { scheduled.push(...o.notifications); }
+      }
+    } };
+    store['sleepDetective.settings.v1'] = JSON.stringify({ lang: 'sk', recNotice: true, powerAsked: true });
+    setData({ nights: [{ date: iso2(10), quality: 4, duration: 7, latency: 10, wakes: 0, energy: 4 }] });
+    fakeNow = day(10, 12);
+    new Function(script)();
+    await settle();
+    assert.strictEqual(scheduled.length, 0, 'pripomienky sa plánujú bez zapnutia');
+    click({ act: 'settings' });
+    assert.ok(sheet().includes('id="set-remind"'), 'v nastaveniach chýbajú pripomienky');
+    // zamietnuté povolenie: ostane vypnuté a appka vysvetlí prečo
+    perm = 'denied';
+    listeners.change({ target: { id: 'set-remind', checked: true } }); await settle();
+    assert.ok(!JSON.parse(store['sleepDetective.settings.v1']).remindOn && els['#modal'].innerHTML.includes('Upozornenia sú vypnuté'), 'zamietnuté povolenie');
+    click({ act: 'modalOk' });
+    perm = 'granted';
+    listeners.change({ target: { id: 'set-remind', checked: true } }); await settle();
+    assert.ok(JSON.parse(store['sleepDetective.settings.v1']).remindOn, 'pripomienky sa nezapli');
+    // 10. 1. ráno je zapísané a 8:00 už bolo: ranné od 11. 1. (6), večerné od dnes 21:30 (7)
+    const morning = scheduled.filter(n => n.title === 'Ako sa ti spalo?'), evening = scheduled.filter(n => n.title === 'Čas na večerný záznam');
+    assert.strictEqual(morning.length, 6, 'ranné pripomienky: ' + morning.length);
+    assert.strictEqual(evening.length, 7, 'večerné pripomienky: ' + evening.length);
+    assert.ok(morning.every(n => n.schedule.at.getHours() === 8) && evening.some(n => n.schedule.at.getTime() === day(10, 21, 30)), 'nesprávny čas pripomienky');
+    // zmena času preplánuje
+    listeners.input({ target: Object.assign(els['#set-rem-morning'], { value: '7:15' }) }); await settle();
+    assert.strictEqual(JSON.parse(store['sleepDetective.settings.v1']).remindMorning, '07:15');
+    assert.ok(scheduled.filter(n => n.title === 'Ako sa ti spalo?').every(n => n.schedule.at.getMinutes() === 15), 'zmena času sa neprejavila');
+    listeners.input({ target: Object.assign(els['#set-rem-morning'], { value: '25:00' }) }); await settle();
+    assert.strictEqual(JSON.parse(store['sleepDetective.settings.v1']).remindMorning, '07:15', 'neplatný čas sa uložil');
+    listeners.input({ target: Object.assign(els['#set-rem-morning'], { value: '7:15' }) }); await settle();
+    // uložený večer: dnešná večerná pripomienka odpadne
+    click({ act: 'close' });
+    click({ tab: 'log' }); click({ mode: 'evening' }); click({ act: 'saveEvening' }); await settle();
+    assert.strictEqual(scheduled.filter(n => n.title === 'Čas na večerný záznam').length, 6, 'večerná pripomienka po zápise ostala');
+    // jazyk: texty pripomienok po anglicky
+    click({ act: 'settings' });
+    listeners.change({ target: { id: 'set-lang', value: 'en' } }); await settle();
+    assert.ok(scheduled.length && scheduled.every(n => /How did you sleep|evening log/.test(n.title)), 'pripomienky nie sú v jazyku appky');
+    listeners.change({ target: { id: 'set-lang', value: 'sk' } }); await settle();
+    click({ act: 'privacy' });
+    assert.ok(sheet().includes('Pripomienky: časy rannej a večernej'), 'ochrana súkromia nespomína pripomienky');
+    click({ act: 'close' });
+    // vypnutie zruší všetky
+    click({ act: 'settings' });
+    listeners.change({ target: { id: 'set-remind', checked: false } }); await settle();
+    assert.strictEqual(scheduled.length, 0, 'po vypnutí ostali naplánované pripomienky');
+    click({ act: 'close' });
+    store['sleepDetective.settings.v1'] = JSON.stringify({ lang: 'sk' });
+    delete window.Capacitor;
+    new Function(script)();
+    await settle();
+  });
+  await at('licencie: knižnice tretích strán v appke, písma od IBM, nič mimo zoznamu súborov', async () => {
+    const root = path.join(__dirname, '..');
+    const notices = fs.readFileSync(path.join(root, 'THIRD-PARTY-NOTICES.txt'), 'utf8');
+    ['Capacitor', 'AndroidX', 'Kotlin', 'Apache Cordova', 'MIT licence', 'Apache License', 'END OF TERMS AND CONDITIONS', 'Reserved Font Name "Plex"']
+      .forEach(x => assert.ok(notices.includes(x), 'THIRD-PARTY-NOTICES.txt nespomína: ' + x));
+    // každá knižnica natívnej appky z package.json je v zozname
+    const pkg = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
+    Object.keys(pkg.dependencies).filter(d => !/\/(cli|ios|core)$/.test(d)).forEach(d => assert.ok(notices.includes(d.replace('@capacitor/android', 'Capacitor Android')), 'v licenciách chýba ' + d));
+    // súbor ide do PWA (sw.js) aj do natívnej appky (build_www.js)
+    assert.ok(fs.readFileSync(path.join(root, 'sw.js'), 'utf8').includes("'./THIRD-PARTY-NOTICES.txt'"), 'sw.js nemá licencie');
+    assert.ok(fs.readFileSync(path.join(root, 'tools/build_www.js'), 'utf8').includes("'THIRD-PARTY-NOTICES.txt'"), 'build_www.js nemá licencie');
+    // písma: každý súbor z fonts.css existuje, je v sw.js a Plex sú nezmenené súbory od IBM
+    const css = fs.readFileSync(path.join(root, 'fonts/fonts.css'), 'utf8'), sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
+    const urls = Array.from(css.matchAll(/url\(([^)]+)\)/g), m => m[1]);
+    urls.forEach(u => { assert.ok(fs.existsSync(path.join(root, 'fonts', u)), 'chýba písmo ' + u); assert.ok(sw.includes("'./fonts/" + u + "'"), 'sw.js nemá ' + u); });
+    assert.ok(urls.some(u => /^IBMPlexMono-/.test(u)) && !urls.some(u => /ibm-plex-mono-/.test(u)), 'Plex nie je zo súborov od IBM');
+    // okno v appke: odkaz v Ochrane súkromia, text sa vkladá ako text (v teste bez fetch ukáže náhradnú vetu)
+    click({ act: 'settings' }); click({ act: 'privacy' });
+    assert.ok(sheet().includes('data-act="notices"') && sheet().includes('Capacitor, AndroidX, Kotlin'), 'v ochrane súkromia chýbajú licencie tretích strán');
+    els['#notices-text'] = el('notices');
+    const realFetch = global.fetch;
+    global.fetch = async u => ({ ok: true, text: async () => u === 'THIRD-PARTY-NOTICES.txt' ? '<b>MIT</b>' : '' });
+    click({ act: 'notices' }); await settle();
+    assert.ok(sheet().includes('Licencie tretích strán') && els['#notices-text'].textContent === '<b>MIT</b>', 'licencie sa nezobrazili ako text');
+    global.fetch = async () => { throw new Error('offline'); };
+    click({ act: 'notices' }); await settle();
+    assert.ok(els['#notices-text'].textContent.includes('THIRD-PARTY-NOTICES.txt'), 'chýba náhradná veta');
+    global.fetch = realFetch;
+    delete els['#notices-text'];
+    click({ act: 'close' });
+  });
+  await at('veľkosť písma: zoznam v nastaveniach, uloží sa, hneď sa použije, podvrhnutá hodnota sa zahodí', async () => {
+    click({ act: 'settings' });
+    const s = sheet();
+    assert.ok(s.includes('<select id="set-font">') && s.includes('Veľkosť písma'), 'v nastaveniach chýba veľkosť písma');
+    assert.ok(s.includes('<option value="normal" selected>Normálne') && s.includes('>Väčšie<') && s.includes('>Najväčšie<'), 'zoznam nemá tri hodnoty');
+    assert.ok(s.indexOf('set-font') > s.indexOf('data-theme-set'), 'veľkosť písma nie je pod vzhľadom');
+    listeners.change({ target: { id: 'set-font', value: 'xlarge' } });
+    assert.strictEqual(JSON.parse(store['sleepDetective.settings.v1']).fontSize, 'xlarge');
+    assert.strictEqual(document.documentElement.attrs['data-font'], 'xlarge', 'veľkosť sa nepoužila hneď');
+    listeners.change({ target: { id: 'set-font', value: '"><img src=x>' } });
+    assert.strictEqual(document.documentElement.attrs['data-font'], 'normal', 'neznáma hodnota sa použila');
+    click({ act: 'close' });
+    // z úložiska (napr. po obnove zálohy): len známe hodnoty
+    store['sleepDetective.settings.v1'] = JSON.stringify({ lang: 'sk', fontSize: 'large' });
+    winListeners.storage({ key: 'sleepDetective.settings.v1' });
+    assert.strictEqual(document.documentElement.attrs['data-font'], 'large', 'veľkosť z nastavení sa nenačítala');
+    store['sleepDetective.settings.v1'] = JSON.stringify({ lang: 'sk', fontSize: 'huge' });
+    winListeners.storage({ key: 'sleepDetective.settings.v1' });
+    assert.strictEqual(document.documentElement.attrs['data-font'], 'normal', 'podvrhnutá veľkosť sa použila');
+    // CSS zväčší obsah, nie lišty; boot.js ju nastaví pred vykreslením
+    const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
+    assert.ok(/html\[data-font="large"\][^{]*#view[^{]*\{ zoom: 1\.15; \}/.test(html) && /html\[data-font="xlarge"\][^{]*\{ zoom: 1\.3; \}/.test(html), 'chýba CSS veľkosti písma');
+    assert.ok(/data-font/.test(fs.readFileSync(path.join(__dirname, '..', 'boot.js'), 'utf8')), 'boot.js nenastaví veľkosť pred vykreslením');
     store['sleepDetective.settings.v1'] = JSON.stringify({ lang: 'sk' });
     winListeners.storage({ key: 'sleepDetective.settings.v1' });
   });

@@ -255,6 +255,10 @@ BPI18N.add("ko", {
   privOptions: "언제든지 백업(JSON)이나 표(CSV)를 다운로드하고, 측정 하나를 수정하거나 삭제하고, 설정에서 모든 데이터를 삭제하거나, 앱을 제거하고 브라우저에서 사이트 데이터를 지울 수 있어요.",
   privLicTitle: "라이선스",
   privLic: "이 앱은 MIT 라이선스로 공개되어 있어요(LICENSE 파일). Bricolage Grotesque, Instrument Sans, IBM Plex Mono 글꼴은 SIL Open Font License 1.1을 따라요(fonts/ 폴더).",
+  privLicLibs: "Android·iOS 앱에는 MIT 및 Apache 2.0 라이선스의 서드파티 라이브러리(Capacitor, AndroidX, Kotlin 등)도 포함되어 있어요. 수정하지 않았어요.",
+  noticesBtn: "서드파티 라이선스 →",
+  noticesTitle: "서드파티 라이선스",
+  noticesFail: "라이선스 파일을 불러오지 못했어요. 앱에 THIRD-PARTY-NOTICES.txt로 포함되어 있어요.",
   notMedical: "Blood Pressure는 의료기기가 아니에요.",
 
   // ---- backup, CSV, doctor's report ----

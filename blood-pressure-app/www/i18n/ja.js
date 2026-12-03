@@ -255,6 +255,10 @@ BPI18N.add("ja", {
   privOptions: "いつでもバックアップ（JSON）や表（CSV）のダウンロード、個々の測定の修正や削除、設定からの全データ削除、またはアプリのアンインストールとブラウザでのサイトデータ消去ができます。",
   privLicTitle: "ライセンス",
   privLic: "このアプリはMITライセンスで公開されています（LICENSEファイル）。フォントBricolage Grotesque、Instrument Sans、IBM Plex MonoはSIL Open Font License 1.1で提供されています（fonts/フォルダ）。",
+  privLicLibs: "Android・iOS 版アプリには、MIT および Apache 2.0 ライセンスのサードパーティ製ライブラリ（Capacitor、AndroidX、Kotlin など）も含まれています。改変はしていません。",
+  noticesBtn: "サードパーティのライセンス →",
+  noticesTitle: "サードパーティのライセンス",
+  noticesFail: "ライセンスファイルを読み込めませんでした。アプリ内の THIRD-PARTY-NOTICES.txt に含まれています。",
   notMedical: "Blood Pressureは医療機器ではありません。",
 
   // ---- backup, CSV, doctor's report ----

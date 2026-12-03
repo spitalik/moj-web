@@ -64,7 +64,7 @@ public class RecordingService extends Service {
             return START_NOT_STICKY;
         }
         String title = extra(intent, EXTRA_TITLE, "Night recording is running");
-        String text = extra(intent, EXTRA_TEXT, "Sleep Detective is listening for snoring and noise. Sound stays on the phone.");
+        String text = extra(intent, EXTRA_TEXT, "Spitalik Sleep is listening for snoring and noise. Sound stays on the phone.");
         String stopLabel = extra(intent, EXTRA_STOP, "Stop recording");
         createChannel(extra(intent, EXTRA_CHANNEL, "Night recording"));
         Intent open = new Intent(this, MainActivity.class).setFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_CLEAR_TOP);

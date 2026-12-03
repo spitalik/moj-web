@@ -257,6 +257,10 @@ BPI18N.add("sk", {
   privOptions: "Kedykoľvek si môžeš stiahnuť zálohu (JSON) alebo tabuľku (CSV), opraviť či vymazať jedno meranie, vymazať všetky dáta v nastaveniach, alebo appku odinštalovať a v prehliadači vymazať údaje stránky.",
   privLicTitle: "Licencia",
   privLic: "Appka je zverejnená pod licenciou MIT (súbor LICENSE). Písma Bricolage Grotesque, Instrument Sans a IBM Plex Mono sú pod licenciou SIL Open Font License 1.1 (priečinok fonts/).",
+  privLicLibs: "Appka pre Android a iOS obsahuje aj knižnice tretích strán (Capacitor, AndroidX, Kotlin a ďalšie) pod licenciami MIT a Apache 2.0. Nie sú upravené.",
+  noticesBtn: "Licencie tretích strán →",
+  noticesTitle: "Licencie tretích strán",
+  noticesFail: "Súbor s licenciami sa nepodarilo načítať. Nájdeš ho v appke ako THIRD-PARTY-NOTICES.txt.",
   notMedical: "Blood Pressure nie je zdravotnícka pomôcka.",
 
   // ---- záloha, CSV, prehľad pre lekára ----

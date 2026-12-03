@@ -255,6 +255,10 @@ BPI18N.add("en", {
   privOptions: "At any time you can download a backup (JSON) or a spreadsheet (CSV), correct or delete a reading, delete all data in settings, or uninstall the app and clear the site data in your browser.",
   privLicTitle: "Licence",
   privLic: "The app is published under the MIT licence (file LICENSE). The fonts Bricolage Grotesque, Instrument Sans and IBM Plex Mono are under the SIL Open Font License 1.1 (folder fonts/).",
+  privLicLibs: "The Android and iOS app also contains third-party libraries (Capacitor, AndroidX, Kotlin and others) under the MIT and Apache 2.0 licences. They are not modified.",
+  noticesBtn: "Third-party licences →",
+  noticesTitle: "Third-party licences",
+  noticesFail: "The licence file couldn't be loaded. It is included in the app as THIRD-PARTY-NOTICES.txt.",
   notMedical: "Blood Pressure is not a medical device.",
 
   // ---- backup, CSV, doctor's report ----

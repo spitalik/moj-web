@@ -1,11 +1,16 @@
-/* Service worker Sleep Detective: offline režim a inštalovateľnosť.
+/* Service worker Spitalik Sleep: offline režim a inštalovateľnosť.
    Pri zmene súborov zvýš verziu CACHE, inak si používatelia načítajú starú verziu. */
-const CACHE = 'sleep-detective-v46';
+const CACHE = 'sleep-detective-v51';
 const ASSETS = [
   './',
   './index.html',
+  './THIRD-PARTY-NOTICES.txt',
   './boot.js',
   './app.js',
+  './views.js',
+  './backup.js',
+  './record.js',
+  './main.js',
   './sound.js',
   // preklady (jadro + 12 jazykov)
   './i18n/core.js',
@@ -31,16 +36,20 @@ const ASSETS = [
   './fonts/fonts.css',
   './fonts/bricolage-grotesque-500-latin.woff2',
   './fonts/bricolage-grotesque-500-latin-ext.woff2',
-  './fonts/ibm-plex-mono-400-latin.woff2',
-  './fonts/ibm-plex-mono-400-latin-ext.woff2',
-  './fonts/ibm-plex-mono-500-latin.woff2',
-  './fonts/ibm-plex-mono-500-latin-ext.woff2',
+  './fonts/IBMPlexMono-Regular-Latin1.woff2',
+  './fonts/IBMPlexMono-Regular-Latin2.woff2',
+  './fonts/IBMPlexMono-Regular-Latin3.woff2',
+  './fonts/IBMPlexMono-Medium-Latin1.woff2',
+  './fonts/IBMPlexMono-Medium-Latin2.woff2',
+  './fonts/IBMPlexMono-Medium-Latin3.woff2',
   './fonts/instrument-sans-400-latin.woff2',
   './fonts/instrument-sans-400-latin-ext.woff2'
 ];
 
 self.addEventListener('install', e => {
-  e.waitUntil(caches.open(CACHE).then(c => c.addAll(ASSETS)).then(() => self.skipWaiting()));
+  // cache: 'reload' = vždy zo servera, nie z HTTP cache prehliadača: inak by sa nová verzia mohla zmiešať
+  // so starými súbormi (skripty appky sú v piatich súboroch, ktoré musia byť z tej istej verzie)
+  e.waitUntil(caches.open(CACHE).then(c => c.addAll(ASSETS.map(u => new Request(u, { cache: 'reload' })))).then(() => self.skipWaiting()));
 });
 
 self.addEventListener('activate', e => {
@@ -58,14 +67,16 @@ self.addEventListener('fetch', e => {
 
   if (url.origin !== location.origin) return;
 
-  // HTML: najprv sieť (nová verzia sa ukáže hneď), bez signálu z cache
-  if (req.mode === 'navigate' || url.pathname.endsWith('.html')) {
+  // HTML a skripty: najprv sieť (nová verzia sa ukáže hneď a stránka nedostane starý skript k novému HTML),
+  // bez signálu z cache
+  const isJs = url.pathname.endsWith('.js');
+  if (req.mode === 'navigate' || url.pathname.endsWith('.html') || isJs) {
     e.respondWith(
-      fetch(req).then(res => {
-        const copy = res.clone();
-        caches.open(CACHE).then(c => c.put(req, copy));
+      // no-cache: prehliadač si overí u servera, či má súbor aktuálny (ak áno, server pošle len krátke 304)
+      fetch(req, { cache: 'no-cache' }).then(res => {
+        if (res.ok) { const copy = res.clone(); caches.open(CACHE).then(c => c.put(req, copy)); }
         return res;
-      }).catch(() => caches.match(req).then(hit => hit || caches.match('./index.html')))
+      }).catch(() => caches.match(req).then(hit => hit || (isJs ? Response.error() : caches.match('./index.html'))))
     );
     return;
   }

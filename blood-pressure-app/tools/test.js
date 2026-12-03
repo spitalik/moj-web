@@ -390,6 +390,36 @@ async function asyncTests() {
     assert.strictEqual(minimized, 1);
   });
   delete window.Capacitor;
+
+  // licencie tretích strán: odkaz v Ochrane súkromia, text sa vkladá ako text (textContent), offline náhradná veta
+  const realFetch = global.fetch;
+  click({ act: 'settings' }); click({ act: 'privacy' });
+  const privSheet = sheet();
+  els['#notices-text'] = el('notices-text');
+  global.fetch = async u => ({ ok: true, text: async () => u === 'THIRD-PARTY-NOTICES.txt' ? '<b>MIT</b>' : '' });
+  click({ act: 'notices' }); await new Promise(r => setTimeout(r, 10));
+  const noticesSheet = sheet(), noticesShown = els['#notices-text'].textContent;
+  global.fetch = async () => { throw new Error('offline'); };
+  click({ act: 'notices' }); await new Promise(r => setTimeout(r, 10));
+  const noticesFail = els['#notices-text'].textContent;
+  global.fetch = realFetch;
+  delete els['#notices-text'];
+  click({ act: 'close' });
+  t('licencie: knižnice tretích strán v appke, súbor v sw.js aj v natívnej appke', () => {
+    const root = path.join(__dirname, '..');
+    const notices = fs.readFileSync(path.join(root, 'THIRD-PARTY-NOTICES.txt'), 'utf8');
+    ['Capacitor', 'AndroidX', 'Kotlin', 'Apache Cordova', 'MIT licence', 'Apache License', 'END OF TERMS AND CONDITIONS', 'Reserved Font Name "Plex"']
+      .forEach(x => assert.ok(notices.includes(x), 'THIRD-PARTY-NOTICES.txt nespomína: ' + x));
+    // každá knižnica natívnej appky z package.json je v zozname
+    const pkg = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
+    Object.keys(pkg.dependencies).filter(d => !/\/(cli|ios|core)$/.test(d)).forEach(d => assert.ok(notices.includes(d.replace('@capacitor/android', 'Capacitor Android')), 'v licenciách chýba ' + d));
+    // súbor ide do PWA (sw.js) aj do natívnej appky (build_www.js)
+    assert.ok(fs.readFileSync(path.join(root, 'sw.js'), 'utf8').includes("'./THIRD-PARTY-NOTICES.txt'"), 'sw.js nemá licencie');
+    assert.ok(fs.readFileSync(path.join(root, 'tools/build_www.js'), 'utf8').includes("'THIRD-PARTY-NOTICES.txt'"), 'build_www.js nemá licencie');
+    assert.ok(privSheet.includes('data-act="notices"') && privSheet.includes('Capacitor, AndroidX, Kotlin'), 'v ochrane súkromia chýbajú licencie tretích strán');
+    assert.ok(noticesSheet.includes('Licencie tretích strán') && noticesSheet.includes('data-act="privacy"') && noticesShown === '<b>MIT</b>', 'licencie sa nezobrazili ako text');
+    assert.ok(noticesFail.includes('THIRD-PARTY-NOTICES.txt'), 'chýba náhradná veta');
+  });
 }
 
 function resetData() {

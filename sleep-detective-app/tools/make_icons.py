@@ -1,4 +1,4 @@
-"""Vygeneruje ikony Sleep Detective: lupa, v ktorej šošovke je mesiac.
+"""Vygeneruje ikony Spitalik Sleep: lupa, v ktorej šošovke je mesiac.
 
 Spustenie (z priečinka sleep-detective-app):  python tools/make_icons.py
 Potrebuje: Pillow.

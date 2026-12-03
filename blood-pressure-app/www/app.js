@@ -574,9 +574,21 @@
     h += '<div class="card"><h3>' + L("privHealthTitle") + '</h3><p class="small">' + L("privHealth") + "</p></div>";
     h += '<div class="card"><h3>' + L("privHowLongTitle") + '</h3><p class="small">' + L("privHowLong") + "</p></div>";
     h += '<div class="card"><h3>' + L("privOptionsTitle") + '</h3><p class="small">' + L("privOptions") + "</p></div>";
-    h += '<div class="card"><h3>' + L("privLicTitle") + '</h3><p class="small">' + L("privLic") + "</p></div>";
+    h += '<div class="card"><h3>' + L("privLicTitle") + '</h3><p class="small">' + L("privLic") + '</p><p class="small">' + L("privLicLibs") + "</p>" +
+      '<button class="link" data-act="notices" type="button">' + L("noticesBtn") + "</button></div>";
     h += '<p class="small muted" style="text-align:center">' + L("notMedical") + "</p></div>";
     showSheet(h);
+  }
+
+  // Licencie tretích strán: súbor THIRD-PARTY-NOTICES.txt (zoznam knižníc a plné texty licencií MIT a Apache 2.0)
+  // sa načíta z appky a vloží ako text (textContent), nie ako HTML.
+  function openNotices() {
+    showSheet('<div class="sheet-top"><button class="icon-btn" data-act="privacy" type="button" aria-label="' + esc(L("back")) + '">←</button><span class="eyebrow">' + L("privLicTitle") + '</span><span style="width:38px"></span></div>' +
+      '<div class="scroll"><div class="head"><h2>' + L("noticesTitle") + '</h2></div><pre class="notices" id="notices-text">…</pre></div>');
+    const show = s => { const el = $("#notices-text"); if (el) el.textContent = s; };
+    try {
+      fetch("THIRD-PARTY-NOTICES.txt").then(r => r.ok ? r.text() : Promise.reject(r.status)).then(show, () => show(L("noticesFail")));
+    } catch (e) { show(L("noticesFail")); }
   }
 
   // ---------- Záloha, CSV, prehľad pre lekára ----------
@@ -838,6 +850,7 @@
       case "exportCsv": exportCsv(); break;
       case "backupLater": SET.backupSnooze = today(); saveSet(); render(); break;
       case "privacy": openPrivacy(); break;
+      case "notices": openNotices(); break;
       case "report": openReport(); break;
       case "printReport": printReport(); break;
       case "import": { const f = $("#import-file"); if (f) { f.value = ""; f.click(); } break; }

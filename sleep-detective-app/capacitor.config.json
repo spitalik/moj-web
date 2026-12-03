@@ -1,6 +1,6 @@
 {
   "appId": "sk.sleepdetective.app",
-  "appName": "Sleep Detective",
+  "appName": "Spitalik Sleep",
   "webDir": "www",
   "server": { "androidScheme": "https" }
 }

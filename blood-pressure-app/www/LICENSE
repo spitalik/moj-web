@@ -2,7 +2,8 @@ Blood Pressure – licencia MIT
 ============================
 
 Písma v priečinku fonts/ (Bricolage Grotesque, Instrument Sans, IBM Plex Mono) majú vlastnú
-licenciu SIL Open Font License 1.1 – pozri fonts/OFL-*.txt.
+licenciu SIL Open Font License 1.1 – pozri fonts/OFL-*.txt. Knižnice tretích strán v appke pre Android
+a iOS (Capacitor, AndroidX, Kotlin…) a ich licencie sú v súbore THIRD-PARTY-NOTICES.txt.
 
 MIT License
 

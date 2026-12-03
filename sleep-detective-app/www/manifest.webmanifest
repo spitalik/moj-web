@@ -1,6 +1,6 @@
 {
-  "name": "Sleep Detective",
-  "short_name": "Sleep Detective",
+  "name": "Spitalik Sleep",
+  "short_name": "Spitalik Sleep",
   "description": "Find out what ruins your sleep: morning and evening log, suspects and 7-night experiments.",
   "lang": "en",
   "start_url": "./index.html",

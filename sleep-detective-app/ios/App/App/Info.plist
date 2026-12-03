@@ -11,9 +11,9 @@
 	<key>LSSupportsOpeningDocumentsInPlace</key>
 	<true/>
 	<key>NSMicrophoneUsageDescription</key>
-	<string>During night recording, Sleep Detective listens for snoring and noise in the bedroom. Sound and recordings stay on this phone only.</string>
+	<string>During night recording, Spitalik Sleep listens for snoring and noise in the bedroom. Sound and recordings stay on this phone only.</string>
 	<key>CFBundleDisplayName</key>
-        <string>Sleep Detective</string>
+        <string>Spitalik Sleep</string>
 	<key>CFBundleExecutable</key>
 	<string>$(EXECUTABLE_NAME)</string>
 	<key>CFBundleIdentifier</key>

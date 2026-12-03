@@ -255,6 +255,10 @@ BPI18N.add("tr", {
   privOptions: "İstediğin zaman yedeği (JSON) veya tabloyu (CSV) indirebilir, tek bir ölçümü düzeltebilir veya silebilir, ayarlardan tüm verileri silebilir ya da uygulamayı kaldırıp tarayıcında site verilerini temizleyebilirsin.",
   privLicTitle: "Lisans",
   privLic: "Uygulama MIT lisansıyla yayımlanmıştır (LICENSE dosyası). Bricolage Grotesque, Instrument Sans ve IBM Plex Mono yazı tipleri SIL Open Font License 1.1 lisansı altındadır (fonts/ klasörü).",
+  privLicLibs: "Android ve iOS uygulaması ayrıca MIT ve Apache 2.0 lisanslı üçüncü taraf kitaplıklar (Capacitor, AndroidX, Kotlin ve diğerleri) içerir. Bunlar değiştirilmemiştir.",
+  noticesBtn: "Üçüncü taraf lisansları →",
+  noticesTitle: "Üçüncü taraf lisansları",
+  noticesFail: "Lisans dosyası yüklenemedi. Uygulamada THIRD-PARTY-NOTICES.txt olarak bulunur.",
   notMedical: "Blood Pressure tıbbi cihaz değildir.",
 
   // ---- backup, CSV, doctor's report ----

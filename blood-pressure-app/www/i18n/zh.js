@@ -255,6 +255,10 @@ BPI18N.add("zh", {
   privOptions: "你随时可以下载备份（JSON）或表格（CSV），修改或删除单次测量，在设置中删除所有数据，或者卸载应用并在浏览器中清除网站数据。",
   privLicTitle: "许可",
   privLic: "本应用以 MIT 许可发布（LICENSE 文件）。字体 Bricolage Grotesque、Instrument Sans 和 IBM Plex Mono 采用 SIL Open Font License 1.1（fonts/ 文件夹）。",
+  privLicLibs: "Android 和 iOS 版应用还包含采用 MIT 和 Apache 2.0 许可证的第三方库（Capacitor、AndroidX、Kotlin 等），均未经修改。",
+  noticesBtn: "第三方许可证 →",
+  noticesTitle: "第三方许可证",
+  noticesFail: "无法加载许可证文件。它以 THIRD-PARTY-NOTICES.txt 包含在应用中。",
   notMedical: "Blood Pressure 不是医疗器械。",
 
   // ---- backup, CSV, doctor's report ----
