@@ -1,8 +1,11 @@
-Blood Pressure – licencia MIT
-============================
+Health Companion – licencia MIT
+==============================
 
-Písma v priečinku fonts/ (Bricolage Grotesque, Instrument Sans, IBM Plex Mono) majú vlastnú
+Písma v priečinku fonts/ (Bricolage Grotesque, Instrument Sans) majú vlastnú
 licenciu SIL Open Font License 1.1 – pozri fonts/OFL-*.txt.
+
+Komponenty tretích strán (Capacitor, Feather Icons, AndroidX, Apache Cordova a ďalšie)
+a ich licencie sú uvedené v súbore THIRD-PARTY-NOTICES.txt.
 
 MIT License
 
