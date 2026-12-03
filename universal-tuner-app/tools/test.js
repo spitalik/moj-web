@@ -145,6 +145,47 @@ t('vyhladenie: medián, osamotený skok, podržanie po stíchnutí', () => {
   assert.ok(s.live && near(s.hz, 196.1, 1), 'prepnutie na nový tón');
 });
 
+t('oktáva pri zvolenej strune sa prepočíta, iné odchýlky nie', () => {
+  const f = P.foldOctave(1205);
+  assert.ok(Math.abs(f.cents - 5) < 1e-9 && f.octaves === 1);
+  assert.strictEqual(P.foldOctave(-2390).octaves, -2);
+  assert.deepStrictEqual(P.foldOctave(500), { cents: 500, octaves: 0 });     // kvarta ostane kvartou
+  assert.strictEqual(P.foldOctave(1350).octaves, 0);                         // ďaleko od oktávy
+});
+
+t('temperovanie: rovnomerné = 0, čisté E v C dur −13,7 ¢, tónina posúva tabuľku', () => {
+  assert.strictEqual(P.temperOffset(64, 'equal', 0), 0);
+  assert.strictEqual(P.temperOffset(64, 'just', 0), -13.7);
+  assert.strictEqual(P.temperOffset(66, 'just', 2), -13.7);                  // F♯ v D dur
+  assert.strictEqual(P.temperOffset(60, 'meantone', 0), 0);
+  assert.strictEqual(P.temperOffset(64, 'nic', 0), 0);
+  assert.ok(Math.abs(P.cents(P.tempHz(64, 440, 'just', 0), P.midiToHz(64)) + 13.7) < 1e-6);
+  P.TEMPERAMENTS.forEach(t => assert.ok(t.off.length === 12 && t.off[0] === 0 && t.off.every(v => Math.abs(v) < 30), t.id));
+  // najbližšia struna podľa temperovaných frekvencií
+  assert.strictEqual(P.nearestString(P.tempHz(64, 440, 'just', 0), [60, 64, 67], 440, m => P.tempHz(m, 440, 'just', 0)).cents < 1e-6, true);
+});
+
+t('kalibrácia A4 a intonácia', () => {
+  assert.deepStrictEqual(P.calibrateA4(442), { a4: 442, midi: 69 });
+  assert.strictEqual(P.calibrateA4(P.midiToHz(60, 443)).a4, 443);             // C4 z klavíra ladeného na 443
+  assert.strictEqual(P.calibrateA4(P.midiToHz(40, 430)).a4, 430);
+  // o poltón nižšie (415 Hz) sa od iného tónu pri 440 Hz rozlíšiť nedá – meria sa len ±štvrť tónu
+  assert.strictEqual(P.calibrateA4(P.midiToHz(40, 415)).a4, 440);
+  assert.strictEqual(P.intonation(164.8, 164.8 * Math.pow(2, 2 / 1200)).verdict, 'ok');
+  assert.strictEqual(P.intonation(164.8, 164.8 * Math.pow(2, 8 / 1200)).verdict, 'sharp');
+  assert.strictEqual(P.intonation(164.8, 164.8 * Math.pow(2, -8 / 1200)).verdict, 'flat');
+});
+
+t('nové nástroje: 12-strunová gitara, tenorové bendžo, viola da gamba, mandola', () => {
+  const tu = (i, t) => P.INSTRUMENTS.find(x => x.id === i).tunings.find(x => x.id === t).notes.map(m => P.label(m)).join(' ');
+  assert.strictEqual(tu('guitar12', 'std'), 'E3 E2 A3 A2 D4 D3 G4 G3 B3 B3 E4 E4');
+  assert.strictEqual(tu('tbanjo', 'irish'), 'G2 D3 A3 E4');
+  assert.strictEqual(tu('gamba', 'bass'), 'D2 G2 C3 E3 A3 D4');
+  assert.strictEqual(tu('mandolin', 'mcello'), 'C2 G2 D3 A3');
+  assert.strictEqual(tu('bass', 'std5c'), 'E1 A1 D2 G2 C3');
+  assert.ok(P.FRETTED.includes('guitar12') && !P.FRETTED.includes('violin'));
+});
+
 console.log(`Detektor tónu: ${ok} testov prešlo`);
 
 console.log('Appka:');

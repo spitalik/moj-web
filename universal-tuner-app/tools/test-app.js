@@ -44,7 +44,7 @@ function el(name) {
 }
 const els = {};
 ['#view', '#sheet', '#modal', '#toast', '#theme-color', '#t-gauge', '#t-level', '#t-needle', '#t-note', '#t-cents', '#t-hz',
-  '#t-status', '#t-heard', '#t-strings'].forEach(s => { els[s] = el(s); });
+  '#t-status', '#t-heard', '#t-strings', '#t-trace', '#t-hint', '#cal-hz', '#ion-hz', '#m-bpmv', '#m-tempo', '#m-dots'].forEach(s => { els[s] = el(s); });
 let importClicked = 0;
 els['#import-file'] = Object.assign(el('import'), { value: '', click() { importClicked++; } });
 const listeners = {};
@@ -394,6 +394,15 @@ t('záloha a obnovenie', async () => {
   click({ act: 'modalCancel' }); click({ act: 'closeSheet' });
 });
 
+t('podvrhnutá záloha s novými nastaveniami sa opraví', async () => {
+  const bad = { app: 'universal-tuner', version: 1, settings: { bpm: 1e9, beats: '4', temper: '__proto__', temperKey: -1, stringMode: '<b>', a4: 440 } };
+  click({ act: 'settings' });
+  await listeners.change({ target: { id: 'import-file', files: [new Blob([JSON.stringify(bad)])], dataset: {} } }); await flush();
+  const st = settings();
+  assert.deepStrictEqual([st.bpm, st.beats, st.temper, st.temperKey, st.stringMode], [100, 4, 'equal', 0, 'auto']);
+  click({ act: 'closeSheet' });
+});
+
 t('poškodené nastavenia sa opravia na predvolené', () => {
   store['universalTuner.settings.v1'] = JSON.stringify({ inst: 'nic', a4: 9999, tol: 7, custom: [{ id: 'x', notes: [1] }, { id: 'cok', name: 'OK', notes: [40, 45] }], theme: 'ruzova' });
   winListeners.storage({ key: 'universalTuner.settings.v1' });
@@ -416,6 +425,153 @@ t('odchod z appky vypne mikrofón', () => {
   assert.strictEqual(intervals.size, 0, 'žiadne počúvanie na pozadí');
   document.visibilityState = 'visible';
   assert.ok(view().includes('Spustiť ladenie'));
+});
+
+t('zvolená struna: oktáva (harmonická) sa porovná so strunou, graf odchýlky', async () => {
+  click({ tab: 'inst' }); click({ open: 'guitar' }); click({ inst: 'guitar', tuning: 'std' });
+  click({ act: 'listen' }); await flush();
+  assert.ok(view().includes('class="trace"'), 'graf odchýlky počas ladenia');
+  click({ str: '0' });                                // 6. struna E2
+  play(52, 3);                                        // mikrofón počuje E3
+  assert.strictEqual(live().cents, '+3 ¢');
+  assert.strictEqual(live().state, 'ok');
+  assert.ok(live().heard.includes('o oktávu'), live().heard);
+  assert.ok(/^M[\d.]+ [\d.]+(L[\d.]+ [\d.]+)+$/.test(els['#t-trace'].attrs.d), els['#t-trace'].attrs.d);
+  play(45, 0);                                        // kvarta (A2) ostane +5 poltónov
+  assert.strictEqual(live().cents, '+5,0 poltóna');
+  click({ str: '0' });
+});
+
+t('mimo karty Ladiť sa tón nevyhodnocuje, na Tónoch sa mikrofón vypne a po návrate zapne', async () => {
+  const opened = micOpened, stopped = tracksStopped;
+  assert.strictEqual(intervals.size, 1);
+  click({ tab: 'inst' });
+  assert.strictEqual(intervals.size, 0, 'pozastavené');
+  assert.strictEqual(tracksStopped, stopped, 'mikrofón ostal pri krátkom skoku do Nástroja');
+  click({ tab: 'tune' });
+  assert.strictEqual(intervals.size, 1);
+  click({ tab: 'tones' });
+  assert.strictEqual(tracksStopped, stopped + 1, 'na Tónoch je mikrofón vypnutý');
+  click({ tab: 'tune' }); await flush(); await flush();
+  assert.strictEqual(micOpened, opened + 1, 'po návrate sa ladenie zapne');
+  assert.ok(view().includes('Zastaviť'));
+});
+
+t('struna po strune: po naladení appka prejde na ďalšiu strunu', () => {
+  click({ act: 'settings' }); click({ set: 'stringMode', v: 'next' }); click({ act: 'closeSheet' });
+  assert.strictEqual(settings().stringMode, 'next');
+  mic.hz = 0; advance(1500);
+  assert.ok(/class="str lock" data-str="0"/.test(live().strings), 'začína sa 6. strunou');
+  play(40, 0, 1500);
+  assert.ok(/class="str[^"]*lock[^"]*" data-str="1"/.test(live().strings), 'prešlo na 5. strunu');
+  assert.ok(els['#t-hint'].textContent.includes('ladíš 5. strunu'), els['#t-hint'].textContent);
+  click({ str: '3' });                                // ťuknutie prepne
+  play(55, 0, 1500);
+  assert.ok(/class="str[^"]*lock[^"]*" data-str="4"/.test(live().strings));
+  click({ act: 'settings' }); click({ set: 'stringMode', v: 'zle' });
+  assert.strictEqual(settings().stringMode, 'next');
+  click({ set: 'stringMode', v: 'auto' }); click({ act: 'closeSheet' });
+});
+
+t('temperovanie: čisté ladenie v C, platí pre struny aj referenčné tóny', () => {
+  click({ act: 'settings' });
+  assert.ok(sheet().includes('id="set-temper"') && !sheet().includes('id="set-tkey"'));
+  listeners.change({ target: { id: 'set-temper', value: '__proto__', dataset: {} } });
+  assert.strictEqual(settings().temper, 'equal', 'neplatná hodnota sa neuloží');
+  listeners.change({ target: { id: 'set-temper', value: 'just', dataset: {} } });
+  assert.ok(sheet().includes('id="set-tkey"'));
+  listeners.change({ target: { id: 'set-tkey', value: '13', dataset: {} } });
+  assert.strictEqual(settings().temperKey, 0);
+  click({ act: 'closeSheet' });
+  assert.ok(view().includes('Čisté ladenie (C)'));
+  play(64, -13.7);                                    // E4 v čistom ladení od C
+  assert.strictEqual(live().cents, '±0 ¢');
+  play(64, 0);
+  assert.strictEqual(live().cents, '+14 ¢');
+  click({ tab: 'tones' }); click({ tone: '64' });
+  const o = oscillators[oscillators.length - 1];
+  assert.ok(Math.abs(P.cents(o.frequency.value, P.midiToHz(64)) + 13.7) < 0.01, 'tón v temperovaní');
+  click({ tone: '64' });
+  click({ act: 'settings' }); listeners.change({ target: { id: 'set-temper', value: 'equal', dataset: {} } }); click({ act: 'closeSheet' });
+  click({ tab: 'tune' });
+});
+
+t('kalibrácia A4 podľa počutého tónu', async () => {
+  await flush(); await flush();                       // ladenie sa po návrate z Tónov zaplo znova
+  assert.ok(view().includes('Zastaviť'));
+  click({ act: 'listen' }); await flush();           // ladenie vypneme, kalibrácia si mikrofón zapne sama
+  assert.ok(view().includes('Spustiť ladenie'));
+  click({ act: 'settings' }); click({ act: 'calib' }); await flush(); await flush();
+  assert.ok(sheet().includes('Kalibrácia podľa nástroja') && sheet().includes('disabled'));
+  assert.strictEqual(intervals.size, 1, 'kalibrácia počúva');
+  mic.hz = P.midiToHz(60, 442); advance(1500);         // C4 z nástroja ladeného na 442 Hz
+  assert.ok(sheet().includes('A4 = 442 Hz') && sheet().includes('Použiť 442 Hz'), sheet());
+  click({ act: 'calApply' });
+  assert.strictEqual(settings().a4, 442);
+  assert.strictEqual(intervals.size, 0, 'mikrofón sa po kalibrácii vypol');
+  assert.ok(sheet().includes('442 Hz') && els['#toast'].textContent.includes('442'));
+  click({ act: 'a4reset' }); click({ act: 'closeSheet' });
+});
+
+t('kontrola intonácie: flažolet a tón na 12. pražci', async () => {
+  assert.ok(view().includes('data-act="inton"'));
+  click({ act: 'inton' }); await flush(); await flush();
+  assert.ok(sheet().includes('Ktorú strunu meriaš?'));
+  click({ ion: '0' });
+  assert.ok(sheet().includes('flažolet na 12. pražci 6. struny'));
+  play(52, 0, 1500);                                  // flažolet E3
+  assert.ok(sheet().includes('Stlm strunu'), 'krok 2');
+  play(52, 0, 1500);                                  // bez stíchnutia sa neberie ako tón na pražci
+  assert.ok(sheet().includes('Stlm strunu'));
+  mic.hz = 0; advance(500);
+  play(52, 10, 1500);                                 // tón na pražci o 10 centov vyšší
+  assert.ok(sheet().includes('o 10 ¢ vyšší') && sheet().includes('dozadu'), sheet());
+  click({ act: 'ionAgain' });
+  assert.ok(sheet().includes('1 / 2'));
+  click({ act: 'closeSheet' });
+  assert.strictEqual(intervals.size, 0, 'mikrofón sa po zavretí vypol');
+  click({ tab: 'inst' }); click({ open: 'violin' }); click({ inst: 'violin', tuning: 'std' });
+  assert.ok(!view().includes('data-act="inton"'), 'husle nemajú pražce');
+});
+
+t('vstavané ladenie sa dá upraviť ako vlastné; nové nástroje', () => {
+  click({ tab: 'inst' }); click({ open: 'guitar' }); click({ inst: 'guitar', tuning: 'dropd' });
+  click({ tab: 'inst' }); click({ open: 'guitar' });
+  assert.ok(view().includes('data-act="copyCustom" data-ci="guitar" data-ct="dropd"'));
+  click({ act: 'copyCustom', ci: 'guitar', ct: 'dropd' });
+  assert.ok(sheet().includes('value="Gitara – Drop D"'), sheet().slice(0, 600));
+  click({ act: 'edSave' });
+  const c = settings().custom[settings().custom.length - 1];
+  assert.deepStrictEqual(c.notes, [38, 45, 50, 55, 59, 64]);
+  assert.strictEqual(settings().inst, 'custom');
+  click({ act: 'copyCustom', ci: 'cimbal', ct: 'concert' });   // cimbal má priveľa tónov
+  assert.ok(els['#sheet'].hidden);
+  click({ tab: 'inst' }); click({ open: 'guitar12' }); click({ inst: 'guitar12', tuning: 'std' });
+  assert.ok(view().includes('Gitara 12-strunová') && view().includes('E3 E2 A3 A2 D4 D3 G4 G3 H3 H3 E4 E4'));
+  click({ tab: 'inst' }); click({ open: 'tbanjo' }); click({ inst: 'tbanjo', tuning: 'irish' });
+  assert.ok(view().includes('Írske') && view().includes('G2 D3 A3 E4'));
+});
+
+t('metronóm: spustenie, tempo, ťukanie, takt, vypnutie pri odchode', () => {
+  const before = oscillators.length;
+  click({ tab: 'metro' });
+  assert.ok(view().includes('Metronóm') && view().includes('Spustiť metronóm') && view().includes('Moderato') === false);
+  click({ act: 'metro' });
+  assert.ok(view().includes('Zastaviť'));
+  assert.ok(oscillators.length > before && oscillators[before].frequency.value === 1760, 'prvá doba je zvýraznená');
+  click({ act: 'bpm', d: '1' });
+  assert.strictEqual(settings().bpm, 101);
+  listeners.input({ target: { id: 'm-bpm', value: '999' } });
+  assert.strictEqual(settings().bpm, 250);
+  click({ act: 'tap' }); advance(500); click({ act: 'tap' }); advance(500); click({ act: 'tap' });
+  assert.strictEqual(settings().bpm, 120);
+  assert.ok(view().includes('>120<') && view().includes('Allegro'));
+  click({ set: 'beats', v: '3' });
+  assert.strictEqual(settings().beats, 3);
+  click({ set: 'beats', v: '99' });
+  assert.strictEqual(settings().beats, 3);
+  click({ tab: 'tune' });
+  assert.strictEqual(intervals.size, 0, 'metronóm sa pri odchode z karty vypne');
 });
 
 t('jazyky: úplné slovníky, po inštalácii angličtina, výber jazyka v nastaveniach', () => {
@@ -469,12 +625,13 @@ t('jazyky: úplné slovníky, po inštalácii angličtina, výber jazyka v nasta
 t('natívna appka (Capacitor): zdieľanie zálohy, zapnutá obrazovka, tlačidlo Späť', async () => {
   // appku spustíme znova s falošnými pluginmi
   const writes = [], shares = [], rmdirs = [], appL = {};
-  let minimized = 0, awake = 0, sleep = 0;
+  let minimized = 0, awake = 0, sleep = 0, haptic = 0;
   window.Capacitor = { isNativePlatform: () => true, getPlatform: () => 'android', Plugins: {
     Filesystem: { writeFile: async o => { writes.push(o); return { uri: 'file:///cache/' + o.path }; }, rmdir: async o => { rmdirs.push(o); } },
     Share: { share: async o => { shares.push(o); } },
     KeepAwake: { keepAwake: async () => { awake++; }, allowSleep: async () => { sleep++; } },
-    App: { addListener: (ev, f) => { appL[ev] = f; }, minimizeApp: async () => { minimized++; } }
+    App: { addListener: (ev, f) => { appL[ev] = f; }, minimizeApp: async () => { minimized++; } },
+    Haptics: { impact: async o => { if (o.style === 'MEDIUM') haptic++; } }
   } };
   try {
     const dl0 = downloads.length;
@@ -482,6 +639,8 @@ t('natívna appka (Capacitor): zdieľanie zálohy, zapnutá obrazovka, tlačidlo
     assert.strictEqual(rmdirs.length, 1, 'pri štarte sa vymaže priečinok s exportmi');
     click({ act: 'listen' }); await flush();
     assert.strictEqual(awake, 1, 'počas ladenia obrazovka nezhasne');
+    play(45, 0, 1500); await flush();
+    assert.ok(haptic >= 1, 'naladená struna zavibruje cez plugin Haptics');
     click({ act: 'listen' }); await flush();
     assert.strictEqual(sleep, 1, 'po ladení môže obrazovka zhasnúť');
     mic.deny = true;
@@ -508,6 +667,36 @@ t('natívna appka (Capacitor): zdieľanie zálohy, zapnutá obrazovka, tlačidlo
   } finally {
     delete window.Capacitor;
   }
+});
+
+t('licencie: knižnice tretích strán v appke, súbor v sw.js aj v natívnej appke', async () => {
+    const root = path.join(__dirname, '..');
+    const notices = fs.readFileSync(path.join(root, 'THIRD-PARTY-NOTICES.txt'), 'utf8');
+    ['Capacitor', 'AndroidX', 'Kotlin', 'Apache Cordova', 'MIT licence', 'Apache License', 'END OF TERMS AND CONDITIONS', 'Reserved Font Name "Plex"']
+      .forEach(x => assert.ok(notices.includes(x), 'THIRD-PARTY-NOTICES.txt nespomína: ' + x));
+    // každá knižnica natívnej appky z package.json je v zozname
+    const pkg = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
+    Object.keys(pkg.dependencies).filter(d => !/\/(cli|ios|core)$/.test(d)).forEach(d => assert.ok(notices.includes(d.replace('@capacitor/android', 'Capacitor Android')), 'v licenciách chýba ' + d));
+    // súbor ide do PWA (sw.js) aj do natívnej appky (build_www.js)
+    assert.ok(fs.readFileSync(path.join(root, 'sw.js'), 'utf8').includes("'./THIRD-PARTY-NOTICES.txt'"), 'sw.js nemá licencie');
+    assert.ok(fs.readFileSync(path.join(root, 'tools/build_www.js'), 'utf8').includes("'THIRD-PARTY-NOTICES.txt'"), 'build_www.js nemá licencie');
+    // okno v appke: odkaz v Ochrane súkromia, text sa vkladá ako text (textContent), offline náhradná veta
+    click({ act: 'settings' }); click({ act: 'privacy' });
+    assert.ok(sheet().includes('data-act="notices"') && sheet().includes('Capacitor, AndroidX, Kotlin'), 'v ochrane súkromia chýbajú licencie tretích strán');
+    els['#notices-text'] = el('notices-text');
+    const realFetch = global.fetch;
+    try {
+      global.fetch = async u => ({ ok: true, text: async () => u === 'THIRD-PARTY-NOTICES.txt' ? '<b>MIT</b>' : '' });
+      click({ act: 'notices' }); await flush(); await flush();
+      assert.ok(sheet().includes('Licencie tretích strán') && sheet().includes('data-act="privacy"') && els['#notices-text'].textContent === '<b>MIT</b>', 'licencie sa nezobrazili ako text');
+      global.fetch = async () => { throw new Error('offline'); };
+      click({ act: 'notices' }); await flush(); await flush();
+      assert.ok(els['#notices-text'].textContent.includes('THIRD-PARTY-NOTICES.txt'), 'chýba náhradná veta');
+    } finally {
+      global.fetch = realFetch;
+      delete els['#notices-text'];
+      click({ act: 'closeSheet' });
+    }
 });
 
 (async () => {

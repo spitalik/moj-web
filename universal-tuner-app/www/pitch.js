@@ -46,10 +46,11 @@
   }
 
   // Najbližšia struna podľa vzdialenosti v centoch. notes: midi čísla strún. Vráti { index, cents }.
-  function nearestString(hz, notes, a4) {
+  // toHz: voliteľná funkcia midi -> Hz (napr. s temperovaním)
+  function nearestString(hz, notes, a4, toHz) {
     let best = -1, bestC = Infinity;
     notes.forEach((n, i) => {
-      const c = cents(hz, midiToHz(n, a4));
+      const c = cents(hz, toHz ? toHz(n) : midiToHz(n, a4));
       if (Math.abs(c) < Math.abs(bestC) - 1e-9) { best = i; bestC = c; }
     });
     return best < 0 ? null : { index: best, cents: bestC };
@@ -200,6 +201,10 @@
       ['opene', 'Open E', 'E2 B2 E3 G#3 B3 E4'],
       ['openc', 'Open C', 'C2 G2 C3 G3 C4 E4']
     ] },
+    // 12-strunová: páry strún (oktávová struna je v páre prvá, ako sa na nástroji udiera)
+    { id: 'guitar12', name: 'Gitara 12-strunová', icon: '🎸', tunings: [
+      ['std', 'Štandardné', 'E3 E2 A3 A2 D4 D3 G4 G3 B3 B3 E4 E4']
+    ] },
     { id: 'guitar7', name: 'Gitara 7-strunová', icon: '🎸', tunings: [
       ['std', 'Štandardné', 'B1 E2 A2 D3 G3 B3 E4'],
       ['dropa', 'Drop A', 'A1 E2 A2 D3 G3 B3 E4']
@@ -208,6 +213,7 @@
       ['std4', '4 struny', 'E1 A1 D2 G2'],
       ['dropd4', '4 struny – Drop D', 'D1 A1 D2 G2'],
       ['std5', '5 strún', 'B0 E1 A1 D2 G2'],
+      ['std5c', '5 strún – vysoké C', 'E1 A1 D2 G2 C3'],
       ['std6', '6 strún', 'B0 E1 A1 D2 G2 C3']
     ] },
     { id: 'ukulele', name: 'Ukulele', icon: '🪕', tunings: [
@@ -219,15 +225,27 @@
     { id: 'violin', name: 'Husle', icon: '🎻', tunings: [['std', 'Štandardné', 'G3 D4 A4 E5']] },
     { id: 'viola', name: 'Viola', icon: '🎻', tunings: [['std', 'Štandardné', 'C3 G3 D4 A4']] },
     { id: 'cello', name: 'Violončelo', icon: '🎻', tunings: [['std', 'Štandardné', 'C2 G2 D3 A3']] },
+    { id: 'gamba', name: 'Viola da gamba', icon: '🎻', tunings: [
+      ['bass', 'Basová', 'D2 G2 C3 E3 A3 D4'],
+      ['tenor', 'Tenorová', 'G2 C3 F3 A3 D4 G4']
+    ] },
     { id: 'dbass', name: 'Kontrabas', icon: '🎻', tunings: [
       ['std', 'Orchestrálne', 'E1 A1 D2 G2'],
       ['solo', 'Sólové', 'F#1 B1 E2 A2']
     ] },
-    { id: 'mandolin', name: 'Mandolína', icon: '🪕', tunings: [['std', 'Štandardné', 'G3 D4 A4 E5']] },
+    { id: 'mandolin', name: 'Mandolína', icon: '🪕', tunings: [
+      ['std', 'Štandardné', 'G3 D4 A4 E5'],
+      ['mandola', 'Mandola', 'C3 G3 D4 A4'],
+      ['mcello', 'Mandočelo', 'C2 G2 D3 A3']
+    ] },
     { id: 'banjo', name: 'Bendžo 5-strunové', icon: '🪕', tunings: [
       ['openg', 'Open G', 'G4 D3 G3 B3 D4'],
       ['dblc', 'Double C', 'G4 C3 G3 C4 D4'],
       ['gmod', 'G modálne (Sawmill)', 'G4 D3 G3 C4 D4']
+    ] },
+    { id: 'tbanjo', name: 'Bendžo tenorové', icon: '🪕', tunings: [
+      ['std', 'Štandardné', 'C3 G3 D4 A4'],
+      ['irish', 'Írske', 'G2 D3 A3 E4']
     ] },
     { id: 'balalaika', name: 'Balalajka', icon: '🪕', tunings: [['prima', 'Prímová', 'E4 E4 A4']] },
     { id: 'bouzouki', name: 'Buzuki (írske)', icon: '🪕', tunings: [['gdad', 'GDAD', 'G2 D3 A3 D4']] },
@@ -249,6 +267,50 @@
     { id: 'f', name: 'F – lesný roh', shift: 7 }
   ];
 
+  // Nástroje s pražcami: pri nich má zmysel kontrola intonácie (flažolet a tón na 12. pražci).
+  const FRETTED = ['guitar', 'guitar12', 'guitar7', 'bass', 'ukulele', 'mandolin', 'banjo', 'tbanjo', 'balalaika', 'bouzouki', 'custom'];
+
+  // ---------- Temperovanie ----------
+  // Odchýlka každého tónu od rovnomerného temperovania v centoch, od základného tónu (tóniny) nahor.
+  // Rovnomerné = 0. Čisté (5-limitné) a pytagorejské sú pomery celých čísel, stredotónové je 1/4-koma,
+  // Werckmeister III podľa jeho tabuľky (od C).
+  const TEMPERAMENTS = [
+    { id: 'equal', off: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0] },
+    { id: 'just', off: [0, 11.7, 3.9, 15.6, -13.7, -2.0, -9.8, 2.0, 13.7, -15.6, -3.9, -11.7] },
+    { id: 'pyth', off: [0, -9.8, 3.9, -5.9, 7.8, -2.0, 11.7, 2.0, -7.8, 5.9, -3.9, 9.8] },
+    { id: 'meantone', off: [0, -24.0, -6.8, 10.3, -13.7, 3.4, -20.5, -3.4, -27.4, -10.3, 6.8, -17.1] },
+    { id: 'werck3', off: [0, -9.8, -7.8, -5.9, -9.8, -2.0, -11.7, -3.9, -7.8, -11.7, -3.9, -7.8] }
+  ];
+  // Odchýlka tónu midi v temperovaní temp (id) s tóninou key (0 = C … 11 = H)
+  function temperOffset(midi, temp, key) {
+    const t = TEMPERAMENTS.find(x => x.id === temp);
+    if (!t) return 0;
+    return t.off[(((midi - (key || 0)) % 12) + 12) % 12];
+  }
+  // Cieľová frekvencia tónu s temperovaním
+  const tempHz = (midi, a4, temp, key) => midiToHz(midi, a4) * Math.pow(2, temperOffset(midi, temp, key) / 1200);
+
+  // Pri zamknutej strune mikrofón často zachytí oktávu (2. alebo 4. harmonickú) namiesto základného tónu.
+  // Odchýlka blízko celej oktávy (±1 alebo ±2, do 100 centov) sa prepočíta do oktávy struny.
+  function foldOctave(c) {
+    for (const k of [1, -1, 2, -2]) if (Math.abs(c - 1200 * k) <= 100) return { cents: c - 1200 * k, octaves: k };
+    return { cents: c, octaves: 0 };
+  }
+
+  // Intonácia: rozdiel tónu pritlačeného na 12. pražci oproti flažoletu v centoch (kladný = pražec je vysoko).
+  // Vráti { cents, verdict: 'ok' | 'sharp' | 'flat' }; tol = tolerancia v centoch.
+  function intonation(harmHz, frettedHz, tol) {
+    const c = cents(frettedHz, harmHz);
+    return { cents: c, verdict: Math.abs(c) <= (tol || 3) ? 'ok' : c > 0 ? 'sharp' : 'flat' };
+  }
+
+  // Kalibrácia A4 podľa počutého tónu: aké A4 (celé Hz) by dalo tomuto tónu presne jeho názov. null = mimo 415–466 Hz.
+  function calibrateA4(hz) {
+    const midi = Math.round(hzToMidi(hz, 440));
+    const a4 = Math.round(hz * Math.pow(2, (69 - midi) / 12));
+    return a4 >= 415 && a4 <= 466 ? { a4, midi } : null;
+  }
+
   // Rozsah, v ktorom hľadáme tón: pod najnižšou strunou (povolená struna) aj nad najvyššou.
   function rangeFor(notes, a4) {
     if (!notes || !notes.length) return { minHz: 27, maxHz: 2100 };
@@ -258,7 +320,7 @@
 
   const api = {
     detect, levelDb, Tracker, noteName, label, parseNote, midiToHz, hzToMidi, cents, noteOf, nearestString,
-    rangeFor, INSTRUMENTS, TRANSPOSE, HOLD_MS
+    rangeFor, INSTRUMENTS, TRANSPOSE, HOLD_MS, FRETTED, TEMPERAMENTS, temperOffset, tempHz, foldOctave, intonation, calibrateA4
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.TunerPitch = api;

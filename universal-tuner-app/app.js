@@ -31,7 +31,9 @@
   const GATE = { low: -42, medium: -52, high: -62 };   // od akej hlasitosti (dBFS) appka tón hľadá
   // notation "sk" = stredoeurópske názvy (H a B), "en" = anglické (B a B♭)
   const defaults = () => ({ theme: "dark", lang: I18.DEFAULT, inst: "guitar", tuning: "std", a4: 440, notation: "sk", accidental: "sharp",
-    tol: 10, gate: "medium", transpose: "c", custom: [], installDismissed: false });
+    tol: 10, gate: "medium", transpose: "c", custom: [], installDismissed: false,
+    stringMode: "auto", temper: "equal", temperKey: 0, bpm: 100, beats: 4 });
+  const BPM_MIN = 30, BPM_MAX = 250, BEATS = [1, 2, 3, 4, 5, 6, 7];
   let SET = defaults();
 
   // Každé nastavenie (z úložiska aj zo zálohy) prejde touto kontrolou: neplatná hodnota = predvolená.
@@ -48,6 +50,11 @@
     pick("gate", v => v in GATE);
     pick("transpose", v => P.TRANSPOSE.some(t => t.id === v));
     pick("installDismissed", v => typeof v === "boolean");
+    pick("stringMode", v => v === "auto" || v === "next");
+    pick("temper", v => typeof v === "string" && P.TEMPERAMENTS.some(t => t.id === v));
+    pick("temperKey", v => Number.isInteger(v) && v >= 0 && v <= 11);
+    pick("bpm", v => Number.isInteger(v) && v >= BPM_MIN && v <= BPM_MAX);
+    pick("beats", v => BEATS.includes(v));
     if (Array.isArray(s.custom)) {
       const ids = {};
       d.custom = s.custom.filter(c => c && /^c[a-z0-9]{1,12}$/.test(c.id) && !ids[c.id] && (ids[c.id] = true) &&
@@ -126,6 +133,10 @@
   // transpozícia: písmeno (C, B♭, E♭, F) z pitch.js, nástroje zo slovníka
   const transLetter = t => t.name.split(" – ")[0];
   const transName = t => transLetter(t) + " – " + T("trans." + t.id);
+  // cieľová frekvencia tónu podľa A4 a temperovania (rovnomerné = bežné midiToHz)
+  const tHz = midi => P.tempHz(midi, SET.a4, SET.temper, SET.temperKey);
+  const keyName = k => P.noteName(60 + k, nopts()).letter;
+  const temperLabel = () => SET.temper === "equal" ? "" : T("temp." + SET.temper) + " (" + keyName(SET.temperKey) + ")";
   const fmtHz = hz => dec(hz, 1) + " Hz";
   const fmtCents = c => { const r = Math.round(c); return (r > 0 ? "+" : r < 0 ? "−" : "±") + Math.abs(r) + " ¢"; };
 
@@ -139,9 +150,12 @@
   lightQuery.addEventListener("change", applyTheme);
 
   // ---------- Stav obrazovky ----------
-  const UI = { tab: "tune", lock: null, tuned: {}, open: null, octave: 4, edit: null };
+  const UI = { tab: "tune", lock: null, tuned: {}, open: null, octave: 4, edit: null, mode: "tune", modeOwn: false, resume: false, cal: null, ion: null, taps: [] };
   //   lock: index struny zvolenej ručne (null = rozpozná sa sama), tuned: struny naladené v tejto relácii,
-  //   open: rozbalený nástroj v zozname, octave: oktáva klávesov v Tónoch, edit: rozpracované vlastné ladenie
+  //   open: rozbalený nástroj v zozname, octave: oktáva klávesov v Tónoch, edit: rozpracované vlastné ladenie,
+  //   mode: na čo mikrofón počúva (tune = ladenie, calib = kalibrácia A4, inton = kontrola intonácie),
+  //   modeOwn: kalibrácia/intonácia si mikrofón zapla sama, resume: po návrate na Ladiť znova počúvať,
+  //   cal/ion: stav kalibrácie a kontroly intonácie, taps: časy ťuknutí pre tempo metronómu
   function resetTuned() { UI.tuned = {}; UI.lock = null; if (L) { L.tracker.reset(); L.inTune = null; } }
 
   // ---------- Ladiť ----------
@@ -186,37 +200,73 @@
       if (UI.lock !== null) return T("hintGridLock", { note: noteText(tu.notes[UI.lock]) });
       return T("hintGrid", { done, n: tu.notes.length });
     }
+    if (SET.stringMode === "next" && UI.lock !== null) return T("hintNext", { n: tu.notes.length - UI.lock });
     if (UI.lock !== null) return T("hintLock", { n: tu.notes.length - UI.lock });
     return T("hintAuto");
+  }
+  // Graf odchýlky: posledné ~4 s (60 odčítaní po 70 ms), ±50 centov na výšku 50 bodov
+  const TRACE_N = 60, TW = 300, TH = 56, TMID = 28;
+  function traceSvg() {
+    const z = SET.tol * 0.5;
+    return '<svg class="trace" viewBox="0 0 ' + TW + " " + TH + '" aria-hidden="true"><rect class="band" x="0" y="' + (TMID - z) + '" width="' + TW + '" height="' + (2 * z) + '"/>' +
+      '<line class="mid" x1="0" y1="' + TMID + '" x2="' + TW + '" y2="' + TMID + '"/><path id="t-trace" d=""/></svg>';
+  }
+  function tracePath(arr) {
+    let d = "", pen = false;
+    const off = TRACE_N - arr.length;
+    arr.forEach((c, i) => {
+      if (c === null) { pen = false; return; }
+      const x = ((off + i) * TW / (TRACE_N - 1)).toFixed(1), y = (TMID - Math.max(-50, Math.min(50, c)) * 0.5).toFixed(1);
+      d += (pen ? "L" : "M") + x + " " + y;
+      pen = true;
+    });
+    return d;
   }
   function viewTune() {
     const ins = curInst(), tu = curTuning();
     let h = '<button class="inst-btn" data-goto="inst" type="button"><span class="ico">' + ins.icon + '</span><span class="txt"><span class="eyebrow">' + T("instrument") + '</span><b>' +
       esc(ins.name) + '</b><span class="small muted">' + (tu ? esc(tu.name) + " · " + esc(notesText(tu.notes)) : esc(T("transposeSummary", { t: transLetter(transpose()), hz: SET.a4 }))) +
-      '</span></span><span class="chev">›</span></button>';
+      (temperLabel() ? " · " + esc(temperLabel()) : "") + '</span></span><span class="chev">›</span></button>';
     h += '<div class="card gauge" id="t-gauge" data-state="' + (L ? "listen" : "idle") + '">' + gaugeSvg() +
       '<div class="note" id="t-note">–</div>' +
       '<div class="readout"><span id="t-cents"></span><span id="t-hz"></span></div>' +
       '<p class="status" id="t-status" aria-live="polite">' + T(L ? (tu ? "playString" : "playNote") : "tapStart") + "</p>" +
       '<p class="heard" id="t-heard"></p>' +
+      (L ? traceSvg() : "") +
       '<div class="level" aria-hidden="true"><i id="t-level"></i></div></div>';
     if (tu) h += '<div id="t-strings">' + stringsHtml(-1) + '</div><p class="small muted" id="t-hint">' + stringsHint() + "</p>";
     h += '<button class="btn big" data-act="listen" type="button" id="t-listen">' + T(L ? "stop" : "startTuning") + "</button>";
+    if (canIntonation()) h += '<button class="link" data-act="inton" type="button">' + T("intonLink") + "</button>";
     if (!L) h += installCard();
     return h;
   }
 
   // ---------- Mikrofón ----------
-  let L = null;          // bežiace počúvanie: { ctx, stream, an, buf, tracker, range, timer, inTune }
+  let L = null;          // bežiace počúvanie: { ctx, stream, an, buf, tracker, range, timer, inTune, trace }
   let starting = false;
   let wake = null;
-  // Počas ladenia obrazovka nezhasne: v natívnej appke cez KeepAwake (WebView nepozná Wake Lock), inak cez Wake Lock API.
+  // Počas ladenia a metronómu obrazovka nezhasne: v natívnej appke cez KeepAwake (WebView nepozná Wake Lock), inak cez Wake Lock API.
   async function requestWake() {
+    if (wake) return;
     const KA = plugin("KeepAwake");
-    if (KA) { try { await KA.keepAwake(); wake = { release: () => KA.allowSleep() }; } catch (e) { wake = null; } return; }
-    try { if ("wakeLock" in navigator) { wake = await navigator.wakeLock.request("screen"); wake.addEventListener("release", () => { wake = null; }); } } catch (e) { wake = null; }
+    if (KA) { try { wake = { release: () => KA.allowSleep() }; await KA.keepAwake(); } catch (e) { wake = null; } return; }
+    try { if ("wakeLock" in navigator) { const w = await navigator.wakeLock.request("screen"); wake = w; w.addEventListener("release", () => { if (wake === w) wake = null; }); } } catch (e) { wake = null; }
+  }
+  // obrazovku pustíme, až keď nebeží ani ladenie, ani metronóm
+  function releaseWake() {
+    if (L || M || !wake) return;
+    const w = wake; wake = null;
+    Promise.resolve().then(() => w.release()).catch(() => {});
+  }
+  // Krátke zavibrovanie (struna naladená, meranie hotové): v natívnej appke plugin Haptics (funguje aj na iPhone), inak vibrate.
+  function buzz() {
+    const H = plugin("Haptics");
+    if (H && H.impact) { Promise.resolve().then(() => H.impact({ style: "MEDIUM" })).catch(() => {}); return; }
+    try { if (navigator.vibrate) navigator.vibrate(40); } catch (e) { /* nič */ }
   }
   function analysisRange() {
+    if (UI.mode === "calib") return P.rangeFor(null, 440);
+    if (UI.mode === "inton") return UI.ion && UI.ion.midi ? P.rangeFor([UI.ion.midi + 12], SET.a4) : P.rangeFor(null, SET.a4);
     const tu = curTuning();
     return P.rangeFor(tu ? tu.notes : null, SET.a4);
   }
@@ -246,7 +296,7 @@
       an.smoothingTimeConstant = 0;
       const src = ctx.createMediaStreamSource(stream);
       src.connect(an);
-      L = { ctx, stream, an, src, buf: new Float32Array(an.fftSize), tracker: new P.Tracker(), range, inTune: null, timer: null };
+      L = { ctx, stream, an, src, buf: new Float32Array(an.fftSize), tracker: new P.Tracker(), range, inTune: null, timer: null, trace: [] };
       L.timer = setInterval(tick, 70);
       requestWake();
     } catch (e) {
@@ -264,8 +314,17 @@
     L.stream.getTracks().forEach(t => t.stop());   // mikrofón sa hneď vypne (zhasne aj indikátor v systéme)
     L.ctx.close().catch(() => {});
     L = null;
-    if (wake) { const w = wake; wake = null; Promise.resolve().then(() => w.release()).catch(() => {}); }
+    releaseWake();
     if (UI.tab === "tune" && $("#sheet").hidden) render();
+  }
+  // Mimo karty Ladiť sa tón nevyhodnocuje (šetrí batériu); mikrofón ostane otvorený len pri krátkom skoku do Nástroja.
+  function pauseListening() {
+    if (!L || !L.timer) return;
+    clearInterval(L.timer); L.timer = null;
+    L.tracker.reset(); L.inTune = null; L.trace = [];
+  }
+  function resumeListening() {
+    if (L && !L.timer) L.timer = setInterval(tick, 70);
   }
   // Po zmene nástroja treba iný rozsah a dĺžku úseku – počúvanie reštartujeme.
   function restartListening() {
@@ -274,7 +333,7 @@
     L.range = range;
     const size = range.minHz < 45 ? 8192 : 4096;
     if (L.an.fftSize !== size) { L.an.fftSize = size; L.buf = new Float32Array(size); }
-    L.tracker.reset(); L.inTune = null;
+    L.tracker.reset(); L.inTune = null; L.trace = [];
   }
 
   const IN_TUNE_MS = 800;   // tak dlho musí struna znieť naladená, kým ju označíme ✓
@@ -289,7 +348,9 @@
       if (r && r.clarity < 0.6) r = null;      // šum, viac tónov naraz
     }
     const s = L.tracker.feed(now, r);
-    show(s, db, now);
+    if (UI.mode === "calib") calibTick(s);
+    else if (UI.mode === "inton") intonTick(s);
+    else show(s, db, now);
   }
 
   const setTxt = (sel, t) => { const e = $(sel); if (e && e.textContent !== t) e.textContent = t; };
@@ -300,17 +361,30 @@
     const lvl = $("#t-level");
     if (lvl) lvl.style.width = Math.max(0, Math.min(100, (db + 70) * 2)) + "%";
     const tu = curTuning();
+    // struna po strune: bez zvolenej struny ladíme prvú nenaladenú
+    if (tu && SET.stringMode === "next" && UI.lock === null) {
+      const j = tu.notes.findIndex((m, i) => !UI.tuned[i]);
+      if (j >= 0) UI.lock = j;
+    }
     let state = "listen", note = "–", centsTxt = "", hzTxt = "", status = T(tu ? "playString" : "playNote"), heard = "", active = -1, c = 0;
     if (s) {
       const n = P.noteOf(s.hz, SET.a4);
       hzTxt = fmtHz(s.hz);
       if (tu) {
-        active = UI.lock !== null ? UI.lock : P.nearestString(s.hz, tu.notes, SET.a4).index;
-        c = P.cents(s.hz, P.midiToHz(tu.notes[active], SET.a4));
+        if (UI.lock !== null) {
+          // zvolená struna: oktáva (harmonická) sa prepočíta do oktávy struny
+          active = UI.lock;
+          const f = P.foldOctave(P.cents(s.hz, tHz(tu.notes[active])));
+          c = f.cents;
+          heard = T(f.octaves ? "heardOctave" : "heard", { note: noteText(n.midi) });
+        } else {
+          active = P.nearestString(s.hz, tu.notes, SET.a4, tHz).index;
+          c = P.cents(s.hz, tHz(tu.notes[active]));
+          heard = T("heard", { note: noteText(n.midi) });
+        }
         note = noteHtml(tu.notes[active]);
-        heard = T("heard", { note: noteText(n.midi) });
       } else {
-        c = n.cents;
+        c = P.cents(s.hz, tHz(n.midi));
         note = noteHtml(n.midi + transpose().shift);
         if (transpose().shift) heard = T("sounding", { note: noteText(n.midi) });
       }
@@ -325,6 +399,11 @@
         else if (now - L.inTune.since >= IN_TUNE_MS && !UI.tuned[active]) markTuned(active, tu);
       } else if (s.live) L.inTune = null;
     } else L.inTune = null;
+    // graf odchýlky
+    L.trace.push(s && s.live ? c : null);
+    if (L.trace.length > TRACE_N) L.trace.shift();
+    const tr = $("#t-trace");
+    if (tr) tr.setAttribute("d", tracePath(L.trace));
     g.setAttribute("data-state", state);
     const nd = $("#t-needle");
     if (nd) nd.style.transform = "rotate(" + (s ? Math.max(-50, Math.min(50, c)) * DEG : 0).toFixed(1) + "deg)";
@@ -350,10 +429,131 @@
   }
   function markTuned(i, tu) {
     UI.tuned[i] = true;
-    try { if (navigator.vibrate) navigator.vibrate(40); } catch (e) { /* nič */ }
+    buzz();
     const same = tu.notes.map((m, j) => m === tu.notes[i] ? j : -1).filter(j => j >= 0);
     same.forEach(j => { UI.tuned[j] = true; });   // rovnaké struny (napr. balalajka) naraz
-    if (tu.notes.every((m, j) => UI.tuned[j])) toast(T("allTuned"));
+    const all = tu.notes.every((m, j) => UI.tuned[j]);
+    // struna po strune: ďalšia nenaladená struna (za touto, potom od začiatku)
+    if (SET.stringMode === "next") {
+      const order = tu.notes.map((m, j) => (i + 1 + j) % tu.notes.length);
+      const next = order.find(j => !UI.tuned[j]);
+      UI.lock = next === undefined ? null : next;
+      if (L) { L.tracker.reset(); L.inTune = null; }
+    }
+    if (all) toast(T("allTuned"));
+  }
+
+  // ---------- Merania s mikrofónom v samostatnom okne (kalibrácia A4, intonácia) ----------
+  // Okno si mikrofón zapne samo; ak už ladenie bežalo, po zavretí sa vráti k ladeniu.
+  function startMode(mode) {
+    UI.modeOwn = !L && !starting;
+    UI.mode = mode;
+    if (L) { restartListening(); resumeListening(); } else startListening();
+  }
+  function endMode() {
+    if (UI.mode === "tune") return;
+    const own = UI.modeOwn;
+    UI.mode = "tune"; UI.cal = null; UI.ion = null; UI.modeOwn = false;
+    if (own) stopListening();
+    else if (L) { restartListening(); if (UI.tab !== "tune") pauseListening(); }
+  }
+  // Ustálený tón: aspoň 10 odčítaní za sebou (~0,7 s), ktoré sa líšia najviac o 4 centy. Vráti medián alebo null.
+  function steady(st, s) {
+    if (!s || !s.live) { st.vals = []; return null; }
+    st.vals.push(s.hz);
+    if (st.vals.length > 12) st.vals.shift();
+    if (st.vals.length < 10) return null;
+    const v = st.vals.slice().sort((a, b) => a - b);
+    return P.cents(v[v.length - 1], v[0]) <= 4 ? v[v.length >> 1] : null;
+  }
+
+  // Kalibrácia A4: zahrá sa ľubovoľný tón (napr. A na klavíri), appka vypočíta, na aké A4 je nástroj naladený.
+  function openCalib() {
+    UI.cal = { vals: [], hz: null, res: null, out: false };
+    startMode("calib");
+    renderCalib();
+  }
+  function renderCalib() {
+    const c = UI.cal;
+    if (!c) return;
+    let h = '<div class="sheet-top"><button class="icon-btn" data-act="closeCalib" type="button" aria-label="' + esc(T("back")) + '">←</button><span class="eyebrow">' + T("a4Label") + '</span><span style="width:38px"></span></div><div class="scroll">';
+    h += '<div class="head"><h2>' + T("calTitle") + '</h2></div><div class="card"><p class="small">' + T("calText") + "</p></div>";
+    h += '<div class="card measure"><div class="note" id="cal-note">' + (c.res ? noteHtml(c.res.midi) : "–") + '</div><div class="readout"><span id="cal-hz">' + (c.hz ? fmtHz(c.hz) : "") + "</span></div>" +
+      '<p class="status" id="cal-res" aria-live="polite">' + (c.res ? T("calResult", { hz: c.res.a4 }) : c.out ? T("calOut") : T("calListen")) + "</p></div>";
+    h += '<button class="btn big" data-act="calApply" type="button"' + (c.res ? "" : " disabled") + ">" + (c.res ? T("calApply", { hz: c.res.a4 }) : T("calWait")) + "</button>";
+    h += '<button class="btn ghost" data-act="calAgain" type="button">' + T("measureAgain") + "</button></div>";
+    showSheet(h, true);
+  }
+  function calibTick(s) {
+    const c = UI.cal;
+    if (!c) return;
+    if (s && s.live) setTxt("#cal-hz", fmtHz(s.hz));
+    if (c.res) return;                     // výsledok drží, kým sa nezmeria znova
+    const hz = steady(c, s);
+    if (!hz) return;
+    c.hz = hz;
+    c.res = P.calibrateA4(hz);
+    c.out = !c.res;
+    if (c.res) buzz();
+    renderCalib();
+  }
+
+  // Intonácia (nástroje s pražcami): flažolet na 12. pražci a tón pritlačený na 12. pražci majú byť rovnaké.
+  const canIntonation = () => { const tu = curTuning(); return !!tu && tu.notes.length <= MAX_STRINGS && P.FRETTED.includes(SET.inst); };
+  function openInton() {
+    if (!canIntonation()) return;
+    UI.ion = { idx: null, midi: null, step: "pick", harm: null, fret: null, vals: [], res: null };
+    startMode("inton");
+    renderInton();
+  }
+  function intonPick(i) {
+    const tu = curTuning();
+    if (!UI.ion || !tu || !(i >= 0 && i < tu.notes.length)) return;
+    Object.assign(UI.ion, { idx: i, midi: tu.notes[i], step: "harm", harm: null, fret: null, vals: [], res: null });
+    restartListening();
+    renderInton();
+  }
+  function renderInton() {
+    const o = UI.ion, tu = curTuning();
+    if (!o || !tu) return;
+    const n = tu.notes.length;
+    let h = '<div class="sheet-top"><button class="icon-btn" data-act="closeSheet" type="button" aria-label="' + esc(T("close")) + '">✕</button><span class="eyebrow">' + T("intonEyebrow") + '</span><span style="width:38px"></span></div><div class="scroll">';
+    h += '<div class="head"><h2>' + T("intonTitle") + '</h2></div><div class="card"><p class="small">' + T("intonText") + "</p></div>";
+    h += '<div class="card"><span class="set-label">' + T("intonPick") + '</span><div class="strings' + (n > 7 ? " many" : "") + '" style="--n:' + n + ";--n2:" + Math.ceil(n / 2) + '">';
+    tu.notes.forEach((m, i) => {
+      h += '<button class="str' + (o.idx === i ? " lock" : "") + '" data-ion="' + i + '" type="button" aria-pressed="' + (o.idx === i) + '" aria-label="' + esc(T("stringAria", { n: n - i, note: noteText(m) })) + '"><span class="num">' + (n - i) + ".</span><b>" + noteHtml(m) + "</b></button>";
+    });
+    h += "</div></div>";
+    if (o.step !== "pick") {
+      const sn = n - o.idx;
+      h += '<div class="card measure">';
+      if (o.step === "harm") h += '<span class="eyebrow">1 / 2</span><p class="status">' + T("intonHarm", { n: sn }) + "</p>";
+      else if (o.step === "fret") h += '<span class="eyebrow">2 / 2</span><p class="status">' + T("intonFret", { n: sn }) + "</p>";
+      else {
+        const cTxt = fmtCents(Math.abs(o.res.cents)).replace(/^[±+−]/, "");
+        h += '<p class="status ' + (o.res.verdict === "ok" ? "good" : "warn") + '" aria-live="polite">' + T("inton_" + o.res.verdict, { c: cTxt }) + "</p>" +
+          '<p class="small muted">' + T("intonValues", { h: fmtHz(o.harm), f: fmtHz(o.fret) }) + "</p>";
+      }
+      if (o.step !== "done") h += '<div class="readout"><span id="ion-hz"></span></div>';
+      h += "</div>";
+      if (o.step === "done") h += '<button class="btn ghost" data-act="ionAgain" type="button">' + T("measureAgain") + "</button>";
+    }
+    showSheet(h, true);
+  }
+  function intonTick(s) {
+    const o = UI.ion;
+    if (!o || o.step === "pick" || o.step === "done") return;
+    setTxt("#ion-hz", s && s.live ? fmtHz(s.hz) : "");
+    // medzi flažoletom a tónom na pražci musí struna stíchnuť (oba tóny majú rovnakú výšku)
+    if (o.quiet !== undefined) { o.quiet = s && s.live ? 0 : o.quiet + 1; if (o.quiet < 4) return; delete o.quiet; }
+    const hz = steady(o, s);
+    if (!hz) return;
+    if (o.step === "harm") { o.harm = hz; o.step = "fret"; o.quiet = 0; }
+    else { o.fret = hz; o.step = "done"; o.res = P.intonation(o.harm, o.fret, 3); }
+    o.vals = [];
+    if (L) L.tracker.reset();              // ďalšie meranie až z nového tónu
+    buzz();
+    renderInton();
   }
 
   // ---------- Nástroj ----------
@@ -392,6 +592,8 @@
       h += '<button class="opt" data-inst="' + ins.id + '" data-tuning="' + esc(t.id) + '" type="button" aria-pressed="' + on + '"><span class="nm">' + esc(t.name) +
         (on ? '<span class="pick">' + T("tuningNow") + "</span>" : "") + '</span><span class="nt">' + esc(notesText(t.notes)) + "</span></button>";
       if (ins.id === "custom") h += '<div class="row small" style="justify-content:flex-start;gap:18px;margin:-2px 0 4px 4px"><button class="link" data-act="editCustom" data-id="' + t.id + '" type="button">' + T("edit") + '</button><button class="link" style="color:var(--bad)" data-act="askDelCustom" data-id="' + t.id + '" type="button">' + T("remove") + "</button></div>";
+      // vstavané ladenie sa dá skopírovať do vlastných a upraviť (nie cimbal, ten má priveľa tónov)
+      else if (on && t.notes.length <= MAX_STRINGS && SET.custom.length < MAX_CUSTOM) h += '<div class="row small" style="justify-content:flex-start;margin:-2px 0 4px 4px"><button class="link" data-act="copyCustom" data-ci="' + ins.id + '" data-ct="' + esc(t.id) + '" type="button">' + T("copyCustom") + "</button></div>";
     });
     h += "</div>";
     if (ins.id === "custom") {
@@ -405,13 +607,15 @@
     const changed = SET.inst !== instId || SET.tuning !== tuningId;
     SET.inst = instId; SET.tuning = tuningId; saveSet();
     if (changed) { resetTuned(); restartListening(); }
-    UI.tab = "tune"; UI.open = null; render();
+    UI.open = null; setTab("tune");
   }
 
   // Vlastné ladenie: editor v samostatnom okne
-  function openEditor(id) {
-    const c = SET.custom.find(x => x.id === id);
-    UI.edit = c ? { id: c.id, name: c.name, notes: c.notes.slice() } : { id: null, name: "", notes: curTuning() ? curTuning().notes.slice() : [40, 45, 50, 55, 59, 64] };
+  // preset: { name, notes } pri kopírovaní vstavaného ladenia
+  function openEditor(id, preset) {
+    const c = SET.custom.find(x => x.id === id), cur = curTuning();
+    UI.edit = c ? { id: c.id, name: c.name, notes: c.notes.slice() } : preset ? { id: null, name: preset.name, notes: preset.notes.slice() } :
+      { id: null, name: "", notes: cur && cur.notes.length <= MAX_STRINGS ? cur.notes.slice() : [40, 45, 50, 55, 59, 64] };
     renderEditor();
   }
   function noteSelect(i, val) {
@@ -449,6 +653,11 @@
     selectTuning("custom", id);
     toast(T("tuningSaved", { name }));
   }
+  function copyCustom(instId, tuningId) {
+    const ins = instById(instId), t = ins && ins.id !== "custom" && ins.tunings.find(x => x.id === tuningId);
+    if (!t || t.notes.length > MAX_STRINGS || SET.custom.length >= MAX_CUSTOM) return;
+    openEditor(null, { name: cleanName(ins.name + " – " + t.name), notes: t.notes });
+  }
   function deleteCustom(id) {
     SET.custom = SET.custom.filter(c => c.id !== id);
     if (SET.inst === "custom" && SET.tuning === id) {
@@ -460,20 +669,25 @@
 
   // ---------- Tóny (referenčný tón z reproduktora) ----------
   let toneCtx = null, playing = null;   // playing: { midi, osc, gain, timer }
+  // spoločný zvukový výstup pre tóny a metronóm
+  function audioOut() {
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!toneCtx) toneCtx = new AC();
+    if (toneCtx.state === "suspended") toneCtx.resume().catch(() => {});
+    return toneCtx;
+  }
   const TONE_MAX_MS = 60000;            // tón sa sám vypne po minúte
   function playTone(midi) {
     const was = playing && playing.midi;
     stopTone();
     if (was === midi) { renderTones(); return; }
     try {
-      const AC = window.AudioContext || window.webkitAudioContext;
-      if (!toneCtx) toneCtx = new AC();
-      if (toneCtx.state === "suspended") toneCtx.resume().catch(() => {});
+      audioOut();
       const osc = toneCtx.createOscillator(), gain = toneCtx.createGain(), t0 = toneCtx.currentTime;
       // vyššie harmonické, aby bolo počuť aj nízke tóny v malom reproduktore telefónu
       const real = new Float32Array([0, 0, 0, 0, 0, 0, 0]), imag = new Float32Array([0, 1, 0.55, 0.35, 0.22, 0.12, 0.07]);
       osc.setPeriodicWave(toneCtx.createPeriodicWave(real, imag));
-      osc.frequency.value = P.midiToHz(midi, SET.a4);
+      osc.frequency.value = tHz(midi);
       gain.gain.setValueAtTime(0, t0);
       gain.gain.linearRampToValueAtTime(0.28, t0 + 0.04);
       osc.connect(gain); gain.connect(toneCtx.destination);
@@ -515,6 +729,87 @@
   }
   function renderTones() { if (UI.tab === "tones" && $("#sheet").hidden) render(); }
 
+  // ---------- Metronóm ----------
+  // Údery sa plánujú vopred na hodinách Web Audio (presnejšie ako časovač): každých 25 ms sa naplánujú tie,
+  // ktoré prídu v najbližších 120 ms. Bodky taktu sa rozsvietia, keď úder naozaj zaznie.
+  let M = null;   // { timer, next (čas ďalšieho úderu), beat (jeho doba), queue: [{ t, b }] }
+  const LOOKAHEAD = 0.12;
+  const TEMPI = [[40, "Grave"], [60, "Largo"], [66, "Larghetto"], [76, "Adagio"], [108, "Andante"], [120, "Moderato"], [156, "Allegro"], [176, "Vivace"], [200, "Presto"], [BPM_MAX + 1, "Prestissimo"]];
+  const tempoName = bpm => (TEMPI.find(([max]) => bpm < max) || TEMPI[TEMPI.length - 1])[1];
+  function startMetro() {
+    if (M) return;
+    let ctx;
+    try { ctx = audioOut(); } catch (e) { toast(T("toneFail")); return; }
+    M = { next: ctx.currentTime + 0.06, beat: 0, queue: [], timer: null };
+    M.timer = setInterval(metroTick, 25);
+    metroTick();
+    requestWake();
+    renderMetro();
+  }
+  function stopMetro() {
+    if (!M) return;
+    clearInterval(M.timer);
+    M = null;
+    releaseWake();
+    renderMetro();
+  }
+  function metroClick(t, accent) {
+    try {
+      const ctx = toneCtx, osc = ctx.createOscillator(), gain = ctx.createGain();
+      osc.frequency.value = accent ? 1760 : 1046.5;
+      gain.gain.setValueAtTime(0, t);
+      gain.gain.linearRampToValueAtTime(accent ? 0.55 : 0.4, t + 0.002);
+      gain.gain.linearRampToValueAtTime(0, t + 0.05);
+      osc.connect(gain); gain.connect(ctx.destination);
+      osc.start(t); osc.stop(t + 0.06);
+    } catch (e) { /* jeden úder vynechá */ }
+  }
+  function metroTick() {
+    if (!M || !toneCtx) return;
+    const now = toneCtx.currentTime;
+    if (M.next < now - 0.2) M.next = now + 0.05;      // po prerušení (pozadie) nedobiehame zmeškané údery
+    while (M.next < now + LOOKAHEAD) {
+      metroClick(M.next, M.beat === 0 && SET.beats > 1);
+      M.queue.push({ t: M.next, b: M.beat });
+      M.next += 60 / SET.bpm;
+      M.beat = (M.beat + 1) % SET.beats;
+    }
+    let cur = -1;
+    while (M.queue.length && M.queue[0].t <= now) cur = M.queue.shift().b;
+    if (cur >= 0) { const d = $("#m-dots"); if (d) d.innerHTML = dotsHtml(cur); }
+  }
+  const dotsHtml = on => Array.from({ length: SET.beats }, (_, i) => '<i class="' + (i === 0 && SET.beats > 1 ? "acc" : "") + (i === on ? " on" : "") + '"></i>').join("");
+  function setBpm(v, full) {
+    v = Math.round(Number(v));
+    if (!Number.isFinite(v)) return;
+    SET.bpm = Math.max(BPM_MIN, Math.min(BPM_MAX, v));
+    saveSet();
+    if (full) renderMetro();
+    else { setTxt("#m-bpmv", String(SET.bpm)); setTxt("#m-tempo", tempoName(SET.bpm)); }
+  }
+  // Ťukanie tempa: priemer posledných intervalov, po 2 s pauze sa začína odznova
+  function tapTempo() {
+    const now = Date.now(), taps = UI.taps;
+    if (taps.length && now - taps[taps.length - 1] > 2000) taps.length = 0;
+    taps.push(now);
+    if (taps.length > 5) taps.shift();
+    if (taps.length >= 2) setBpm(60000 / ((taps[taps.length - 1] - taps[0]) / (taps.length - 1)), true);
+  }
+  function viewMetro() {
+    let h = '<div class="head"><span class="eyebrow">' + T("rhythm") + "</span><h2>" + T("metronome") + "</h2></div>";
+    h += '<div class="card metro"><div class="bpm"><button class="btn ghost" data-act="bpm" data-d="-1" type="button" aria-label="' + esc(T("bpmDown")) + '">−</button>' +
+      '<div><b id="m-bpmv">' + SET.bpm + '</b><span class="small muted">BPM · <span id="m-tempo">' + tempoName(SET.bpm) + "</span></span></div>" +
+      '<button class="btn ghost" data-act="bpm" data-d="1" type="button" aria-label="' + esc(T("bpmUp")) + '">+</button></div>' +
+      '<input type="range" id="m-bpm" min="' + BPM_MIN + '" max="' + BPM_MAX + '" step="1" value="' + SET.bpm + '" aria-label="' + esc(T("tempo")) + '">' +
+      '<div class="beats" id="m-dots" aria-hidden="true">' + dotsHtml(-1) + "</div></div>";
+    h += '<div class="card"><span class="set-label">' + T("beatsLabel") + "</span>" + seg("beats", BEATS.map(b => [b, String(b)]), SET.beats) +
+      '<p class="small muted">' + T("beatsHint") + "</p></div>";
+    h += '<div class="row"><button class="btn ghost" data-act="tap" type="button" style="flex:1">' + T("tapTempo") + "</button>" +
+      '<button class="btn" data-act="metro" type="button" style="flex:2">' + T(M ? "stop" : "metroStart") + "</button></div>";
+    return h;
+  }
+  function renderMetro() { if (UI.tab === "metro" && $("#sheet").hidden) render(); }
+
   // ---------- Nastavenia ----------
   function seg(act, list, cur) {
     return '<div class="seg" style="--n:' + list.length + '">' + list.map(([v, l]) => '<button data-set="' + act + '" data-v="' + v + '" type="button" aria-pressed="' + (String(cur) === String(v)) + '">' + l + "</button>").join("") + "</div>";
@@ -527,10 +822,18 @@
     h += '<div class="card"><span class="set-label">' + T("appearance") + "</span>" + seg("theme", [["dark", T("themeDark")], ["light", T("themeLight")], ["system", T("themeSystem")]], SET.theme) + "</div>";
     h += '<div class="card"><span class="set-label">' + T("a4Label") + '</span><div class="a4"><button class="btn ghost" data-act="a4" data-d="-1" type="button" aria-label="' + esc(T("a4Down")) + '">−</button><b id="a4v">' + SET.a4 +
       ' Hz</b><button class="btn ghost" data-act="a4" data-d="1" type="button" aria-label="' + esc(T("a4Up")) + '">+</button></div>' +
-      '<p class="small muted">' + T("a4Hint") + (SET.a4 !== 440 ? ' <button class="link" data-act="a4reset" type="button">' + T("a4Reset") + "</button>" : "") + "</p></div>";
+      '<p class="small muted">' + T("a4Hint") + (SET.a4 !== 440 ? ' <button class="link" data-act="a4reset" type="button">' + T("a4Reset") + "</button>" : "") + "</p>" +
+      '<button class="btn ghost" data-act="calib" type="button">' + T("calBtn") + "</button></div>";
     h += '<div class="card"><span class="set-label">' + T("noteNames") + "</span>" + seg("notation", [["sk", "C D E F G A H"], ["en", "C D E F G A B"]], SET.notation) +
       '<p class="small muted">' + T("noteNamesHint") + "</p>" +
       '<span class="set-label">' + T("accidentals") + "</span>" + seg("accidental", [["sharp", T("sharps")], ["flat", T("flats")]], SET.accidental) + "</div>";
+    h += '<div class="card"><span class="set-label">' + T("stringModeLabel") + "</span>" + seg("stringMode", [["auto", T("stringModeAuto")], ["next", T("stringModeNext")]], SET.stringMode) +
+      '<p class="small muted">' + T("stringModeHint") + "</p></div>";
+    h += '<div class="card"><label class="set-label" for="set-temper">' + T("temperLabel") + '</label><select id="set-temper">' +
+      P.TEMPERAMENTS.map(t => '<option value="' + t.id + '"' + (t.id === SET.temper ? " selected" : "") + ">" + esc(T("temp." + t.id)) + "</option>").join("") + "</select>" +
+      (SET.temper !== "equal" ? '<label class="set-label" for="set-tkey">' + T("temperKey") + '</label><select id="set-tkey">' +
+        Array.from({ length: 12 }, (_, k) => '<option value="' + k + '"' + (k === SET.temperKey ? " selected" : "") + ">" + esc(keyName(k)) + "</option>").join("") + "</select>" : "") +
+      '<p class="small muted">' + T("temperHint") + "</p></div>";
     h += '<div class="card"><span class="set-label">' + T("tolLabel") + "</span>" + seg("tol", TOLS.map(t => [t, "±" + t + " ¢"]), SET.tol) +
       '<p class="small muted">' + T("tolHint") + "</p></div>";
     h += '<div class="card"><span class="set-label">' + T("gateLabel") + "</span>" + seg("gate", [["low", T("gateLow")], ["medium", T("gateMedium")], ["high", T("gateHigh")]], SET.gate) +
@@ -550,8 +853,20 @@
     h += '<div class="card"><h3>' + T("privStoredTitle") + '</h3><ul class="small plain"><li>' + T("privStored1") + "</li><li>" + T("privStored2") + "</li></ul>" +
       '<p class="small">' + T("privStoredText") + "</p></div>";
     h += '<div class="card"><h3>' + T("privOptionsTitle") + '</h3><p class="small">' + T("privOptions") + "</p></div>";
-    h += '<div class="card"><h3>' + T("privLicTitle") + '</h3><p class="small">' + T("privLic") + "</p></div></div>";
+    h += '<div class="card"><h3>' + T("privLicTitle") + '</h3><p class="small">' + T("privLic") + '</p><p class="small">' + T("privLicLibs") + "</p>" +
+      '<button class="link" data-act="notices" type="button">' + T("noticesBtn") + "</button></div></div>";
     showSheet(h);
+  }
+
+  // Licencie tretích strán: súbor THIRD-PARTY-NOTICES.txt (zoznam knižníc a plné texty licencií MIT a Apache 2.0)
+  // sa načíta z appky a vloží ako text (textContent), nie ako HTML.
+  function openNotices() {
+    showSheet('<div class="sheet-top"><button class="icon-btn" data-act="privacy" type="button" aria-label="' + esc(T("back")) + '">←</button><span class="eyebrow">' + T("privLicTitle") + '</span><span style="width:38px"></span></div>' +
+      '<div class="scroll"><div class="head"><h2>' + T("noticesTitle") + '</h2></div><pre class="notices" id="notices-text">…</pre></div>');
+    const show = s => { const el = $("#notices-text"); if (el) el.textContent = s; };
+    try {
+      fetch("THIRD-PARTY-NOTICES.txt").then(r => r.ok ? r.text() : Promise.reject(r.status)).then(show, () => show(T("noticesFail")));
+    } catch (e) { show(T("noticesFail")); }
   }
 
   // Záloha: len nastavenia a vlastné ladenia
@@ -618,7 +933,7 @@
     el.innerHTML = h; el.hidden = false;
     if (!keepFocus) { const f = el.querySelector("button"); if (f) f.focus({ preventScroll: true }); }
   }
-  function closeSheet() { $("#sheet").hidden = true; $("#sheet").innerHTML = ""; UI.edit = null; render(); }
+  function closeSheet() { endMode(); $("#sheet").hidden = true; $("#sheet").innerHTML = ""; UI.edit = null; render(); }
   let modalOk = null;
   function confirmModal(o, onOk) {
     const m = $("#modal");
@@ -637,16 +952,29 @@
 
   // ---------- Vykreslenie a udalosti ----------
   function render() {
-    const v = { tune: viewTune, inst: viewInst, tones: viewTones }[UI.tab];
+    const v = { tune: viewTune, inst: viewInst, tones: viewTones, metro: viewMetro }[UI.tab] || viewTune;
     $("#view").innerHTML = v();
     lastStrKey = "";
     document.querySelectorAll(".tab").forEach(t => t.setAttribute("aria-current", t.dataset.tab === UI.tab ? "page" : "false"));
   }
-  function goTab(tab) {
-    if (tab !== UI.tab) $("#view").scrollTop = 0;
+  // Prepnutie karty: tón a metronóm hrajú len na svojej karte. Mikrofón sa mimo Ladiť nevyhodnocuje;
+  // na Tónoch a Metronóme sa vypne úplne (reproduktor by ho rušil) a po návrate na Ladiť sa zapne znova.
+  function setTab(tab) {
     UI.tab = tab;
     if (tab !== "tones") stopTone();
+    if (tab !== "metro") stopMetro();
+    if (tab === "tune") {
+      if (L) resumeListening();
+      else if (UI.resume) { UI.resume = false; startListening(); }
+    } else if (L && UI.mode === "tune") {
+      if (tab === "tones" || tab === "metro") { stopListening(); UI.resume = true; }
+      else pauseListening();
+    }
     render();
+  }
+  function goTab(tab) {
+    if (tab !== UI.tab) $("#view").scrollTop = 0;
+    setTab(tab);
   }
 
   document.addEventListener("click", e => {
@@ -657,7 +985,8 @@
     if (ds.goto) { UI.open = null; goTab(ds.goto); return; }
     if (ds.str !== undefined) {
       const i = Number(ds.str);
-      UI.lock = UI.lock === i ? null : i;
+      // struna po strune: ťuknutie len prepne na inú strunu
+      UI.lock = UI.lock === i && SET.stringMode !== "next" ? null : i;
       if (L) { L.tracker.reset(); L.inTune = null; }
       render(); return;
     }
@@ -666,23 +995,39 @@
     if (ds.chroma) {
       SET.transpose = ds.chroma;
       if (SET.inst !== "chromatic") { SET.inst = "chromatic"; SET.tuning = ""; resetTuned(); restartListening(); }
-      saveSet(); UI.tab = "tune"; UI.open = null; render(); return;
+      saveSet(); UI.open = null; setTab("tune"); return;
     }
+    if (ds.ion !== undefined) { intonPick(Number(ds.ion)); return; }
     if (ds.tone) { playTone(Number(ds.tone)); return; }
     if (ds.oct) { UI.octave = Number(ds.oct); render(); return; }
     if (ds.set) {
-      const k = ds.set, v = k === "tol" ? Number(ds.v) : ds.v;
+      const k = ds.set, v = k === "tol" || k === "beats" ? Number(ds.v) : ds.v;
       const next = cleanSettings(Object.assign({}, SET, { [k]: v }));
       if (next[k] !== v) return;
       SET[k] = v; saveSet();
       if (k === "theme") applyTheme();
+      if (k === "stringMode") { UI.lock = null; if (L) { L.tracker.reset(); L.inTune = null; } }
+      if (k === "beats") { if (M) M.beat = 0; renderMetro(); return; }
       openSettings(); return;
     }
     switch (ds.act) {
       case "listen": if (L) stopListening(); else startListening(); break;
       case "settings": openSettings(); break;
       case "closeSheet": closeSheet(); break;
+      case "calib": openCalib(); break;
+      case "closeCalib": endMode(); openSettings(); break;
+      case "calAgain": if (UI.cal) { UI.cal = { vals: [], hz: null, res: null, out: false }; if (L) L.tracker.reset(); renderCalib(); } break;
+      case "calApply":
+        if (UI.cal && UI.cal.res) { SET.a4 = UI.cal.res.a4; saveSet(); endMode(); openSettings(); toast(T("calDone", { hz: SET.a4 })); }
+        break;
+      case "inton": openInton(); break;
+      case "ionAgain": if (UI.ion && UI.ion.idx !== null) intonPick(UI.ion.idx); break;
+      case "copyCustom": copyCustom(ds.ci, ds.ct); break;
+      case "metro": if (M) stopMetro(); else startMetro(); break;
+      case "bpm": setBpm(SET.bpm + Number(ds.d), true); break;
+      case "tap": tapTempo(); break;
       case "privacy": openPrivacy(); break;
+      case "notices": openNotices(); break;
       case "a4": {
         const v = SET.a4 + Number(ds.d);
         if (v < 415 || v > 466) break;
@@ -722,6 +1067,13 @@
     const t = e.target;
     if (t.id === "import-file") { importFile(t.files && t.files[0]); return; }
     if (t.id === "set-lang") { setLanguage(t.value); return; }
+    if (t.id === "set-temper" || t.id === "set-tkey") {
+      const k = t.id === "set-temper" ? "temper" : "temperKey", v = k === "temperKey" ? Number(t.value) : t.value;
+      const next = cleanSettings(Object.assign({}, SET, { [k]: v }));
+      if (next[k] !== v) return;
+      SET[k] = v; saveSet(); restartListening(); openSettings(); return;
+    }
+    if (t.id === "m-bpm") { setBpm(t.value, false); return; }
     if (t.dataset && t.dataset.ed !== undefined && UI.edit) {
       const v = Number(t.value), i = Number(t.dataset.ed);
       if (Number.isInteger(v) && v >= MIN_NOTE && v <= MAX_NOTE && i >= 0 && i < UI.edit.notes.length) UI.edit.notes[i] = v;
@@ -729,6 +1081,7 @@
   });
   document.addEventListener("input", e => {
     if (e.target.id === "ed-name" && UI.edit) UI.edit.name = e.target.value;
+    if (e.target.id === "m-bpm") setBpm(e.target.value, false);
   });
   document.addEventListener("keydown", e => {
     if (e.key !== "Escape") return;
@@ -762,11 +1115,14 @@
   // Keď používateľ odíde z appky, mikrofón a tón hneď vypneme (súkromie aj batéria).
   document.addEventListener("visibilitychange", () => {
     if (document.visibilityState === "visible") return;
+    if (UI.mode !== "tune") closeSheet();          // kalibrácia či intonácia sa zavrie
     stopListening();
     stopTone();
+    stopMetro();
+    UI.resume = false;
     if (UI.tab === "tones") render();
   });
-  window.addEventListener("pagehide", () => { stopListening(); stopTone(); });
+  window.addEventListener("pagehide", () => { stopListening(); stopTone(); stopMetro(); });
   // Appka môže byť otvorená dvakrát (nainštalovaná + karta) – nastavenia z druhej kópie načítame.
   window.addEventListener("storage", e => {
     if (e.key !== SET_KEY && e.key !== null) return;
@@ -784,8 +1140,8 @@
   if (APP) APP.addListener("backButton", () => {
     if (!$("#modal").hidden) closeModal();
     else if (!$("#sheet").hidden) closeSheet();
-    else if (UI.tab !== "tune") { stopTone(); UI.tab = "tune"; render(); }
-    else { stopListening(); stopTone(); if (APP.minimizeApp) APP.minimizeApp().catch(() => {}); }
+    else if (UI.tab !== "tune") setTab("tune");
+    else { stopListening(); stopTone(); stopMetro(); if (APP.minimizeApp) APP.minimizeApp().catch(() => {}); }
   });
   clearExports();
 
