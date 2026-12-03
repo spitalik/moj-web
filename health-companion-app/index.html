@@ -63,6 +63,9 @@ button { cursor: pointer; }
 button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 h1, h2, h3 { margin: 0; line-height: 1.2; font-family: var(--f-display, inherit); }
 h1 { font-size: 20px; }
+.today-head { margin: 2px 2px 14px; }
+.today-head .eyebrow { font-size: 12px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+.today-head h1 { font-size: 24px; margin-top: 2px; }
 h2 { font-size: 17px; margin-bottom: 8px; }
 h3 { font-size: 15px; }
 p { margin: 0; }
@@ -273,6 +276,9 @@ textarea { min-height: 70px; resize: vertical; }
 .chip { border: 1px solid var(--line); background: var(--card); border-radius: 999px; padding: 5px 12px; font-size: 13px; font-weight: 600; color: var(--muted); }
 .chip.on { color: var(--accent-ink); background: var(--accent); border-color: var(--accent); }
 .chip.small { padding: 3px 10px; font-size: 12px; }
+.suggest { display: flex; flex-wrap: wrap; gap: 6px; margin-top: -4px; }
+.suggest[hidden] { display: none; }
+.suggest .chip { cursor: pointer; color: var(--fg); }
 .ico { width: 18px; height: 18px; flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; vertical-align: -3px; }
 .btn-round svg { width: 22px; height: 22px; }
 dialog.confirm { max-width: 360px; }
@@ -680,7 +686,7 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
 
   // Úložisko sa otvorí hneď pri štarte; ak sa nepodarí, appka ukáže chybu.
   // ---------- Farebné profily (šablóny) ----------
-  // mint = pôvodný vzhľad (farby sú v CSS). Ostatné prepíšu premenné na <html>.
+  // mint = predvolený zelený vzhľad (farby sú v CSS). Ostatné prepíšu premenné na <html>.
   var PALETTE_VARS = { bg: '--bg', card: '--card', card2: '--card-2', line: '--line', fg: '--fg', muted: '--muted',
     accent: '--accent', accentInk: '--accent-ink', warn: '--warn', danger: '--danger', ok: '--ok',
     meds: '--c-meds', health: '--c-health', measure: '--c-measure', doctor: '--c-doctor', checkups: '--c-checkups', shadow: '--shadow' };
@@ -702,7 +708,7 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
   var PALETTE_KEYS = ['lamp', 'ocean', 'mint', 'sunset', 'rose'];
   // Uplatní farebný profil a režim (tmavý/svetlý) na celú stránku.
   function applyPalette() {
-    var name = PALETTES[getPref('palette')] ? getPref('palette') : 'lamp';
+    var name = PALETTES[getPref('palette')] ? getPref('palette') : 'mint';
     var light = getPref('mode') === 'light';
     var root = document.documentElement;
     root.dataset.theme = light ? 'light' : 'dark';
@@ -761,6 +767,14 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
     return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
       return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
     });
+  }
+  function greeting() {
+    var h = new Date().getHours(), name = String(state.settings.greetName || '').trim();
+    return t(h < 11 ? 'greetMorning' : h < 18 ? 'greetDay' : 'greetEvening') + (name ? ', ' + name : '');
+  }
+  function fmtLongDate(iso) {
+    var d = HC.parseISO(iso);
+    return d ? d.toLocaleDateString(I18N.info(I18N.lang()).htmlLang, { weekday: 'long', day: 'numeric', month: 'long' }) : '';
   }
   function fmtDate(iso) {
     var d = HC.parseISO(iso);
@@ -1083,13 +1097,29 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
       else if (f.type === 'file') input = '<input name="' + f.name + '" type="file"' + (f.accept ? ' accept="' + esc(f.accept) + '"' : '') + (f.multiple ? ' multiple' : '') + req + '>';
       else input = '<input name="' + f.name + '" type="' + (f.type || 'text') + '" value="' + esc(v) + '"' + ph + req +
         (f.min != null ? ' min="' + f.min + '"' : '') + (f.max != null ? ' max="' + f.max + '"' : '') + (f.step ? ' step="' + f.step + '"' : '') + '>';
-      return '<label>' + esc(f.label) + input + '</label>';
+      // suggest: rýchla voľba z už zadaných hodnôt (ťuknutím sa vyplní, pri písaní sa zúži).
+      var sug = f.suggest && f.suggest.length ? '<div class="suggest" data-suggest-for="' + f.name + '">' + f.suggest.map(function (x) {
+        return '<button type="button" class="chip small" data-suggest="' + esc(x) + '">' + esc(x) + '</button>';
+      }).join('') + '</div>' : '';
+      return '<label>' + esc(f.label) + input + '</label>' + sug;
     }).join('');
+    dlgFields.querySelectorAll('[data-suggest-for]').forEach(filterSuggest);
     dlgErr.hidden = true;
     setDlgMode(true);
     dlg.showModal();
     if (spec.some(function (f) { return f.name === 'pulse'; })) syncMeasureForm();
     if (spec.some(function (f) { return f.name === 'repeat'; })) syncMedForm();
+  }
+  // Návrhy pod textovým poľom: ukáže tie, ktoré obsahujú napísaný text (a nie sú s ním zhodné).
+  function filterSuggest(box) {
+    var inp = dlgForm.elements[box.dataset.suggestFor];
+    var q = inp ? inp.value.trim().toLowerCase() : '', any = false;
+    box.querySelectorAll('[data-suggest]').forEach(function (b) {
+      var v = b.dataset.suggest.toLowerCase();
+      b.hidden = v === q || (q && v.indexOf(q) < 0);
+      if (!b.hidden) any = true;
+    });
+    box.hidden = !any;
   }
   // Formulár lieku: polia podľa opakovania (dni v týždni, každých N dní, podľa potreby bez časov).
   function syncMedForm() {
@@ -1258,7 +1288,8 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
       .concat(state.visits.filter(function (v) { return v.date > tod && v.date <= horizon; })
         .map(function (v) { return { v: v, date: v.date, time: v.time || '', planned: true }; }))
       .sort(function (a, b) { var x = a.date + ' ' + a.time, y = b.date + ' ' + b.time; return x < y ? -1 : x > y ? 1 : 0; });
-    var html = '';
+    // Pozdrav podľa dennej doby s oslovením (Nastavenia → Oslovenie) a dlhý dátum.
+    var html = '<div class="today-head"><div class="eyebrow">' + esc(fmtLongDate(tod)) + '</div><h1>' + esc(greeting()) + '</h1></div>';
 
     // Súhrn dňa: hotové dávky, ďalšia dávka a séria bez vynechania
     if (state.meds.length && doses.length) {
@@ -1372,7 +1403,10 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
     var recent = sortBy(state.symptoms, 'date', true).slice(0, 3);
     if (recent.length) {
       html += '<section class="card"><h2>' + t('recentSymptoms') + '</h2><div class="stack">' + recent.map(function (s) {
-        return '<div class="row"><div><strong>' + esc(s.name) + '</strong><div class="muted">' + fmtDate(s.date) + (s.time ? ' ' + esc(s.time) : '') + '</div></div><span class="badge">' + s.severity + '/10</span></div>';
+        // Ťuknutím sa presunie na príznak na záložke Zdravie.
+        return '<div class="row link" data-act="goto-symptom" data-id="' + esc(s.id) + '" role="button" tabindex="0">' +
+          '<div><strong>' + esc(s.name) + '</strong><div class="muted">' + fmtDate(s.date) + (s.time ? ' ' + esc(s.time) : '') + '</div></div>' +
+          '<span class="go"><span class="badge">' + s.severity + '/10</span>' + icon('chevron') + '</span></div>';
       }).join('') + '</div></section>';
     }
 
@@ -1809,10 +1843,19 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
       });
     },
     symptom: function (s) {
+      // Už zadané príznaky (najnovšie prvé), aby sa nemuseli písať znova.
+      function symptomNames() {
+        var seen = {}, out = [];
+        sortBy(state.symptoms, 'date', true).forEach(function (x) {
+          var k = String(x.name || '').trim();
+          if (k && !seen[k.toLowerCase()]) { seen[k.toLowerCase()] = true; out.push(k); }
+        });
+        return out;
+      }
       var isEdit = !!s;
       var medOptions = [{ value: '', label: t('noMedLink') }].concat(state.meds.map(function (m) { return { value: m.id, label: m.name }; }));
       openForm(isEdit ? t('formSymEdit') : t('formSymNew'), [
-        { name: 'name', label: t('fWhat'), required: true, placeholder: t('phSymptom') },
+        { name: 'name', label: t('fWhat'), required: true, placeholder: t('phSymptom'), suggest: symptomNames().slice(0, 10) },
         { name: 'date', label: t('fDate'), type: 'date', required: true },
         { name: 'time', label: t('fTime'), type: 'time' },
         { name: 'severity', label: t('fSeverity'), type: 'number', min: 1, max: 10, required: true },
@@ -2244,7 +2287,7 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
       var langOptions = I18N.languages().map(function (l) {
         return '<option value="' + esc(l.code) + '"' + (l.code === I18N.lang() ? ' selected' : '') + '>' + esc(l.flag + ' ' + l.name) + '</option>';
       }).join('');
-      var curPal = PALETTES[getPref('palette')] ? getPref('palette') : 'lamp';
+      var curPal = PALETTES[getPref('palette')] ? getPref('palette') : 'mint';
       body = '<div class="onb-step"><div class="onb-ico">' + icon('heart') + '</div><p>' + t('onbWelcome') + '</p></div>' +
         '<label>' + t('langLabel') + '<select id="d-lang">' + langOptions + '</select></label>' +
         '<div class="swatches">' + PALETTE_KEYS.map(function (k) {
@@ -2293,7 +2336,7 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
         return '<option value="' + esc(p.id) + '"' + (profile && p.id === profile.id ? ' selected' : '') + '>' + esc(p.name) + (p.encrypted ? ' · ' + t('profileEncBadge') : '') + '</option>';
       }).join('');
       var enc = profile && profile.encrypted;
-      var curPal = PALETTES[getPref('palette')] ? getPref('palette') : 'lamp';
+      var curPal = PALETTES[getPref('palette')] ? getPref('palette') : 'mint';
       var palOptions = PALETTE_KEYS.map(function (k) {
         return '<option value="' + k + '"' + (k === curPal ? ' selected' : '') + '>' + PALETTES[k].label + '</option>';
       }).join('');
@@ -2307,6 +2350,8 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
         '<div class="stack inline"><button type="button" class="btn small" id="d-prof-new">' + t('profileNew') + '</button>' +
         '<button type="button" class="btn small" id="d-prof-rename">' + t('profileRename') + '</button>' +
         '<button type="button" class="btn small danger" id="d-prof-del">' + t('profileDelete') + '</button></div>' +
+        '<label>' + t('greetNameLabel') + '<input id="d-greet" type="text" maxlength="30" autocomplete="given-name" placeholder="' + esc(t('greetNamePh')) + '" value="' + esc(state.settings.greetName || '') + '"></label>' +
+        '<p class="muted small-note">' + esc(t('greetNameHint')) + '</p>' +
         '<div class="stack inline">' +
         (enc
           ? '<button type="button" class="btn small" id="d-enc-pass">' + t('profileChangePass') + '</button>' +
@@ -2352,6 +2397,8 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
   dlgFields.addEventListener('click', onDataClick);
   dlgFields.addEventListener('input', function (e) {
     if (e.target.id === 'search-q') { runSearch(e.target.value); return; }
+    var sbox = e.target.name && dlgFields.querySelector('[data-suggest-for="' + e.target.name + '"]');
+    if (sbox) filterSuggest(sbox);
     var tr = e.target.closest && e.target.closest('.week-table tr[data-day]');
     if (tr) tr.classList.toggle('off', !tr.querySelector('[data-w="from"]').value && !tr.querySelector('[data-w="to"]').value);
   });
@@ -2426,6 +2473,13 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
   function onDataClick(e) {
     var pal = e.target.closest && e.target.closest('[data-pal]');
     if (pal) { setPalette(pal.dataset.pal); if (dlgFields.querySelector('[data-onb]')) openOnboarding(onbStep); else openData(); return; }
+    var sg = e.target.closest && e.target.closest('[data-suggest]');
+    if (sg) {
+      var sbx = sg.parentNode, sin = dlgForm.elements[sbx.dataset.suggestFor];
+      sin.value = sg.dataset.suggest;
+      filterSuggest(sbx);
+      return;
+    }
     var addT = e.target.closest && e.target.closest('[data-add-time]');
     if (addT) {
       var listEl = addT.parentNode.querySelector('.times-list');
@@ -2532,6 +2586,7 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
     }
     if (target.name === 'type' && dlgState && dlgState.spec.some(function (f) { return f.name === 'pulse'; })) { syncMeasureForm(); return; }
     if (target.name === 'repeat' && dlgState) { syncMedForm(); return; }
+    if (target.id === 'd-greet') { commit(function () { state.settings.greetName = target.value.trim().slice(0, 30); }); return; }
     if (target.id === 'd-emergency') {
       commit(function () { state.settings.emergency = target.value || null; });
       openData();
@@ -2958,6 +3013,7 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
       case 'del-med':
         confirmDelete(t('confirmDeleteMed')).then(function (ok) { if (ok) commit(function () { state.meds = removeBy(state.meds, id); }); }); break;
       case 'add-symptom': forms.symptom(null); break;
+      case 'goto-symptom': setView('symptoms'); flashEl('sym-' + id); break;
       case 'edit-symptom': forms.symptom(findBy(state.symptoms, id)); break;
       case 'del-symptom':
         confirmDelete(t('confirmDeleteSymptom')).then(function (ok) { if (ok) commit(function () { state.symptoms = removeBy(state.symptoms, id); }); }); break;

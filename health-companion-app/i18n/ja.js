@@ -648,5 +648,11 @@ HCI18N.add('ja', {
   rptDue: '（予定日 {date}）',
   rptQuestions: '医師への質問',
   rptNoQuestions: '未解決の質問はありません。',
-  rptDisclaimer: 'Spitalik Healthがユーザーの入力データから作成しました。医学的な診察や専門的な診断に代わるものではありません。'
+  rptDisclaimer: 'Spitalik Healthがユーザーの入力データから作成しました。医学的な診察や専門的な診断に代わるものではありません。',
+  greetMorning: "おはようございます",
+  greetDay: "こんにちは",
+  greetEvening: "こんばんは",
+  greetNameLabel: "呼び名",
+  greetNamePh: "例：ハナコ",
+  greetNameHint: "「今日」画面のあいさつに使います。"
 });

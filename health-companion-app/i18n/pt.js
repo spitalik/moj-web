@@ -648,5 +648,11 @@ HCI18N.add('pt', {
   rptDue: '(vencimento {date})',
   rptQuestions: 'Perguntas para o médico',
   rptNoQuestions: 'Nenhuma pergunta em aberto.',
-  rptDisclaimer: 'Gerado pelo Spitalik Health a partir dos dados informados pelo usuário. Não substitui exame médico nem diagnóstico profissional.'
+  rptDisclaimer: 'Gerado pelo Spitalik Health a partir dos dados informados pelo usuário. Não substitui exame médico nem diagnóstico profissional.',
+  greetMorning: "Bom dia",
+  greetDay: "Boa tarde",
+  greetEvening: "Boa noite",
+  greetNameLabel: "Como chamar você",
+  greetNamePh: "Por exemplo, Ana",
+  greetNameHint: "Usado na saudação da tela Hoje."
 });

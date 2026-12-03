@@ -648,5 +648,11 @@ HCI18N.add('zh', {
   rptDue: '（截止 {date}）',
   rptQuestions: '向医生提出的问题',
   rptNoQuestions: '没有未解决的问题。',
-  rptDisclaimer: '由 Spitalik Health 根据用户输入的数据生成。不能替代医疗检查或专业诊断。'
+  rptDisclaimer: '由 Spitalik Health 根据用户输入的数据生成。不能替代医疗检查或专业诊断。',
+  greetMorning: "早上好",
+  greetDay: "你好",
+  greetEvening: "晚上好",
+  greetNameLabel: "称呼",
+  greetNamePh: "例如 小明",
+  greetNameHint: "用于“今天”页面的问候语。"
 });

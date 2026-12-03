@@ -648,5 +648,11 @@ HCI18N.add('sk', {
   rptDue: '(termín {date})',
   rptQuestions: 'Otázky na lekára',
   rptNoQuestions: 'Žiadne otvorené otázky.',
-  rptDisclaimer: 'Vygenerované aplikáciou Spitalik Health z údajov zadaných používateľom. Nenahrádza lekárske vyšetrenie ani odbornú diagnózu.'
+  rptDisclaimer: 'Vygenerované aplikáciou Spitalik Health z údajov zadaných používateľom. Nenahrádza lekárske vyšetrenie ani odbornú diagnózu.',
+  greetMorning: "Dobré ráno",
+  greetDay: "Dobrý deň",
+  greetEvening: "Dobrý večer",
+  greetNameLabel: "Oslovenie",
+  greetNamePh: "Napríklad Jana",
+  greetNameHint: "Použije sa v pozdrave na obrazovke Dnes."
 });

@@ -648,5 +648,11 @@ HCI18N.add('tr', {
   rptDue: '(tarih {date})',
   rptQuestions: 'Doktora sorular',
   rptNoQuestions: 'Açık soru yok.',
-  rptDisclaimer: 'Spitalik Health uygulaması tarafından kullanıcının girdiği verilerden oluşturuldu. Tıbbi muayene veya uzman tanısının yerini tutmaz.'
+  rptDisclaimer: 'Spitalik Health uygulaması tarafından kullanıcının girdiği verilerden oluşturuldu. Tıbbi muayene veya uzman tanısının yerini tutmaz.',
+  greetMorning: "Günaydın",
+  greetDay: "İyi günler",
+  greetEvening: "İyi akşamlar",
+  greetNameLabel: "Hitap",
+  greetNamePh: "Örneğin Ayşe",
+  greetNameHint: "Bugün ekranındaki selamlamada kullanılır."
 });

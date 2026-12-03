@@ -648,5 +648,11 @@ HCI18N.add('ko', {
   rptDue: '(예정일 {date})',
   rptQuestions: '의사에게 할 질문',
   rptNoQuestions: '미해결 질문이 없습니다.',
-  rptDisclaimer: 'Spitalik Health 앱이 사용자가 입력한 데이터를 바탕으로 생성했습니다. 의학적 진찰이나 전문 진단을 대체하지 않습니다.'
+  rptDisclaimer: 'Spitalik Health 앱이 사용자가 입력한 데이터를 바탕으로 생성했습니다. 의학적 진찰이나 전문 진단을 대체하지 않습니다.',
+  greetMorning: "좋은 아침이에요",
+  greetDay: "안녕하세요",
+  greetEvening: "좋은 저녁이에요",
+  greetNameLabel: "호칭",
+  greetNamePh: "예: 지연",
+  greetNameHint: "오늘 화면의 인사말에 사용돼요."
 });
