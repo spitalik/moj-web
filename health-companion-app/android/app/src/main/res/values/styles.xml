@@ -16,7 +16,7 @@
     </style>
 
 
-    <!-- Úvodná obrazovka: logo Health Companion na farbe ikony (Android 12+ používa ikonu appky). -->
+    <!-- Úvodná obrazovka: logo Spitalik Health na farbe ikony (Android 12+ používa ikonu appky). -->
     <style name="AppTheme.NoActionBarLaunch" parent="Theme.SplashScreen">
         <item name="android:background">@drawable/splash</item>
         <item name="windowSplashScreenBackground">@color/ic_launcher_background</item>

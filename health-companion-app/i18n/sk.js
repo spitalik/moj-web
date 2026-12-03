@@ -9,7 +9,7 @@ HCI18N.add('sk', {
   reminderTitle: 'Čas užiť liek',
 
   // všeobecné
-  appName: 'Health Companion',
+  appName: 'Spitalik Health',
   appDesc: 'Osobný zdravotný asistent: lieky, príznaky, návštevy lekára, preventívne prehliadky a otázky pre lekára. Dáta zostávajú v zariadení.',
   homeAria: 'Späť na hlavnú záložku Dnes',
   install: 'Nainštalovať',
@@ -74,7 +74,7 @@ HCI18N.add('sk', {
   notifTakenDone: "Dávka je označená ako užitá.",
   remUntil: "Pripomienky sú naplánované do {date}. Otvorte aplikáciu aspoň raz za týždeň.",
   remKeepTitle: "Pripomienky čoskoro skončia",
-  remKeepBody: "Otvorte Health Companion, aby sa pripomienky naplánovali na ďalšie dni.",
+  remKeepBody: "Otvorte Spitalik Health, aby sa pripomienky naplánovali na ďalšie dni.",
   remVisitTitle: "Návšteva lekára",
   remVisitTomorrow: "Zajtra: {name}",
   remVisitSoon: "O 2 hodiny: {name}",
@@ -122,7 +122,7 @@ HCI18N.add('sk', {
   licensesFullBtn: "Úplné texty licencií",
   licensesLoadFail: "Texty licencií sa nepodarilo načítať.",
   onbRestart: "Úvodný sprievodca",
-  onbTitle: "Vitajte v Health Companion",
+  onbTitle: "Vitajte v Spitalik Health",
   onbWelcome: "Lieky, merania, príznaky a návštevy lekára na jednom mieste. Údaje zostávajú len vo vašom zariadení. Vyberte si jazyk a farby.",
   onbIce: "Krvná skupina, alergie a kontakt na blízku osobu sa hodia v núdzi. Na záložke Dnes ich otvoríte jedným ťuknutím.",
   onbMedTitle: "Prvý liek",
@@ -333,7 +333,7 @@ HCI18N.add('sk', {
   add: '+ Pridať',
   edit: 'Upraviť',
   remove: 'Zmazať',
-  disclaimer: 'Health Companion nenahrádza lekára ani lekárnika. Pri náhlych alebo vážnych ťažkostiach volajte miestne tiesňové číslo.',
+  disclaimer: 'Spitalik Health nenahrádza lekára ani lekárnika. Pri náhlych alebo vážnych ťažkostiach volajte miestne tiesňové číslo.',
   saveFail: 'Údaje sa nepodarilo uložiť (plné úložisko alebo blokované).',
 
   // Dnes
@@ -610,7 +610,7 @@ HCI18N.add('sk', {
   errQuestionEmpty: 'Otázka nesmie byť prázdna.',
   errSince: 'Neplatný dátum.',
   errImportJson: 'Súbor nie je platný JSON.',
-  errImportNotBackup: 'Súbor nie je zálohou Health Companion.',
+  errImportNotBackup: 'Súbor nie je zálohou Spitalik Health.',
   errImportVersion: 'Nepodporovaná verzia zálohy: {v}.',
 
   // tlačová správa
@@ -648,5 +648,5 @@ HCI18N.add('sk', {
   rptDue: '(termín {date})',
   rptQuestions: 'Otázky na lekára',
   rptNoQuestions: 'Žiadne otvorené otázky.',
-  rptDisclaimer: 'Vygenerované aplikáciou Health Companion z údajov zadaných používateľom. Nenahrádza lekárske vyšetrenie ani odbornú diagnózu.'
+  rptDisclaimer: 'Vygenerované aplikáciou Spitalik Health z údajov zadaných používateľom. Nenahrádza lekárske vyšetrenie ani odbornú diagnózu.'
 });

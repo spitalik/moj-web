@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Health Companion</title>
+<title>Spitalik Health</title>
 <meta name="description" content="Osobný zdravotný asistent: lieky, príznaky, návštevy lekára, preventívne prehliadky a otázky pre lekára. Dáta zostávajú v zariadení.">
 <meta name="theme-color" content="#0f1f1c" id="theme-color">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -75,7 +75,7 @@ header.top {
 header.top .brand { font-weight: 700; font-size: 17px; background: none; border: 0; color: var(--fg); padding: 6px 4px; border-radius: 10px; }
 header.top .brand:hover { background: var(--card-2); }
 header.top .brand span { color: var(--accent); }
-/* „Health“ biele (v svetlom režime farbou textu, aby bolo čitateľné), „Companion“ farbou palety */
+/* „Spitalik“ biele (v svetlom režime farbou textu, aby bolo čitateľné), „Health“ farbou palety */
 header.top .brand .brand-1 { color: #fff; }
 :root[data-theme="light"] header.top .brand .brand-1 { color: var(--fg); }
 header.top .top-left { display: flex; justify-self: start; }
@@ -351,7 +351,7 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
       <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>
     </button>
   </div>
-  <button class="brand" id="btn-home" data-i18n-aria="homeAria"><span class="brand-1">Health</span> <span>Companion</span></button>
+  <button class="brand" id="btn-home" data-i18n-aria="homeAria"><span class="brand-1">Spitalik</span> <span>Health</span></button>
   <div class="top-actions">
     <button class="btn small" id="btn-install" hidden data-i18n="install">Nainštalovať</button>
     <button class="btn icon" id="btn-search" data-i18n-aria="searchTitle" data-i18n-title="searchTitle">
@@ -2370,7 +2370,7 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
       toast(t('plainBackupWarn'));
       return json;
     }).then(function (text) {
-      downloadBlob('health-companion-zaloha-' + today() + '.json', 'application/json', text);
+      downloadBlob('spitalik-health-zaloha-' + today() + '.json', 'application/json', text);
       commit(function () { state.settings.lastExport = today(); });
     }).catch(showError);
   }
@@ -2705,7 +2705,7 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
     if (C.Plugins && C.Plugins.HcReport) return C.Plugins.HcReport;
     return typeof C.registerPlugin === 'function' ? C.registerPlugin('HcReport') : null;
   }
-  function reportFileName() { return 'health-companion-prehlad-' + today() + '.html'; }
+  function reportFileName() { return 'spitalik-health-prehlad-' + today() + '.html'; }
   function printReport(days) {
     var P = reportPlugin();
     if (P) { P.print({ html: reportDocument(days), title: t('rptTitle') }).catch(function () { toast(t('printFailed')); }); return; }
@@ -2861,7 +2861,7 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
   }
 
   function exportMeasureCsv() {
-    downloadBlob('health-companion-merania-' + today() + '.csv', 'text/csv', '\ufeff' + HC.measurementsCSV(state.measurements));
+    downloadBlob('spitalik-health-merania-' + today() + '.csv', 'text/csv', '\ufeff' + HC.measurementsCSV(state.measurements));
   }
   // Ponuka akcií v okne (napr. menu ⋯ na záložke Merania).
   var sheetItems = [];

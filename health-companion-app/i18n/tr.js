@@ -9,7 +9,7 @@ HCI18N.add('tr', {
   reminderTitle: 'İlacınızı alma zamanı',
 
   // všeobecné
-  appName: 'Health Companion',
+  appName: 'Spitalik Health',
   appDesc: 'Kişisel sağlık asistanınız: ilaçlar, belirtiler, doktor randevuları, koruyucu muayeneler ve doktor için sorular. Veriler cihazda kalır.',
   homeAria: 'Bugün sekmesine dön',
   install: 'Yükle',
@@ -74,7 +74,7 @@ HCI18N.add('tr', {
   notifTakenDone: "Doz alındı olarak işaretlendi.",
   remUntil: "Hatırlatmalar {date} tarihine kadar planlandı. Uygulamayı haftada en az bir kez açın.",
   remKeepTitle: "Hatırlatmalar yakında bitecek",
-  remKeepBody: "Sonraki günlerin hatırlatmaları için Health Companion’ı açın.",
+  remKeepBody: "Sonraki günlerin hatırlatmaları için Spitalik Health’i açın.",
   remVisitTitle: "Doktor randevusu",
   remVisitTomorrow: "Yarın: {name}",
   remVisitSoon: "2 saat sonra: {name}",
@@ -122,7 +122,7 @@ HCI18N.add('tr', {
   licensesFullBtn: "Lisansların tam metni",
   licensesLoadFail: "Lisans metinleri yüklenemedi.",
   onbRestart: "Başlangıç rehberi",
-  onbTitle: "Health Companion'a hoş geldiniz",
+  onbTitle: "Spitalik Health'e hoş geldiniz",
   onbWelcome: "İlaçlar, ölçümler, belirtiler ve doktor ziyaretleri tek bir yerde. Verileriniz yalnızca cihazınızda kalır. Dil ve renkleri seçin.",
   onbIce: "Kan grubu, alerjiler ve yakın bir kişinin iletişim bilgisi acil durumda işe yarar. Bugün sekmesinde tek dokunuşla açılır.",
   onbMedTitle: "İlk ilacınız",
@@ -333,7 +333,7 @@ HCI18N.add('tr', {
   add: '+ Ekle',
   edit: 'Düzenle',
   remove: 'Sil',
-  disclaimer: 'Health Companion doktorun veya eczacının yerini tutmaz. Ani veya ciddi rahatsızlıklarda yerel acil durum numarasını arayın.',
+  disclaimer: 'Spitalik Health doktorun veya eczacının yerini tutmaz. Ani veya ciddi rahatsızlıklarda yerel acil durum numarasını arayın.',
   saveFail: 'Veriler kaydedilemedi (depolama dolu veya engellenmiş).',
 
   // Bugün
@@ -610,7 +610,7 @@ HCI18N.add('tr', {
   errQuestionEmpty: 'Soru boş bırakılamaz.',
   errSince: 'Geçersiz tarih.',
   errImportJson: 'Dosya geçerli bir JSON değil.',
-  errImportNotBackup: 'Dosya bir Health Companion yedeği değil.',
+  errImportNotBackup: 'Dosya bir Spitalik Health yedeği değil.',
   errImportVersion: 'Desteklenmeyen yedek sürümü: {v}.',
 
   // tlačová správa
@@ -648,5 +648,5 @@ HCI18N.add('tr', {
   rptDue: '(tarih {date})',
   rptQuestions: 'Doktora sorular',
   rptNoQuestions: 'Açık soru yok.',
-  rptDisclaimer: 'Health Companion uygulaması tarafından kullanıcının girdiği verilerden oluşturuldu. Tıbbi muayene veya uzman tanısının yerini tutmaz.'
+  rptDisclaimer: 'Spitalik Health uygulaması tarafından kullanıcının girdiği verilerden oluşturuldu. Tıbbi muayene veya uzman tanısının yerini tutmaz.'
 });

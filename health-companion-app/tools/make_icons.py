@@ -1,4 +1,4 @@
-"""Vygeneruje ikony Health Companion (srdce so znamienkom plus). Spusti: python tools/make_icons.py"""
+"""Vygeneruje ikony Spitalik Health (srdce so znamienkom plus). Spusti: python tools/make_icons.py"""
 import os
 from PIL import Image, ImageDraw
 

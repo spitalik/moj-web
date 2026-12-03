@@ -9,7 +9,7 @@ HCI18N.add('ko', {
   reminderTitle: '약을 복용할 시간입니다',
 
   // 일반
-  appName: 'Health Companion',
+  appName: 'Spitalik Health',
   appDesc: '개인 건강 도우미: 약, 증상, 병원 방문, 정기 검진과 의사에게 물어볼 질문을 관리합니다. 데이터는 기기 안에 보관됩니다.',
   homeAria: '오늘 탭으로 돌아가기',
   install: '설치',
@@ -74,7 +74,7 @@ HCI18N.add('ko', {
   notifTakenDone: "복용으로 표시했습니다.",
   remUntil: "알림은 {date}까지 예약되어 있습니다. 일주일에 한 번 이상 앱을 여세요.",
   remKeepTitle: "알림이 곧 종료됩니다",
-  remKeepBody: "다음 날 알림을 예약하려면 Health Companion을 여세요.",
+  remKeepBody: "다음 날 알림을 예약하려면 Spitalik Health를 여세요.",
   remVisitTitle: "진료 예약",
   remVisitTomorrow: "내일: {name}",
   remVisitSoon: "2시간 후: {name}",
@@ -122,7 +122,7 @@ HCI18N.add('ko', {
   licensesFullBtn: "라이선스 전문",
   licensesLoadFail: "라이선스 문서를 불러오지 못했습니다.",
   onbRestart: "시작 가이드",
-  onbTitle: "Health Companion에 오신 것을 환영합니다",
+  onbTitle: "Spitalik Health에 오신 것을 환영합니다",
   onbWelcome: "약, 측정, 증상, 진료 기록을 한곳에서. 데이터는 이 기기에만 남습니다. 언어와 색상을 선택하세요.",
   onbIce: "혈액형, 알레르기, 가까운 사람의 연락처는 응급 상황에 유용합니다. 오늘 탭에서 한 번에 열 수 있습니다.",
   onbMedTitle: "첫 번째 약",
@@ -333,7 +333,7 @@ HCI18N.add('ko', {
   add: '+ 추가',
   edit: '수정',
   remove: '삭제',
-  disclaimer: 'Health Companion은 의사나 약사를 대신하지 않습니다. 갑작스럽거나 심각한 증상이 있으면 현지 응급 번호로 전화하세요.',
+  disclaimer: 'Spitalik Health는 의사나 약사를 대신하지 않습니다. 갑작스럽거나 심각한 증상이 있으면 현지 응급 번호로 전화하세요.',
   saveFail: '데이터를 저장하지 못했습니다 (저장 공간이 가득 찼거나 차단되었습니다).',
 
   // 오늘
@@ -610,7 +610,7 @@ HCI18N.add('ko', {
   errQuestionEmpty: '질문은 비워 둘 수 없습니다.',
   errSince: '날짜가 올바르지 않습니다.',
   errImportJson: '파일이 올바른 JSON이 아닙니다.',
-  errImportNotBackup: '이 파일은 Health Companion 백업이 아닙니다.',
+  errImportNotBackup: '이 파일은 Spitalik Health 백업이 아닙니다.',
   errImportVersion: '지원되지 않는 백업 버전입니다: {v}.',
 
   // 인쇄 보고서
@@ -648,5 +648,5 @@ HCI18N.add('ko', {
   rptDue: '(예정일 {date})',
   rptQuestions: '의사에게 할 질문',
   rptNoQuestions: '미해결 질문이 없습니다.',
-  rptDisclaimer: 'Health Companion 앱이 사용자가 입력한 데이터를 바탕으로 생성했습니다. 의학적 진찰이나 전문 진단을 대체하지 않습니다.'
+  rptDisclaimer: 'Spitalik Health 앱이 사용자가 입력한 데이터를 바탕으로 생성했습니다. 의학적 진찰이나 전문 진단을 대체하지 않습니다.'
 });

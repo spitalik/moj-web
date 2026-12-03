@@ -1,4 +1,4 @@
-/* Health Companion – čistá logika (bez DOM), testovateľná v Node.js.
+/* Spitalik Health – čistá logika (bez DOM), testovateľná v Node.js.
    Dátumy sú reťazce YYYY-MM-DD v lokálnom čase, časy HH:MM.
    Texty (chyby, popisky) idú cez prekladové jadro i18n/core.js (HCI18N). */
 (function (root) {

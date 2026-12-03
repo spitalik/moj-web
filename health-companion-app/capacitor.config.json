@@ -1,6 +1,6 @@
 {
   "appId": "sk.healthcompanion.app",
-  "appName": "Health Companion",
+  "appName": "Spitalik Health",
   "webDir": "www",
   "server": { "androidScheme": "https" }
 }

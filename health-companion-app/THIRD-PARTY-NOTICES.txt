@@ -1,7 +1,7 @@
-Health Companion – third-party notices
+Spitalik Health – third-party notices
 ==============================================================================
 
-Health Companion includes the following third-party components. Each one is
+Spitalik Health includes the following third-party components. Each one is
 used under its own license, reproduced in full below.
 
   Component                                   License

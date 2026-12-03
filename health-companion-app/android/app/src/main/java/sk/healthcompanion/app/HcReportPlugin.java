@@ -33,7 +33,7 @@ public class HcReportPlugin extends Plugin {
     @PluginMethod
     public void print(PluginCall call) {
         final String html = call.getString("html", "");
-        final String title = call.getString("title", "Health Companion");
+        final String title = call.getString("title", "Spitalik Health");
         getActivity().runOnUiThread(() -> {
             try {
                 WebView wv = new WebView(getActivity());
@@ -58,7 +58,7 @@ public class HcReportPlugin extends Plugin {
     public void share(PluginCall call) {
         String html = call.getString("html", "");
         String fileName = call.getString("fileName", "report.html").replaceAll("[^A-Za-z0-9._-]", "_");
-        String title = call.getString("title", "Health Companion");
+        String title = call.getString("title", "Spitalik Health");
         try {
             File dir = new File(getContext().getCacheDir(), "share");
             if (!dir.exists() && !dir.mkdirs()) throw new Exception("no cache dir");

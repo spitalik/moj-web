@@ -1,4 +1,4 @@
-/* Health Companion – jadro prekladov. Slovníky sú v i18n/<kód>.js a registrujú sa cez add().
+/* Spitalik Health – jadro prekladov. Slovníky sú v i18n/<kód>.js a registrujú sa cez add().
    Chýbajúci kľúč sa dopĺňa zo slovenčiny (zdrojový jazyk), inak sa vráti samotný kľúč. */
 (function (root) {
   'use strict';

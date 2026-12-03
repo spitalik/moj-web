@@ -1,4 +1,4 @@
-/* Health Companion – úložisko v IndexedDB (len v tomto zariadení).
+/* Spitalik Health – úložisko v IndexedDB (len v tomto zariadení).
    Stores: profiles (údaje profilu, alebo jeho zašifrovaný obsah) a files (prílohy).
    Všetky funkcie vracajú Promise. Používa sa len v prehliadači. */
 var HCStore = (function () {

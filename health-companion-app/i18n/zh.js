@@ -9,7 +9,7 @@ HCI18N.add('zh', {
   reminderTitle: '该服药了',
 
   // 通用
-  appName: 'Health Companion',
+  appName: 'Spitalik Health',
   appDesc: '个人健康助手：药物、症状、就医记录、定期体检以及向医生提问的问题。数据仅保存在您的设备上。',
   homeAria: '返回“今天”主标签页',
   install: '安装',
@@ -74,7 +74,7 @@ HCI18N.add('zh', {
   notifTakenDone: "已标记为已服用。",
   remUntil: "提醒已安排到 {date}。请每周至少打开一次应用。",
   remKeepTitle: "提醒即将结束",
-  remKeepBody: "请打开 Health Companion，以安排之后几天的提醒。",
+  remKeepBody: "请打开 Spitalik Health，以安排之后几天的提醒。",
   remVisitTitle: "就诊",
   remVisitTomorrow: "明天：{name}",
   remVisitSoon: "2 小时后：{name}",
@@ -122,7 +122,7 @@ HCI18N.add('zh', {
   licensesFullBtn: "许可证全文",
   licensesLoadFail: "无法加载许可证文本。",
   onbRestart: "入门向导",
-  onbTitle: "欢迎使用 Health Companion",
+  onbTitle: "欢迎使用 Spitalik Health",
   onbWelcome: "药物、测量、症状和就诊记录集中在一处。数据只保存在您的设备上。请选择语言和颜色。",
   onbIce: "血型、过敏和紧急联系人在紧急情况下很有用。在“今天”标签页轻点一下即可打开。",
   onbMedTitle: "第一种药物",
@@ -333,7 +333,7 @@ HCI18N.add('zh', {
   add: '+ 添加',
   edit: '编辑',
   remove: '删除',
-  disclaimer: 'Health Companion 不能替代医生或药剂师。遇到突发或严重的不适时，请拨打当地紧急号码。',
+  disclaimer: 'Spitalik Health 不能替代医生或药剂师。遇到突发或严重的不适时，请拨打当地紧急号码。',
   saveFail: '无法保存数据（存储空间已满或被阻止）。',
 
   // 今天
@@ -610,7 +610,7 @@ HCI18N.add('zh', {
   errQuestionEmpty: '问题内容不能为空。',
   errSince: '日期无效。',
   errImportJson: '该文件不是有效的 JSON。',
-  errImportNotBackup: '该文件不是 Health Companion 的备份。',
+  errImportNotBackup: '该文件不是 Spitalik Health 的备份。',
   errImportVersion: '不支持的备份版本：{v}。',
 
   // 打印报告
@@ -648,5 +648,5 @@ HCI18N.add('zh', {
   rptDue: '（截止 {date}）',
   rptQuestions: '向医生提出的问题',
   rptNoQuestions: '没有未解决的问题。',
-  rptDisclaimer: '由 Health Companion 根据用户输入的数据生成。不能替代医疗检查或专业诊断。'
+  rptDisclaimer: '由 Spitalik Health 根据用户输入的数据生成。不能替代医疗检查或专业诊断。'
 });

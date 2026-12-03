@@ -9,7 +9,7 @@ HCI18N.add('ja', {
   reminderTitle: '薬を飲む時間です',
 
   // 共通
-  appName: 'Health Companion',
+  appName: 'Spitalik Health',
   appDesc: '個人の健康アシスタント：お薬、症状、医師の診察、定期健診、医師への質問。データは端末内に保存されます。',
   homeAria: '「今日」のメインタブに戻る',
   install: 'インストール',
@@ -74,7 +74,7 @@ HCI18N.add('ja', {
   notifTakenDone: "服用済みにしました。",
   remUntil: "リマインダーは{date}まで設定されています。週に1回はアプリを開いてください。",
   remKeepTitle: "リマインダーがまもなく終了します",
-  remKeepBody: "次の日のリマインダーを設定するには Health Companion を開いてください。",
+  remKeepBody: "次の日のリマインダーを設定するには Spitalik Health を開いてください。",
   remVisitTitle: "受診",
   remVisitTomorrow: "明日: {name}",
   remVisitSoon: "2時間後: {name}",
@@ -122,7 +122,7 @@ HCI18N.add('ja', {
   licensesFullBtn: "ライセンス全文",
   licensesLoadFail: "ライセンス文を読み込めませんでした。",
   onbRestart: "はじめにガイド",
-  onbTitle: "Health Companionへようこそ",
+  onbTitle: "Spitalik Healthへようこそ",
   onbWelcome: "薬、測定、症状、通院をひとつの場所で。データはお使いの端末内にだけ残ります。言語と色を選んでください。",
   onbIce: "血液型、アレルギー、身近な人の連絡先は緊急時に役立ちます。「今日」タブからワンタップで開けます。",
   onbMedTitle: "最初の薬",
@@ -333,7 +333,7 @@ HCI18N.add('ja', {
   add: '+ 追加',
   edit: '編集',
   remove: '削除',
-  disclaimer: 'Health Companionは医師や薬剤師の代わりにはなりません。急な発作や重い症状がある場合は、現地の緊急通報番号に電話してください。',
+  disclaimer: 'Spitalik Healthは医師や薬剤師の代わりにはなりません。急な発作や重い症状がある場合は、現地の緊急通報番号に電話してください。',
   saveFail: 'データを保存できませんでした（ストレージがいっぱい、またはブロックされています）。',
 
   // 今日
@@ -610,7 +610,7 @@ HCI18N.add('ja', {
   errQuestionEmpty: '質問を空欄にすることはできません。',
   errSince: '日付が無効です。',
   errImportJson: 'ファイルは有効なJSONではありません。',
-  errImportNotBackup: 'このファイルはHealth Companionのバックアップではありません。',
+  errImportNotBackup: 'このファイルはSpitalik Healthのバックアップではありません。',
   errImportVersion: 'サポートされていないバックアップのバージョン：{v}。',
 
   // 印刷用の概要
@@ -648,5 +648,5 @@ HCI18N.add('ja', {
   rptDue: '（予定日 {date}）',
   rptQuestions: '医師への質問',
   rptNoQuestions: '未解決の質問はありません。',
-  rptDisclaimer: 'Health Companionがユーザーの入力データから作成しました。医学的な診察や専門的な診断に代わるものではありません。'
+  rptDisclaimer: 'Spitalik Healthがユーザーの入力データから作成しました。医学的な診察や専門的な診断に代わるものではありません。'
 });

@@ -9,7 +9,7 @@ HCI18N.add('pt', {
   reminderTitle: 'Hora de tomar o remédio',
 
   // všeobecné
-  appName: 'Health Companion',
+  appName: 'Spitalik Health',
   appDesc: 'Assistente pessoal de saúde: medicamentos, sintomas, consultas médicas, check-ups preventivos e perguntas para o médico. Os dados permanecem no dispositivo.',
   homeAria: 'Voltar para a aba principal Hoje',
   install: 'Instalar',
@@ -74,7 +74,7 @@ HCI18N.add('pt', {
   notifTakenDone: "A dose foi marcada como tomada.",
   remUntil: "Os lembretes estão agendados até {date}. Abra a app pelo menos uma vez por semana.",
   remKeepTitle: "Os lembretes vão terminar em breve",
-  remKeepBody: "Abra o Health Companion para agendar os lembretes dos próximos dias.",
+  remKeepBody: "Abra o Spitalik Health para agendar os lembretes dos próximos dias.",
   remVisitTitle: "Consulta médica",
   remVisitTomorrow: "Amanhã: {name}",
   remVisitSoon: "Daqui a 2 horas: {name}",
@@ -122,7 +122,7 @@ HCI18N.add('pt', {
   licensesFullBtn: "Textos completos das licenças",
   licensesLoadFail: "Não foi possível carregar os textos das licenças.",
   onbRestart: "Guia de início",
-  onbTitle: "Bem-vindo ao Health Companion",
+  onbTitle: "Bem-vindo ao Spitalik Health",
   onbWelcome: "Medicamentos, medições, sintomas e consultas num só lugar. Os seus dados ficam apenas no seu dispositivo. Escolha o idioma e as cores.",
   onbIce: "O grupo sanguíneo, as alergias e um contacto próximo são úteis numa emergência. Abrem-se com um toque no separador Hoje.",
   onbMedTitle: "O seu primeiro medicamento",
@@ -333,7 +333,7 @@ HCI18N.add('pt', {
   add: '+ Adicionar',
   edit: 'Editar',
   remove: 'Excluir',
-  disclaimer: 'O Health Companion não substitui um médico nem um farmacêutico. Em caso de sintomas súbitos ou graves, ligue para o número de emergência local.',
+  disclaimer: 'O Spitalik Health não substitui um médico nem um farmacêutico. Em caso de sintomas súbitos ou graves, ligue para o número de emergência local.',
   saveFail: 'Não foi possível salvar os dados (armazenamento cheio ou bloqueado).',
 
   // Dnes
@@ -610,7 +610,7 @@ HCI18N.add('pt', {
   errQuestionEmpty: 'A pergunta não pode estar vazia.',
   errSince: 'Data inválida.',
   errImportJson: 'O arquivo não é um JSON válido.',
-  errImportNotBackup: 'O arquivo não é um backup do Health Companion.',
+  errImportNotBackup: 'O arquivo não é um backup do Spitalik Health.',
   errImportVersion: 'Versão de backup não suportada: {v}.',
 
   // tlačová správa
@@ -648,5 +648,5 @@ HCI18N.add('pt', {
   rptDue: '(vencimento {date})',
   rptQuestions: 'Perguntas para o médico',
   rptNoQuestions: 'Nenhuma pergunta em aberto.',
-  rptDisclaimer: 'Gerado pelo Health Companion a partir dos dados informados pelo usuário. Não substitui exame médico nem diagnóstico profissional.'
+  rptDisclaimer: 'Gerado pelo Spitalik Health a partir dos dados informados pelo usuário. Não substitui exame médico nem diagnóstico profissional.'
 });
