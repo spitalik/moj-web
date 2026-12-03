@@ -1,4 +1,4 @@
-/* 日本語 – Spitalik All In One Tuner. Keys are the same in all languages (source: i18n/sk.js). */
+/* 日本語 – Spitalik AIO Tuner. Keys are the same in all languages (source: i18n/sk.js). */
 UTI18N.add("ja", {
   _flag: "🇯🇵", _name: "日本語", _htmlLang: "ja", _dec: ".",
 
@@ -227,7 +227,7 @@ UTI18N.add("ja", {
   restore: "復元",
   deleteAll: "すべて削除",
   privacyLink: "プライバシーとライセンス",
-  footer: "Spitalik All In One Tuner · オフラインでも使えます",
+  footer: "Spitalik AIO Tuner · オフラインでも使えます",
 
   // ---- privacy ----
   privacyEyebrow: "プライバシー",
@@ -251,7 +251,7 @@ UTI18N.add("ja", {
   backupFile: "spitalik-tuner-backup",
   backupDone: "バックアップをダウンロードしました。",
   notBackupTitle: "バックアップではありません",
-  notBackupText: "このファイルは Spitalik All In One Tuner のバックアップではありません。{file}-….json ファイルを選んでください。",
+  notBackupText: "このファイルは Spitalik AIO Tuner のバックアップではありません。{file}-….json ファイルを選んでください。",
   restored: "設定とカスタムチューニングを復元しました。",
   deleteAllQ: "すべて削除しますか？",
   deleteAllText: "すべての設定とカスタムチューニングが削除されます。バックアップがない場合は元に戻せません。",
@@ -269,5 +269,5 @@ UTI18N.add("ja", {
   // ---- natívna appka (Android, iOS) ----
   saveFail: "ファイルを保存も共有もできませんでした。",
   micNoNative: "この端末ではアプリがマイクを使えません。",
-  micDeniedNative: "スマホの設定（アプリ → Spitalik All In One Tuner → 権限）で Spitalik All In One Tuner のマイクを許可して、もう一度お試しください。"
+  micDeniedNative: "スマホの設定（アプリ → Spitalik AIO Tuner → 権限）で Spitalik AIO Tuner のマイクを許可して、もう一度お試しください。"
 });

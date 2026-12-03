@@ -7,9 +7,9 @@
 	<key>CFBundleDevelopmentRegion</key>
 	<string>en</string>
 	<key>NSMicrophoneUsageDescription</key>
-	<string>Spitalik All In One Tuner listens to your instrument to show its pitch. Sound is processed only in memory and is never recorded, stored or sent.</string>
+	<string>Spitalik AIO Tuner listens to your instrument to show its pitch. Sound is processed only in memory and is never recorded, stored or sent.</string>
 	<key>CFBundleDisplayName</key>
-        <string>Spitalik All In One Tuner</string>
+        <string>Spitalik AIO Tuner</string>
 	<key>CFBundleExecutable</key>
 	<string>$(EXECUTABLE_NAME)</string>
 	<key>CFBundleIdentifier</key>

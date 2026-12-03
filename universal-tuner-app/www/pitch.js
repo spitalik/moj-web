@@ -1,4 +1,4 @@
-/* Spitalik All In One Tuner – rozpoznanie výšky tónu, názvy tónov a ladenia nástrojov.
+/* Spitalik AIO Tuner – rozpoznanie výšky tónu, názvy tónov a ladenia nástrojov.
    Čistá logika bez prehliadačových API, aby sa dala testovať v Node (tools/test.js).
 
    Postup:

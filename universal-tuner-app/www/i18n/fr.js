@@ -1,4 +1,4 @@
-/* Français – Spitalik All In One Tuner. Les clés sont les mêmes dans toutes les langues (source : i18n/sk.js). */
+/* Français – Spitalik AIO Tuner. Les clés sont les mêmes dans toutes les langues (source : i18n/sk.js). */
 UTI18N.add("fr", {
   _flag: "🇫🇷", _name: "Français", _htmlLang: "fr", _dec: ",",
 
@@ -227,7 +227,7 @@ UTI18N.add("fr", {
   restore: "Restaurer",
   deleteAll: "Tout effacer",
   privacyLink: "Confidentialité et licences",
-  footer: "Spitalik All In One Tuner · fonctionne aussi hors ligne",
+  footer: "Spitalik AIO Tuner · fonctionne aussi hors ligne",
 
   // ---- confidentialité ----
   privacyEyebrow: "Confidentialité",
@@ -251,7 +251,7 @@ UTI18N.add("fr", {
   backupFile: "spitalik-tuner-sauvegarde",
   backupDone: "Sauvegarde téléchargée.",
   notBackupTitle: "Ce n’est pas une sauvegarde",
-  notBackupText: "Ce fichier n’est pas une sauvegarde de Spitalik All In One Tuner. Choisis un fichier {file}-….json.",
+  notBackupText: "Ce fichier n’est pas une sauvegarde de Spitalik AIO Tuner. Choisis un fichier {file}-….json.",
   restored: "Les réglages et accordages perso sont restaurés.",
   deleteAllQ: "Tout effacer ?",
   deleteAllText: "Tous les réglages et accordages perso seront effacés. Sans sauvegarde, impossible de revenir en arrière.",
@@ -269,5 +269,5 @@ UTI18N.add("fr", {
   // ---- natívna appka (Android, iOS) ----
   saveFail: "Impossible d’enregistrer ou de partager le fichier.",
   micNoNative: "Cet appareil ne permet pas à l’appli d’utiliser le micro.",
-  micDeniedNative: "Autorise le micro pour Spitalik All In One Tuner dans les réglages du téléphone (Applications → Spitalik All In One Tuner → Autorisations), puis réessaie."
+  micDeniedNative: "Autorise le micro pour Spitalik AIO Tuner dans les réglages du téléphone (Applications → Spitalik AIO Tuner → Autorisations), puis réessaie."
 });

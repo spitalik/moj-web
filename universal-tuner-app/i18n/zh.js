@@ -1,4 +1,4 @@
-/* 中文 – Spitalik All In One Tuner. Keys are the same in all languages (source: i18n/sk.js). */
+/* 中文 – Spitalik AIO Tuner. Keys are the same in all languages (source: i18n/sk.js). */
 UTI18N.add("zh", {
   _flag: "🇨🇳", _name: "中文", _htmlLang: "zh-CN", _dec: ".",
 
@@ -227,7 +227,7 @@ UTI18N.add("zh", {
   restore: "恢复",
   deleteAll: "全部删除",
   privacyLink: "隐私与许可",
-  footer: "Spitalik All In One Tuner · 离线也能使用",
+  footer: "Spitalik AIO Tuner · 离线也能使用",
 
   // ---- privacy ----
   privacyEyebrow: "隐私",
@@ -251,7 +251,7 @@ UTI18N.add("zh", {
   backupFile: "spitalik-tuner-backup",
   backupDone: "备份已下载。",
   notBackupTitle: "这不是备份文件",
-  notBackupText: "该文件不是 Spitalik All In One Tuner 的备份。请选择 {file}-….json 文件。",
+  notBackupText: "该文件不是 Spitalik AIO Tuner 的备份。请选择 {file}-….json 文件。",
   restored: "设置和自定义调弦已恢复。",
   deleteAllQ: "全部删除？",
   deleteAllText: "所有设置和自定义调弦都将被删除。如果没有备份，将无法撤销。",
@@ -269,5 +269,5 @@ UTI18N.add("zh", {
   // ---- natívna appka (Android, iOS) ----
   saveFail: "无法保存或分享文件。",
   micNoNative: "这台设备不允许应用使用麦克风。",
-  micDeniedNative: "请在手机设置中允许 Spitalik All In One Tuner 使用麦克风（应用 → Spitalik All In One Tuner → 权限），然后再试一次。"
+  micDeniedNative: "请在手机设置中允许 Spitalik AIO Tuner 使用麦克风（应用 → Spitalik AIO Tuner → 权限），然后再试一次。"
 });

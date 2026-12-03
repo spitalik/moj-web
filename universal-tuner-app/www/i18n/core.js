@@ -1,4 +1,4 @@
-/* Spitalik All In One Tuner – jadro prekladov (rovnaké ako v Sleep Detective). Slovníky sú v i18n/<kód>.js a registrujú sa cez UTI18N.add().
+/* Spitalik AIO Tuner – jadro prekladov (rovnaké ako v Sleep Detective). Slovníky sú v i18n/<kód>.js a registrujú sa cez UTI18N.add().
    Zdrojový jazyk je slovenčina: chýbajúci kľúč sa doplní zo slovenčiny, inak sa vráti samotný kľúč.
    Hodnota môže byť:
      - text s premennými {name} → nahradia sa hodnotami z vars,

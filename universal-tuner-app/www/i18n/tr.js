@@ -1,4 +1,4 @@
-/* Türkçe – Spitalik All In One Tuner. Keys are the same in all languages (source: i18n/sk.js). */
+/* Türkçe – Spitalik AIO Tuner. Keys are the same in all languages (source: i18n/sk.js). */
 UTI18N.add("tr", {
   _flag: "🇹🇷", _name: "Türkçe", _htmlLang: "tr", _dec: ",",
 
@@ -227,7 +227,7 @@ UTI18N.add("tr", {
   restore: "Geri yükle",
   deleteAll: "Her şeyi sil",
   privacyLink: "Gizlilik ve lisanslar",
-  footer: "Spitalik All In One Tuner · internetsiz de çalışır",
+  footer: "Spitalik AIO Tuner · internetsiz de çalışır",
 
   // ---- privacy ----
   privacyEyebrow: "Gizlilik",
@@ -251,7 +251,7 @@ UTI18N.add("tr", {
   backupFile: "spitalik-tuner-yedek",
   backupDone: "Yedek indirildi.",
   notBackupTitle: "Bu bir yedek değil",
-  notBackupText: "Dosya bir Spitalik All In One Tuner yedeği değil. {file}-….json dosyasını seç.",
+  notBackupText: "Dosya bir Spitalik AIO Tuner yedeği değil. {file}-….json dosyasını seç.",
   restored: "Ayarlar ve özel akortlar geri yüklendi.",
   deleteAllQ: "Her şey silinsin mi?",
   deleteAllText: "Tüm ayarlar ve özel akortlar silinecek. Yedek yoksa bu geri alınamaz.",
@@ -269,5 +269,5 @@ UTI18N.add("tr", {
   // ---- natívna appka (Android, iOS) ----
   saveFail: "Dosya kaydedilemedi ve paylaşılamadı.",
   micNoNative: "Bu cihaz uygulamanın mikrofonu kullanmasına izin vermiyor.",
-  micDeniedNative: "Telefon ayarlarından Spitalik All In One Tuner için mikrofona izin ver (Uygulamalar → Spitalik All In One Tuner → İzinler) ve tekrar dene."
+  micDeniedNative: "Telefon ayarlarından Spitalik AIO Tuner için mikrofona izin ver (Uygulamalar → Spitalik AIO Tuner → İzinler) ve tekrar dene."
 });

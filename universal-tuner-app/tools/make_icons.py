@@ -1,4 +1,4 @@
-"""Vygeneruje ikony Spitalik All In One Tuner: ladička (vidlička) so zvukovými vlnami.
+"""Vygeneruje ikony Spitalik AIO Tuner: ladička (vidlička) so zvukovými vlnami.
 
 Spustenie (z priečinka universal-tuner-app):  python tools/make_icons.py
 Potrebuje: Pillow.

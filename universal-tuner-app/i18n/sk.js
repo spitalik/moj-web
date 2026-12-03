@@ -1,4 +1,4 @@
-/* Slovenčina – zdrojový jazyk Spitalik All In One Tuner. Kľúče sú rovnaké vo všetkých jazykoch.
+/* Slovenčina – zdrojový jazyk Spitalik AIO Tuner. Kľúče sú rovnaké vo všetkých jazykoch.
    {premenná} sa nahradí hodnotou; objekt { one, few, many, other } je množné číslo podľa {n};
    HTML značky (<b>) v texte treba zachovať. Názvy tónov (C, D, E…) a ladení ako „Drop D“ sa neprekladajú. */
 UTI18N.add("sk", {
@@ -229,7 +229,7 @@ UTI18N.add("sk", {
   restore: "Obnoviť",
   deleteAll: "Vymazať všetko",
   privacyLink: "Ochrana súkromia a licencie",
-  footer: "Spitalik All In One Tuner · funguje aj bez internetu",
+  footer: "Spitalik AIO Tuner · funguje aj bez internetu",
 
   // ---- súkromie ----
   privacyEyebrow: "Súkromie",
@@ -253,7 +253,7 @@ UTI18N.add("sk", {
   backupFile: "spitalik-tuner-zaloha",
   backupDone: "Záloha je stiahnutá.",
   notBackupTitle: "Toto nie je záloha",
-  notBackupText: "Súbor nie je záloha z Spitalik All In One Tuner. Vyber súbor {file}-….json.",
+  notBackupText: "Súbor nie je záloha z Spitalik AIO Tuner. Vyber súbor {file}-….json.",
   restored: "Nastavenia a vlastné ladenia sú obnovené.",
   deleteAllQ: "Vymazať všetko?",
   deleteAllText: "Vymažú sa všetky nastavenia a vlastné ladenia. Ak nemáš zálohu, nedá sa to vrátiť späť.",
@@ -271,5 +271,5 @@ UTI18N.add("sk", {
   // ---- natívna appka (Android, iOS) ----
   saveFail: "Súbor sa nepodarilo uložiť ani zdieľať.",
   micNoNative: "Toto zariadenie nedovoľuje appke použiť mikrofón.",
-  micDeniedNative: "Povoľ mikrofón pre Spitalik All In One Tuner v nastaveniach telefónu (Aplikácie → Spitalik All In One Tuner → Povolenia) a skús to znova."
+  micDeniedNative: "Povoľ mikrofón pre Spitalik AIO Tuner v nastaveniach telefónu (Aplikácie → Spitalik AIO Tuner → Povolenia) a skús to znova."
 });

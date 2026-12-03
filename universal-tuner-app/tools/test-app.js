@@ -1,4 +1,4 @@
-/* Scenárový test appky Spitalik All In One Tuner (index.html) s minimálnou náhradou DOM, času, mikrofónu a reproduktora.
+/* Scenárový test appky Spitalik AIO Tuner (index.html) s minimálnou náhradou DOM, času, mikrofónu a reproduktora.
    Spustenie (z priečinka universal-tuner-app):  node tools/test-app.js   (spúšťa ho aj node tools/test.js) */
 'use strict';
 const fs = require('fs');
