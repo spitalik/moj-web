@@ -698,5 +698,6 @@ HCI18N.add('it', {
   pickOtherHint: "Ad esempio un backup da un altro telefono, da un’e-mail o dal cloud. Android a volte non mostra i backup di un’installazione precedente: sceglili con questo pulsante.",
   restoreBack: "Indietro",
   openBackupFailed: "Impossibile aprire il backup. Prova a sceglierlo con il pulsante Scegli un file da un altro posto.",
-  labAddResult: "Aggiungi risultato"
+  labAddResult: "Aggiungi risultato",
+  symAddBtn: "Aggiungi sintomo"
 });

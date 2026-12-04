@@ -698,5 +698,6 @@ HCI18N.add('es', {
   pickOtherHint: "Por ejemplo, una copia de otro teléfono, de un correo o de la nube. Android a veces no muestra las copias de una instalación anterior de la app: elígelas con este botón.",
   restoreBack: "Atrás",
   openBackupFailed: "No se pudo abrir la copia. Prueba a elegirla con el botón Elegir un archivo de otro lugar.",
-  labAddResult: "Añadir resultado"
+  labAddResult: "Añadir resultado",
+  symAddBtn: "Añadir síntoma"
 });

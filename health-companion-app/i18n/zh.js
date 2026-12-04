@@ -698,5 +698,6 @@ HCI18N.add('zh', {
   pickOtherHint: "例如来自另一部手机、电子邮件或云端的备份。之前安装的应用保存的备份有时不会显示在列表中——请用此按钮选择。",
   restoreBack: "返回",
   openBackupFailed: "无法打开备份。请尝试用“从其他位置选择文件”按钮选择。",
-  labAddResult: "添加结果"
+  labAddResult: "添加结果",
+  symAddBtn: "添加症状"
 });

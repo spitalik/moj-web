@@ -698,5 +698,6 @@ HCI18N.add('fr', {
   pickOtherHint: "Par exemple une sauvegarde d’un autre téléphone, d’un e-mail ou du cloud. Android masque parfois les sauvegardes d’une installation précédente – choisissez-les avec ce bouton.",
   restoreBack: "Retour",
   openBackupFailed: "Impossible d’ouvrir la sauvegarde. Essayez de la choisir avec le bouton Choisir un fichier ailleurs.",
-  labAddResult: "Ajouter un résultat"
+  labAddResult: "Ajouter un résultat",
+  symAddBtn: "Ajouter un symptôme"
 });

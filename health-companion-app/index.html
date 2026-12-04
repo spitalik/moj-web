@@ -1722,7 +1722,8 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
           return '<option value="' + p + '"' + (p === symPeriod ? ' selected' : '') + '>' + esc(periodLabel(p)) + '</option>';
         }).join('') + '</select></div>' +
         lineChart([{ color: 'var(--danger)', points: sPts.filter(function (p) { return p.x >= sRng.from && p.x <= sRng.to; }) }], sRng.from, sRng.to) +
-        '<p class="muted small-note">' + esc(fmtDate(sRng.from) + ' – ' + fmtDate(sRng.to)) + ' · ' + esc(t('symChartNote')) + '</p></section>';
+        '<p class="muted small-note">' + esc(fmtDate(sRng.from) + ' – ' + fmtDate(sRng.to)) + ' · ' + esc(t('symChartNote')) + '</p>' +
+        '<button class="btn small" data-act="add-symptom-like">' + icon('plus') + ' ' + esc(t('symAddBtn')) + '</button></section>';
     }
 
     html += '<div class="section-head"><h2>' + t('symptomsLog') + '</h2>' + roundAdd('add-symptom', t('logSymptom')) + '</div>';
@@ -2106,7 +2107,8 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
         return null;
       });
     },
-    symptom: function (s) {
+    // name: nový záznam s predvyplneným príznakom (napr. z grafu Priebeh príznaku).
+    symptom: function (s, name) {
       // Už zadané príznaky (najnovšie prvé), aby sa nemuseli písať znova.
       function symptomNames() {
         var seen = {}, out = [];
@@ -2126,7 +2128,7 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
         { name: 'duration', label: t('fDuration'), placeholder: t('phDuration') },
         { name: 'medId', label: t('fSideEffectMed'), type: 'select', options: medOptions },
         { name: 'notes', label: t('fSymNotes'), type: 'textarea' }
-      ], isEdit ? s : { date: today(), time: nowTime(), severity: 5, medId: '' },
+      ], isEdit ? s : { name: name || '', date: today(), time: nowTime(), severity: 5, medId: '' },
       function (v) {
         var obj = { name: v.name, date: v.date, time: v.time || '', severity: Number(v.severity), duration: v.duration, notes: v.notes, medId: v.medId || null };
         var err = HC.validateSymptom(obj);
@@ -3389,6 +3391,7 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
       case 'del-med':
         confirmDelete(t('confirmDeleteMed')).then(function (ok) { if (ok) commit(function () { state.meds = removeBy(state.meds, id); }); }); break;
       case 'add-symptom': forms.symptom(null); break;
+      case 'add-symptom-like': forms.symptom(null, symName); break;
       case 'goto-symptom': setView('symptoms'); flashEl('sym-' + id); break;
       case 'edit-symptom': forms.symptom(findBy(state.symptoms, id)); break;
       case 'del-symptom':

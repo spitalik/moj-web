@@ -698,5 +698,6 @@ HCI18N.add('sk', {
   pickOtherHint: "Napríklad zálohu z iného telefónu, z e-mailu alebo z cloudu. Zálohu z predchádzajúcej inštalácie appky Android niekedy v zozname neukáže – vtedy ju vyberte týmto tlačidlom.",
   restoreBack: "Späť",
   openBackupFailed: "Zálohu sa nepodarilo otvoriť. Skúste ju vybrať tlačidlom Vybrať súbor z iného miesta.",
-  labAddResult: "Pridať výsledok"
+  labAddResult: "Pridať výsledok",
+  symAddBtn: "Pridať príznak"
 });

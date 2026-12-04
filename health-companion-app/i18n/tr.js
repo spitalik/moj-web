@@ -698,5 +698,6 @@ HCI18N.add('tr', {
   pickOtherHint: "Örneğin başka bir telefondan, e-postadan veya buluttan bir yedek. Android, uygulamanın önceki kurulumundan kalan yedekleri bazen göstermez – bu düğmeyle seçin.",
   restoreBack: "Geri",
   openBackupFailed: "Yedek açılamadı. Başka yerden dosya seç düğmesiyle seçmeyi deneyin.",
-  labAddResult: "Sonuç ekle"
+  labAddResult: "Sonuç ekle",
+  symAddBtn: "Belirti ekle"
 });

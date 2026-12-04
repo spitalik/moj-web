@@ -698,5 +698,6 @@ HCI18N.add('ko', {
   pickOtherHint: "예: 다른 휴대폰, 이메일 또는 클라우드의 백업. 이전 설치에서 저장한 백업은 목록에 안 보일 수 있으니 이 버튼으로 선택하세요.",
   restoreBack: "뒤로",
   openBackupFailed: "백업을 열지 못했습니다. 다른 위치에서 파일 선택 버튼으로 선택해 보세요.",
-  labAddResult: "결과 추가"
+  labAddResult: "결과 추가",
+  symAddBtn: "증상 추가"
 });

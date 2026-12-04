@@ -698,5 +698,6 @@ HCI18N.add('en', {
   pickOtherHint: "For example a backup from another phone, an e-mail or the cloud. Android sometimes hides backups saved by a previous installation of the app – choose them with this button.",
   restoreBack: "Back",
   openBackupFailed: "The backup could not be opened. Try choosing it with the Choose a file from elsewhere button.",
-  labAddResult: "Add result"
+  labAddResult: "Add result",
+  symAddBtn: "Add symptom"
 });

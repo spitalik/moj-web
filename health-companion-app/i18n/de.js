@@ -698,5 +698,6 @@ HCI18N.add('de', {
   pickOtherHint: "Zum Beispiel eine Sicherung von einem anderen Telefon, aus einer E-Mail oder aus der Cloud. Sicherungen einer früheren Installation zeigt Android manchmal nicht an – wählen Sie sie mit dieser Taste.",
   restoreBack: "Zurück",
   openBackupFailed: "Die Sicherung konnte nicht geöffnet werden. Wählen Sie sie mit der Taste Datei von anderem Ort wählen.",
-  labAddResult: "Ergebnis hinzufügen"
+  labAddResult: "Ergebnis hinzufügen",
+  symAddBtn: "Symptom hinzufügen"
 });
