@@ -300,6 +300,16 @@ textarea { min-height: 70px; resize: vertical; }
 .suggest { display: flex; flex-wrap: wrap; gap: 6px; margin-top: -4px; }
 .suggest[hidden] { display: none; }
 .suggest .chip { cursor: pointer; color: var(--fg); }
+/* Zoznam záloh v priečinku (natívna appka) */
+.backup-list { display: flex; flex-direction: column; gap: 8px; }
+.backup-row { display: flex; align-items: stretch; gap: 8px; }
+.backup-pick { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 10px 12px; text-align: left;
+  border: 1px solid var(--line); border-radius: 12px; background: var(--card-2); color: var(--fg); font: inherit; cursor: pointer; }
+.backup-pick .b-name { font-weight: 600; overflow-wrap: anywhere; }
+.backup-pick .muted { font-size: 13px; }
+.backup-del { flex: none; width: 44px; display: grid; place-items: center; border: 1px solid var(--line); border-radius: 12px; background: var(--card-2); color: var(--danger); cursor: pointer; }
+.backup-del .ico { width: 20px; height: 20px; }
+.path { overflow-wrap: anywhere; font-family: ui-monospace, monospace; font-size: 12px; }
 .ico { width: 18px; height: 18px; flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; vertical-align: -3px; }
 .btn-round svg { width: 22px; height: 22px; }
 /* Potvrdzovacie okno: ikona, otázka a dve rovnako široké tlačidlá. */
@@ -975,13 +985,39 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
   function createVisitBtn(v) {
     return '<button class="btn small primary" data-act="create-next-visit" data-id="' + esc(v.id) + '">' + icon('plus') + ' ' + t('createNextVisit') + '</button>';
   }
+  // ---------- Súbory v natívnej appke: verejný priečinok Dokumenty/SpitalikHealth ----------
+  // Súbor tam prežije aj odinštalovanie appky; „Obnoviť zo zálohy“ ponúkne zálohy práve z neho.
+  var BACKUP_DIR = 'SpitalikHealth';
+  var BACKUP_RE = /^[\w.\-]+\.json$/i;
+  function fsPlugin() { return NATIVE && window.Capacitor.Plugins ? window.Capacitor.Plugins.Filesystem || null : null; }
+  // Android 10 a starší pýtajú povolenie na úložisko; novšie verzie ho na vlastné súbory nepotrebujú.
+  function fsReady(FS) {
+    return Promise.resolve().then(function () { return FS.requestPermissions ? FS.requestPermissions() : null; }).catch(function () { /* skúsime aj tak */ });
+  }
+  function backupPlace() { return t('backupPlace', { dir: BACKUP_DIR }); }
+  function saveToDocs(name, data) {
+    var FS = fsPlugin();
+    return fsReady(FS).then(function () {
+      if (data instanceof Blob) return data.arrayBuffer().then(function (buf) { return { data: SB.toB64(new Uint8Array(buf)) }; });
+      return { data: String(data), encoding: 'utf8' };
+    }).then(function (o) {
+      return FS.writeFile(Object.assign({ path: BACKUP_DIR + '/' + name, directory: 'DOCUMENTS', recursive: true }, o));
+    }).then(function () { return backupPlace() + '/' + name; });
+  }
+  // Uloží súbor: v natívnej appke do priečinka Dokumenty/SpitalikHealth, v prehliadači ako stiahnutie.
+  // Vráti cestu (natívne) alebo '' (prehliadač); pri chybe zamietne.
   function downloadBlob(name, type, data) {
+    if (fsPlugin()) {
+      return saveToDocs(name, data).then(function (path) { toast(t('fileSavedTo', { path: path })); return path; },
+        function (e) { toast(t('fileSaveFailed')); throw e; });
+    }
     var blob = data instanceof Blob ? data : new Blob([data], { type: type });
     var a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
     a.download = name;
     document.body.appendChild(a); a.click(); a.remove();
     setTimeout(function () { URL.revokeObjectURL(a.href); }, 1000);
+    return Promise.resolve('');
   }
   function showError(err) {
     toast(err && err.message ? err.message : t('dbError'));
@@ -1808,6 +1844,7 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
       var chart = list.length > 1 ? '<h3 style="margin-top:8px">' + t('trendTitle') + '</h3>' + lineChart([{ color: 'var(--accent)', points: list.map(function (l) { return { x: l.date, y: Number(l.value) }; }) }], list[0].date, tod) : '';
       return '<section class="card"><div class="row"><div><h3>' + esc(name) + '</h3><div class="muted">' + t('latestWord') + ': ' + esc(fmtNum(last.value)) + ' ' + esc(last.unit || '') + ' · ' + fmtDate(last.date) + '</div></div>' + stBadge + '</div>' +
         chart +
+        '<button class="btn small" style="margin-top:8px" data-act="add-lab-like" data-id="' + esc(last.id) + '">' + icon('plus') + ' ' + esc(t('labAddResult')) + '</button>' +
         '<div class="stack" style="margin-top:8px">' + list.slice().reverse().map(function (l) {
           return '<div class="row muted"><span>' + fmtDate(l.date) + ' – ' + esc(fmtNum(l.value)) + ' ' + esc(l.unit || '') +
             (l.refLow != null || l.refHigh != null ? ' (' + esc(l.refLow != null ? fmtNum(l.refLow) : '') + '–' + esc(l.refHigh != null ? fmtNum(l.refHigh) : '') + ')' : '') + '</span>' +
@@ -2265,16 +2302,35 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
         return null;
       });
     },
-    lab: function (l) {
+    // like: nový výsledok toho istého vyšetrenia (názov, jednotka a referenčné hodnoty z posledného).
+    lab: function (l, like) {
       var isEdit = !!l;
+      // Posledný výsledok vyšetrenia s daným názvom (bez ohľadu na veľkosť písmen).
+      function lastLab(name) {
+        var k = String(name || '').trim().toLowerCase();
+        var best = null; // pri rovnakom dátume vyhrá naposledy pridaný
+        state.labs.forEach(function (x) { if (String(x.name || '').trim().toLowerCase() === k && (!best || x.date >= best.date)) best = x; });
+        return best;
+      }
+      var names = sortBy(state.labs, 'date', true).map(function (x) { return String(x.name || '').trim(); })
+        .filter(function (n, i, a) { return n && a.map(function (y) { return y.toLowerCase(); }).indexOf(n.toLowerCase()) === i; });
+      var pre = like ? { name: like.name, date: today(), unit: like.unit, refLow: like.refLow, refHigh: like.refHigh } : { date: today() };
       openForm(isEdit ? t('formLabEdit') : t('formLabNew'), [
-        { name: 'name', label: t('fLabName'), required: true, placeholder: t('phLab') },
+        { name: 'name', label: t('fLabName'), required: true, placeholder: t('phLab'), suggest: isEdit ? [] : names.slice(0, 12),
+          onPick: function (n) {
+            var last = lastLab(n);
+            if (!last) return;
+            dlgForm.elements['unit'].value = last.unit || '';
+            dlgForm.elements['refLow'].value = last.refLow != null ? last.refLow : '';
+            dlgForm.elements['refHigh'].value = last.refHigh != null ? last.refHigh : '';
+            dlgForm.elements['value'].focus();
+          } },
         { name: 'date', label: t('fDate'), type: 'date', required: true },
         { name: 'value', label: t('fLabValue'), type: 'number', step: 'any', required: true },
         { name: 'unit', label: t('fLabUnit') },
         { name: 'refLow', label: t('fRefLow'), type: 'number', step: 'any' },
         { name: 'refHigh', label: t('fRefHigh'), type: 'number', step: 'any' }
-      ], isEdit ? { name: l.name, date: l.date, value: l.value, unit: l.unit, refLow: l.refLow, refHigh: l.refHigh } : { date: today() },
+      ], isEdit ? { name: l.name, date: l.date, value: l.value, unit: l.unit, refLow: l.refLow, refHigh: l.refHigh } : pre,
       function (v) {
         var obj = {
           name: v.name, date: v.date, value: v.value === '' ? '' : Number(v.value), unit: v.unit || '',
@@ -2578,7 +2634,8 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
         '<p class="muted">' + (state.settings.lastExport ? t('lastExport', { date: fmtDate(state.settings.lastExport) }) : t('noExport')) + '</p>' +
         '<div class="stack"><button type="button" class="btn" id="d-ice">' + t('formIce') + '</button>' +
         '<button type="button" class="btn" id="d-export">' + t('btnExport') + '</button>' +
-        '<label class="btn" style="text-align:center;cursor:pointer;color:var(--fg)">' + t('btnImport') + '<input type="file" accept="application/json,.json" id="d-import" hidden></label>' +
+        '<button type="button" class="btn" id="d-restore">' + t('btnImport') + '</button>' +
+        '<input type="file" accept="application/json,.json" id="d-import" hidden>' +
         '<button type="button" class="btn danger" id="d-wipe">' + t('eraseProfile') + '</button></div>' +
         '<div class="stack inline" style="margin-top:6px"><button type="button" class="btn small" id="d-about">' + t('aboutTitle') + '</button>' +
         '<button type="button" class="btn small" id="d-onb">' + t('onbRestart') + '</button></div>';
@@ -2617,9 +2674,93 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
       toast(t('plainBackupWarn'));
       return json;
     }).then(function (text) {
-      downloadBlob('spitalik-health-zaloha-' + today() + '.json', 'application/json', text);
+      var name = backupFileName();
+      if (fsPlugin()) {
+        return saveToDocs(name, text).then(function (path) { toast(t('backupSaved', { path: path })); });
+      }
+      downloadBlob(name, 'application/json', text);
+      toast(t('backupDownloaded'));
+    }).then(function () {
       commit(function () { state.settings.lastExport = today(); });
+      if (dlg.open && document.getElementById('d-export')) openData();
+    }).catch(function (e) { toast(t('backupFailed')); console.error(e); });
+  }
+  // Názov súboru zálohy: profil (bez diakritiky) a dátum, aby sa zálohy rôznych profilov neprepisovali.
+  function backupFileName() {
+    var slug = String(profile && profile.name || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+      .toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 24);
+    return 'spitalik-health-' + (slug ? slug + '-' : '') + today() + '.json';
+  }
+
+  // Obnoviť zo zálohy: v prehliadači výber súboru, v natívnej appke zoznam záloh z priečinka záloh
+  // (najnovšie hore) a tlačidlo na súbor z iného miesta.
+  function openRestore() {
+    var FS = fsPlugin();
+    if (!FS) { var inp = document.getElementById('d-import'); if (inp) inp.click(); return; }
+    var files = [];
+    fsReady(FS).then(function () {
+      return FS.readdir({ path: BACKUP_DIR, directory: 'DOCUMENTS' }).then(function (r) { return r.files || []; }, function () { return []; });
+    }).then(function (list) {
+      files = list.map(function (x) { return typeof x === 'string' ? { name: x } : x; })
+        .filter(function (x) { return x && typeof x.name === 'string' && BACKUP_RE.test(x.name) && x.type !== 'directory'; });
+      files.sort(function (a, b) { return (Number(b.mtime) || 0) - (Number(a.mtime) || 0) || (a.name < b.name ? 1 : -1); });
+      return FS.getUri({ path: BACKUP_DIR, directory: 'DOCUMENTS' }).then(function (u) {
+        return decodeURIComponent(String(u && u.uri || '').replace(/^file:\/\//, ''));
+      }, function () { return ''; });
+    }).then(function (full) {
+      document.getElementById('dlg-title').textContent = t('btnImport');
+      dlgFields.innerHTML =
+        '<p class="muted" style="margin:0">' + esc(t('restoreFrom', { dir: backupPlace() })) + '</p>' +
+        (full ? '<p class="muted small-note" style="margin:0">' + esc(t('backupFullPath')) + ' <span class="path">' + esc(full) + '</span></p>' : '') +
+        '<div class="backup-list">' + (files.length ? files.map(function (x) {
+          var when = x.mtime ? new Date(Number(x.mtime)).toLocaleString(I18N.info(I18N.lang()).htmlLang, { day: 'numeric', month: 'numeric', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '';
+          var size = x.size ? (x.size < 1024 * 1024 ? Math.max(1, Math.round(x.size / 1024)) + ' kB' : (x.size / 1048576).toFixed(1) + ' MB') : '';
+          return '<div class="backup-row"><button type="button" class="backup-pick" data-backup="' + esc(x.name) + '"><span class="b-name">' + esc(x.name) + '</span>' +
+            '<span class="muted">' + esc([when, size].filter(Boolean).join(' · ')) + '</span></button>' +
+            '<button type="button" class="backup-del" data-backup-del="' + esc(x.name) + '" aria-label="' + esc(t('delBackupAria', { name: x.name })) + '">' + icon('trash') + '</button></div>';
+        }).join('') : '<p class="muted">' + esc(t('noBackups')) + '</p>') + '</div>' +
+        '<label class="btn" style="text-align:center;cursor:pointer;color:var(--fg)">' + esc(t('pickOther')) + '<input type="file" accept="application/json,.json" id="d-import" hidden></label>' +
+        '<p class="muted small-note" style="margin:0">' + esc(t('pickOtherHint')) + '</p>' +
+        '<button type="button" class="btn" id="d-restore-back">' + esc(t('restoreBack')) + '</button>';
+      dlgErr.hidden = true;
+      setDlgMode(false);
+      if (!dlg.open) dlg.showModal();
     }).catch(showError);
+  }
+  function restoreNative(name) {
+    var FS = fsPlugin();
+    if (!FS || !BACKUP_RE.test(name)) return;
+    FS.readFile({ path: BACKUP_DIR + '/' + name, directory: 'DOCUMENTS', encoding: 'utf8' }).then(function (r) {
+      handleBackupText(String(r.data));
+    }, function () { toast(t('openBackupFailed')); });
+  }
+  function deleteBackup(name) {
+    var FS = fsPlugin();
+    if (!FS || !BACKUP_RE.test(name)) return;
+    confirmDelete(t('delBackupText', { name: name })).then(function (ok) {
+      if (!ok) return;
+      return FS.deleteFile({ path: BACKUP_DIR + '/' + name, directory: 'DOCUMENTS' }).then(function () { toast(t('backupDeleted')); },
+        function () { toast(t('delBackupFailed', { dir: backupPlace() })); }).then(openRestore);
+    });
+  }
+  // Text zálohy (aj zašifrovanej) → náhľad s voľbou zlúčiť alebo nahradiť.
+  function handleBackupText(text) {
+    try {
+      if (HC.isEncryptedBackup(text)) {
+        var env = JSON.parse(text);
+        openForm(t('encryptedImportTitle'), [
+          { name: '_note', type: 'note', label: t('encryptedImportText') },
+          { name: 'pass', label: t('fPass'), type: 'password', required: true }
+        ], {}, function (v) {
+          return SB.open(v.pass, env).then(function (json) {
+            showImportOptions(json);
+            return null;
+          }, function () { return t('passWrong'); });
+        });
+      } else {
+        showImportOptions(text);
+      }
+    } catch (err) { toast(err.message); }
   }
 
   // Pripraví náhľad importu a ponúkne zlúčenie alebo nahradenie.
@@ -2680,6 +2821,8 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
       var sbx = sg.parentNode, sin = dlgForm.elements[sbx.dataset.suggestFor];
       sin.value = sg.dataset.suggest;
       filterSuggest(sbx);
+      var sf = dlgState && dlgState.spec.filter(function (x) { return x.name === sbx.dataset.suggestFor; })[0];
+      if (sf && sf.onPick) sf.onPick(sg.dataset.suggest);
       return;
     }
     var addT = e.target.closest && e.target.closest('[data-add-time]');
@@ -2711,8 +2854,14 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
     if (e.target.closest && e.target.closest('#d-onb')) { openOnboarding(0); return; }
     var ob = e.target.closest && e.target.closest('[data-onb]');
     if (ob) { onbAction(ob.dataset.onb); return; }
+    var bp = e.target.closest && e.target.closest('[data-backup]');
+    if (bp) { restoreNative(bp.dataset.backup); return; }
+    var bd = e.target.closest && e.target.closest('[data-backup-del]');
+    if (bd) { deleteBackup(bd.dataset.backupDel); return; }
     var id = e.target.id;
     if (id === 'd-export') doExport();
+    else if (id === 'd-restore') openRestore();
+    else if (id === 'd-restore-back') openData();
     else if (id === 'd-ice') forms.ice();
     else if (id === 'd-prof-new') forms.profileNew();
     else if (id === 'd-prof-rename') forms.profileRename();
@@ -2793,25 +2942,7 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
     }
     if (target.id !== 'd-import' || !target.files[0]) return;
     var reader = new FileReader();
-    reader.onload = function () {
-      var text = String(reader.result);
-      try {
-        if (HC.isEncryptedBackup(text)) {
-          var env = JSON.parse(text);
-          openForm(t('encryptedImportTitle'), [
-            { name: '_note', type: 'note', label: t('encryptedImportText') },
-            { name: 'pass', label: t('fPass'), type: 'password', required: true }
-          ], {}, function (v) {
-            return SB.open(v.pass, env).then(function (json) {
-              showImportOptions(json);
-              return null;
-            }, function () { return t('passWrong'); });
-          });
-        } else {
-          showImportOptions(text);
-        }
-      } catch (err) { toast(err.message); }
-    };
+    reader.onload = function () { handleBackupText(String(reader.result)); };
     reader.readAsText(target.files[0]);
     target.value = '';
   }
@@ -3251,6 +3382,7 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
         confirmDelete(t('confirmDeleteMeasure')).then(function (ok) { if (ok) commit(function () { state.measurements = removeBy(state.measurements, id); }); }); break;
       case 'csv-measure': exportMeasureCsv(); break;
       case 'add-lab': forms.lab(null); break;
+      case 'add-lab-like': forms.lab(null, findBy(state.labs, id)); break;
       case 'edit-lab': forms.lab(findBy(state.labs, id)); break;
       case 'del-lab':
         confirmDelete(t('confirmDeleteLab')).then(function (ok) { if (ok) commit(function () { state.labs = removeBy(state.labs, id); }); }); break;
