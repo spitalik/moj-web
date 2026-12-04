@@ -99,9 +99,9 @@ main { flex: 1; padding: 14px 16px 96px; display: flex; flex-direction: column; 
 /* Farba sekcie: farebný pruh vľavo na kartách (premenná --sec nastavená podľa záložky) */
 main { --sec: var(--accent); }
 main[data-tab="meds"] { --sec: var(--c-meds); }
+main[data-tab="doctor"] { --sec: var(--c-doctor); }
 main[data-tab="symptoms"] { --sec: var(--c-health); }
 main[data-tab="measure"] { --sec: var(--c-measure); }
-main[data-tab="doctor"] { --sec: var(--c-doctor); }
 main[data-tab="checkups"] { --sec: var(--c-checkups); }
 .card { background: var(--card); border: 1px solid var(--line); border-radius: 18px; padding: 14px; box-shadow: var(--shadow), inset 3px 0 0 var(--sec); }
 .card.flag-warn { border-color: var(--warn); }
@@ -430,9 +430,9 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
 <nav class="tabs" id="tabs" data-i18n-aria="navAria">
   <button data-tab="today"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><span data-i18n="tabToday">Dnes</span></button>
   <button data-tab="meds"><svg viewBox="0 0 24 24"><rect x="3" y="9" width="18" height="6" rx="3" transform="rotate(-45 12 12)"/><path d="M8.5 8.5l7 7"/></svg><span data-i18n="tabMeds">Lieky</span></button>
+  <button data-tab="doctor"><svg viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="16" rx="2"/><path d="M8 3v4M16 3v4M4 10h16"/></svg><span data-i18n="tabDoctor">Lekár</span></button>
   <button data-tab="symptoms"><svg viewBox="0 0 24 24"><path d="M3 12h4l2-5 4 10 2-5h6"/></svg><span data-i18n="tabSymptoms">Zdravie</span></button>
   <button data-tab="measure"><svg viewBox="0 0 24 24"><path d="M4 19V5M4 19h16M8 15l3-4 3 2 5-6"/></svg><span data-i18n="tabMeasure">Merania</span></button>
-  <button data-tab="doctor"><svg viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="16" rx="2"/><path d="M8 3v4M16 3v4M4 10h16"/></svg><span data-i18n="tabDoctor">Lekár</span></button>
   <button data-tab="checkups"><svg viewBox="0 0 24 24"><path d="M9 11l3 3 8-8"/><path d="M20 12v7a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h9"/></svg><span data-i18n="tabCheckups">Prehliadky</span></button>
 </nav>
 
@@ -596,6 +596,36 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
     }
     return HCStore.putFile({ id: id, profileId: pid, mime: mime, iv: null, data: new Blob([buf], { type: mime }) });
   }
+  // Oprava starších importov: súbor prílohy, ktorý patrí inému profilu (záloha z iného profilu importovaná
+  // pred opravou), dostane tento profil ako vlastnú kópiu s novým ID. Vymazanie druhého profilu ju potom nezmaže.
+  function adoptForeignFiles() {
+    var pid = profile.id, changed = {};
+    return Promise.all(state.attachments.map(function (a) {
+      return HCStore.getFile(a.id).then(function (rec) {
+        if (!rec || rec.profileId === pid) return;
+        var plain = rec.iv ? (encKey ? SB.decryptBytes(encKey, rec.iv, rec.data) : Promise.reject(new Error('key'))) : blobToBuf(rec.data);
+        return plain.then(function (buf) {
+          var nid = HC.newId();
+          return saveAttachmentFile(nid, rec.mime || a.mime, buf).then(function () { changed[a.id] = nid; });
+        }).catch(function () { /* súbor iného profilu sa nedá prečítať */ });
+      });
+    })).then(function () {
+      if (!Object.keys(changed).length || !profile || profile.id !== pid) return;
+      commit(function () { state.attachments.forEach(function (a) { if (changed[a.id]) a.id = changed[a.id]; }); });
+    }).catch(function () { /* oprava sa skúsi pri ďalšom otvorení */ });
+  }
+  // Prílohy patria vždy jednému profilu: ak súbor s rovnakým ID už má iný profil (záloha z iného profilu),
+  // importovaná príloha dostane nové ID, aby sa súbory profilov navzájom neprepisovali ani nemazali.
+  function remapImportedFiles(imp, pid) {
+    return Promise.all((imp.state.attachments || []).map(function (a) {
+      return HCStore.getFile(a.id).then(function (rec) {
+        if (!rec || rec.profileId === pid) return;
+        var nid = HC.newId();
+        if (imp.attachmentData[a.id] != null) { imp.attachmentData[nid] = imp.attachmentData[a.id]; delete imp.attachmentData[a.id]; }
+        a.id = nid;
+      });
+    }));
+  }
   // Obsah prílohy ako ArrayBuffer (rozšifrovaný).
   function attachmentBytes(id) {
     return HCStore.getFile(id).then(function (rec) {
@@ -654,6 +684,7 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
     applyLang(state.settings.lang || getPref('lang') || detectLang());
     render();
     scheduleNative();
+    adoptForeignFiles();
   }
 
   function switchProfile(id) {
@@ -681,6 +712,7 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
             applyLang(state.settings.lang || getPref('lang') || detectLang());
             render();
             scheduleNative();
+            adoptForeignFiles();
             return null;
           }, function () { return t('passWrong'); });
         });
@@ -2793,10 +2825,12 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
   }
   function runImport(imp, replace) {
     var pid = profile.id;
-    var keepFiles = replace ? Promise.resolve(HCStore.listFiles(pid).then(function (files) {
-      return Promise.all(files.map(function (f) { return HCStore.deleteFile(f.id); }));
-    })) : Promise.resolve();
-    keepFiles.then(function () {
+    remapImportedFiles(imp, pid).then(function () {
+      if (!replace) return;
+      return HCStore.listFiles(pid).then(function (files) {
+        return Promise.all(files.map(function (f) { return HCStore.deleteFile(f.id); }));
+      });
+    }).then(function () {
       var metas = imp.state.attachments || [];
       return Promise.all(Object.keys(imp.attachmentData).map(function (id) {
         var meta = findBy(metas, id) || {};
