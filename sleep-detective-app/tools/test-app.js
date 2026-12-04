@@ -1841,6 +1841,20 @@ async function asyncTests() {
     store['sleepDetective.settings.v1'] = JSON.stringify({ lang: 'sk' });
     winListeners.storage({ key: 'sleepDetective.settings.v1' });
   });
+
+  await at('na šírku: appka nie je zamknutá na výšku a má rozloženie pre telefón na šírku', async () => {
+    const root = path.join(__dirname, '..'), rd = p => fs.readFileSync(path.join(root, p), 'utf8');
+    assert.ok(!/screenOrientation="portrait"/.test(rd('android/app/src/main/AndroidManifest.xml')), 'Android je zamknutý na výšku');
+    assert.ok(/android:configChanges="[^"]*orientation[^"]*screenSize/.test(rd('android/app/src/main/AndroidManifest.xml')), 'otočenie by reštartovalo aktivitu (a nočný záznam)');
+    assert.strictEqual(JSON.parse(rd('manifest.webmanifest')).orientation, 'any', 'PWA je zamknutá na výšku');
+    const plist = rd('ios/App/App/Info.plist').split('UISupportedInterfaceOrientations~ipad')[0];
+    assert.ok(/UIInterfaceOrientationLandscapeLeft/.test(plist) && /UIInterfaceOrientationLandscapeRight/.test(plist), 'iPhone nemá šírku');
+    const html = rd('index.html');
+    assert.ok(html.includes('@media (max-width: 520px), (max-height: 520px), (display-mode: standalone)'), 'telefón na šírku by ukázal rám telefónu');
+    const land = html.split('@media (orientation: landscape) and (max-height: 520px) {')[1];
+    assert.ok(land, 'chýba rozloženie na šírku');
+    ['.tabbar { grid-column: 1', '.night-stop', 'safe-area-inset-left'].forEach(x => assert.ok(land.split('\n}')[0].includes(x), 'na šírku chýba ' + x));
+  });
   console.log(ok + ' testov prešlo');
 }
 asyncTests();

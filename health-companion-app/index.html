@@ -332,6 +332,21 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
 .report-paper p { margin: 3px 0; }
 .report-paper .muted { color: var(--muted); font-size: 12px; }
 @media (min-width: 720px) { main { padding-bottom: 110px; } }
+/* Telefón na šírku: navigácia ako zvislý pás vľavo (zhora nadol), obsah vedľa nej. */
+@media (orientation: landscape) and (max-height: 600px) {
+  body { --rail: calc(88px + env(safe-area-inset-left, 0px)); padding-left: var(--rail); }
+  nav.tabs {
+    top: 0; right: auto; width: var(--rail);
+    display: flex; flex-direction: column; justify-content: center; gap: 2px; overflow-y: auto;
+    border-top: 0; border-right: 1px solid var(--line);
+    padding: calc(6px + env(safe-area-inset-top, 0px)) 6px calc(6px + env(safe-area-inset-bottom, 0px)) calc(6px + env(safe-area-inset-left, 0px));
+  }
+  nav.tabs button { flex: 0 0 auto; padding: 5px 2px; }
+  nav.tabs button { font-size: 10px; }
+  nav.tabs button span { max-width: 100%; text-align: center; line-height: 1.15; hyphens: auto; }
+  main { padding-bottom: 24px; }
+  .toast { left: calc(50% + var(--rail) / 2); bottom: calc(16px + env(safe-area-inset-bottom, 0px)); }
+}
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
   .chart polyline.ln { stroke-dashoffset: 0; }

@@ -243,10 +243,12 @@
   const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)");
   const VIS = { active: -1, cents: 0, ok: false, live: false, amp: 0, target: 0, phase: 0, t: 0 };
   let raf = 0;
+  // Výška plátna sa prispôsobí voľnému miestu na obrazovke (CSS), INST_H je náhradná hodnota.
   const INST_H = 290;
-  // Rozloženie: kolíky, poloha strún, pražcová hmatník. n = počet strún, w = šírka plátna (CSS px).
-  function instLayout(n, shape, w) {
-    const cx = w / 2, nutY = Math.round(INST_H * 0.44), botY = INST_H - 8;
+  const instH = cv => Math.round(cv.clientHeight || INST_H);
+  // Rozloženie: kolíky, poloha strún, pražcová hmatník. n = počet strún, w × h = rozmer plátna (CSS px).
+  function instLayout(n, shape, w, h = INST_H) {
+    const cx = w / 2, nutY = Math.round(h * 0.44), botY = h - 8;
     const fw = Math.min(w * 0.46, Math.max(56, 18 * n)), sx = i => cx - fw / 2 + fw * (i + 0.5) / n;
     const head = shape === "banjo" ? [1, 2, 3, 4] : Array.from({ length: n }, (_, i) => i);
     const nl = Math.ceil(head.length / 2), nr = head.length - nl, rows = Math.max(nl, nr);
@@ -283,13 +285,13 @@
   function drawInst() {
     const cv = $("#t-inst"), tu = curTuning();
     if (!cv || !cv.getContext || !tu) return;
-    const w = Math.round(cv.clientWidth || 300), dpr = window.devicePixelRatio || 1;
-    if (cv.width !== Math.round(w * dpr)) { cv.width = Math.round(w * dpr); cv.height = Math.round(INST_H * dpr); }
+    const w = Math.round(cv.clientWidth || 300), H = instH(cv), dpr = window.devicePixelRatio || 1;
+    if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(H * dpr)) { cv.width = Math.round(w * dpr); cv.height = Math.round(H * dpr); }
     const x = cv.getContext("2d"), c = instColors(), n = tu.notes.length;
     const shape = SHAPES[SET.inst] === "banjo" && n !== 5 ? "head" : SHAPES[SET.inst] || "head";
-    const lay = instLayout(n, shape, w), { cx, nutY, botY, fw, sx, pegs, headW, r } = lay;
+    const lay = instLayout(n, shape, w, H), { cx, nutY, botY, fw, sx, pegs, headW, r } = lay;
     x.setTransform(dpr, 0, 0, dpr, 0, 0);
-    x.clearRect(0, 0, w, INST_H);
+    x.clearRect(0, 0, w, H);
     // hlava (alebo hlavica so slimákom) a hmatník
     x.fillStyle = c.wood; x.strokeStyle = c.line; x.lineWidth = 1;
     x.beginPath();
@@ -364,26 +366,28 @@
 
   function viewTune() {
     const ins = curInst(), tu = curTuning();
-    let h = '<button class="inst-btn" data-goto="inst" type="button"><span class="ico">' + ins.icon + '</span><span class="txt"><span class="eyebrow">' + T("instrument") + '</span><b>' +
+    // tune-a / tune-b: na výšku sa nezobrazia (display: contents), na šírku sú pravý stĺpec vedľa ladičky
+    let h = '<div class="tune-a"><button class="inst-btn" data-goto="inst" type="button"><span class="ico">' + ins.icon + '</span><span class="txt"><span class="eyebrow">' + T("instrument") + '</span><b>' +
       esc(ins.name) + '</b><span class="small muted">' + (tu ? esc(tu.name) + " · " + esc(notesText(tu.notes)) : esc(T("transposeSummary", { t: transLetter(transpose()), hz: SET.a4 }))) +
       (temperLabel() ? " · " + esc(temperLabel()) : "") + '</span></span><span class="chev">›</span></button>';
     const iv = instView();
     // prepínač zobrazenia pre tento nástroj
     if (canInstView()) h += '<div class="seg view-seg" role="group" aria-label="' + esc(T("viewLabel")) + '" style="--n:2">' +
       VIEWS.map(v => '<button data-view="' + v + '" type="button" aria-pressed="' + (viewOf(SET.inst) === v) + '">' + T(v === "instrument" ? "viewInstrument" : "viewGauge") + "</button>").join("") + "</div>";
-    h += '<div class="card gauge' + (iv ? " instview" : "") + '" id="t-gauge" data-state="' + (L ? "listen" : "idle") + '">' + (iv ? "" : gaugeSvg()) +
-      '<div class="note" id="t-note">–</div>' +
+    h += "</div>";
+    h += '<div class="card gauge' + (iv ? " instview" : "") + '" id="t-gauge" data-state="' + (L ? "listen" : "idle") + '">' + (iv ? '<div class="iv-top">' : gaugeSvg()) +
+      '<div class="note" id="t-note">–</div>' + (iv ? "<div>" : "") +
       '<div class="readout"><span id="t-cents"></span><span id="t-hz"></span></div>' +
-      '<p class="status" id="t-status" aria-live="polite">' + T(L ? (tu ? "playString" : "playNote") : "tapStart") + "</p>" +
+      '<p class="status" id="t-status" aria-live="polite">' + T(L ? (tu ? "playString" : "playNote") : "tapStart") + "</p>" + (iv ? "</div></div>" : "") +
       '<p class="heard" id="t-heard"></p>' +
-      (L ? traceSvg() : "") +
+      (L && !iv ? traceSvg() : "") +
       (iv ? '<canvas id="t-inst" class="inst-canvas" height="' + INST_H + '" role="img" aria-label="' + esc(T("instCanvas")) + '"></canvas>' : "") +
-      '<div class="level" aria-hidden="true"><i id="t-level"></i></div></div>';
+      '<div class="level" aria-hidden="true"><i id="t-level"></i></div></div><div class="tune-b">';
     if (tu) h += '<div id="t-strings">' + stringsHtml(-1) + '</div><p class="small muted" id="t-hint">' + stringsHint() + "</p>";
     h += '<button class="btn big" data-act="listen" type="button" id="t-listen">' + T(L ? "stop" : "startTuning") + "</button>";
     if (canIntonation()) h += '<button class="link" data-act="inton" type="button">' + T("intonLink") + "</button>";
     if (!L) h += installCard();
-    return h;
+    return h + "</div>";
   }
 
   // ---------- Mikrofón ----------
@@ -1137,7 +1141,7 @@
     if (e.target && e.target.id === "t-inst" && instView()) {
       const r = e.target.getBoundingClientRect(), tu = curTuning(), n = tu.notes.length;
       const shape = SHAPES[SET.inst] === "banjo" && n !== 5 ? "head" : SHAPES[SET.inst] || "head";
-      const i = instHit(instLayout(n, shape, e.target.clientWidth || 300), e.clientX - r.left, e.clientY - r.top);
+      const i = instHit(instLayout(n, shape, e.target.clientWidth || 300, instH(e.target)), e.clientX - r.left, e.clientY - r.top);
       if (i !== null) pickString(i);
       return;
     }
@@ -1149,7 +1153,7 @@
     if (ds.str !== undefined) { pickString(Number(ds.str)); return; }
     if (ds.view) {
       if (!VIEWS.includes(ds.view) || !canInstView()) return;
-      SET.views[SET.inst] = ds.view; saveSet(); render(); return;
+      if (ds.view === "instrument") delete SET.views[SET.inst]; else SET.views[SET.inst] = ds.view; saveSet(); render(); return;
     }
     if (ds.open) { UI.open = UI.open === ds.open ? "" : ds.open; render(); return; }
     if (ds.tuning !== undefined && ds.inst) { selectTuning(ds.inst, ds.tuning); return; }
@@ -1283,6 +1287,10 @@
     UI.resume = false;
     if (UI.tab === "tones") render();
   });
+  // otočenie, zmena okna alebo načítanie písma mení voľné miesto pre kresbu nástroja
+  const redrawInst = () => { if (UI.tab === "tune" && instView()) drawInst(); };
+  window.addEventListener("resize", redrawInst);
+  window.addEventListener("load", redrawInst);
   window.addEventListener("pagehide", () => { stopListening(); stopTone(); stopMetro(); });
   // Appka môže byť otvorená dvakrát (nainštalovaná + karta) – nastavenia z druhej kópie načítame.
   window.addEventListener("storage", e => {

@@ -430,6 +430,8 @@ t('odchod z appky vypne mikrofón', () => {
 t('zvolená struna: oktáva (harmonická) sa porovná so strunou, graf odchýlky', async () => {
   click({ tab: 'inst' }); click({ open: 'guitar' }); click({ inst: 'guitar', tuning: 'std' });
   click({ act: 'listen' }); await flush();
+  assert.ok(view().includes('id="t-inst"') && !view().includes('class="trace"'), 'pri kresbe nástroja graf nie je (ladenie sa zmestí bez posúvania)');
+  click({ view: 'gauge' });
   assert.ok(view().includes('class="trace"'), 'graf odchýlky počas ladenia');
   click({ str: '0' });                                // 6. struna E2
   play(52, 3);                                        // mikrofón počuje E3
@@ -440,6 +442,7 @@ t('zvolená struna: oktáva (harmonická) sa porovná so strunou, graf odchýlky
   play(45, 0);                                        // kvarta (A2) ostane +5 poltónov
   assert.strictEqual(live().cents, '+5,0 poltóna');
   click({ str: '0' });
+  click({ view: 'instrument' });
 });
 
 t('mimo karty Ladiť sa tón nevyhodnocuje, na Tónoch sa mikrofón vypne a po návrate zapne', async () => {
