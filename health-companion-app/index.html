@@ -241,6 +241,13 @@ input, select, textarea {
   padding: 9px 10px; color: var(--fg); font-size: 16px; width: 100%;
 }
 input[type="file"] { padding: 7px; }
+.range-field { display: flex; align-items: center; gap: 12px; }
+.range-field input[type="range"] { flex: 1; padding: 0; border: 0; background: none; height: 32px; accent-color: var(--rv, var(--accent)); }
+.range-field output { flex: none; min-width: 52px; text-align: center; font-weight: 700; font-size: 18px; padding: 4px 8px; border-radius: 10px; background: var(--card-2); color: var(--rv, var(--fg)); }
+.range-col { flex: 1; min-width: 0; }
+.range-col input[type="range"] { width: 100%; display: block; margin: 0; }
+.range-scale { display: flex; justify-content: space-between; font-size: 11px; color: var(--muted); padding: 0 1px; margin-top: -4px; }
+.range-scale span { width: 14px; text-align: center; }
 textarea { min-height: 70px; resize: vertical; }
 .form-error { color: var(--danger); font-weight: 600; font-size: 14px; }
 .form-actions { display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap; }
@@ -783,6 +790,7 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
       return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
     });
   }
+  function rangeColor(v) { v = Number(v); return v >= 8 ? 'var(--danger)' : v >= 5 ? 'var(--warn)' : 'var(--ok)'; }
   function greeting() {
     var h = new Date().getHours(), name = String(state.settings.greetName || '').trim();
     return t(h < 11 ? 'greetMorning' : h < 18 ? 'greetDay' : 'greetEvening') + (name ? ', ' + name : '');
@@ -1108,6 +1116,13 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
           [0, 1, 2, 3, 4, 5, 6].map(function (i) {
             return '<label class="day-chip" title="' + esc(dayName(i)) + '"><input type="checkbox" value="' + i + '"' + (sel.indexOf(i) >= 0 ? ' checked' : '') + ' aria-label="' + esc(dayName(i)) + '"><span>' + esc(dayName(i, 'short')) + '</span></label>';
           }).join('') + '</div></fieldset>';
+      }
+      else if (f.type === 'range') {
+        // Posuvník (napr. intenzita 1–10): hodnota vedľa neho, farba podľa výšky.
+        var rv = v === '' ? (f.min != null ? f.min : 0) : v;
+        return '<label>' + esc(f.label) + '<div class="range-field" style="--rv:' + rangeColor(rv) + '"><div class="range-col"><input name="' + f.name + '" type="range" min="' + f.min + '" max="' + f.max + '" step="' + (f.step || 1) + '" value="' + esc(rv) + '">' +
+          '<div class="range-scale" aria-hidden="true">' + Array.from({ length: f.max - f.min + 1 }, function (_, i) { return '<span>' + (f.min + i) + '</span>'; }).join('') + '</div></div>' +
+          '<output>' + esc(rv) + '/' + f.max + '</output></div></label>';
       }
       else if (f.type === 'file') input = '<input name="' + f.name + '" type="file"' + (f.accept ? ' accept="' + esc(f.accept) + '"' : '') + (f.multiple ? ' multiple' : '') + req + '>';
       else input = '<input name="' + f.name + '" type="' + (f.type || 'text') + '" value="' + esc(v) + '"' + ph + req +
@@ -1873,7 +1888,7 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
         { name: 'name', label: t('fWhat'), required: true, placeholder: t('phSymptom'), suggest: symptomNames().slice(0, 10) },
         { name: 'date', label: t('fDate'), type: 'date', required: true },
         { name: 'time', label: t('fTime'), type: 'time' },
-        { name: 'severity', label: t('fSeverity'), type: 'number', min: 1, max: 10, required: true },
+        { name: 'severity', label: t('fSeverity'), type: 'range', min: 1, max: 10 },
         { name: 'duration', label: t('fDuration'), placeholder: t('phDuration') },
         { name: 'medId', label: t('fSideEffectMed'), type: 'select', options: medOptions },
         { name: 'notes', label: t('fSymNotes'), type: 'textarea' }
@@ -2412,6 +2427,11 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
   dlgFields.addEventListener('click', onDataClick);
   dlgFields.addEventListener('input', function (e) {
     if (e.target.id === 'search-q') { runSearch(e.target.value); return; }
+    if (e.target.type === 'range') {
+      var rf = e.target.closest('.range-field');
+      rf.style.setProperty('--rv', rangeColor(e.target.value));
+      rf.querySelector('output').textContent = e.target.value + '/' + e.target.max;
+    }
     var sbox = e.target.name && dlgFields.querySelector('[data-suggest-for="' + e.target.name + '"]');
     if (sbox) filterSuggest(sbox);
     var tr = e.target.closest && e.target.closest('.week-table tr[data-day]');
