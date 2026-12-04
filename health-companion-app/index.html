@@ -336,6 +336,8 @@ a.btn, .ice-btn, .remind-line { gap: 6px; }
 .onb-step { text-align: center; }
 .onb-step .onb-ico { width: 56px; height: 56px; margin: 4px auto 10px; border-radius: 18px; display: grid; place-items: center; background: var(--card-2); color: var(--accent); }
 .onb-step .onb-ico svg { width: 30px; height: 30px; }
+.onb-done { display: flex; align-items: center; justify-content: center; gap: 6px; margin: 0; color: var(--ok); font-weight: 600; }
+.onb-done .ico { width: 18px; height: 18px; }
 .onb-dots { display: flex; justify-content: center; gap: 6px; margin: 12px 0 2px; }
 .onb-dots i { width: 7px; height: 7px; border-radius: 50%; background: var(--line); }
 .onb-dots i.on { background: var(--accent); }
@@ -793,9 +795,17 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
       light: { bg: '#fbf1ec', card: '#ffffff', card2: '#f6e3da', line: '#ebd0c4', fg: '#3a1d14', muted: '#7a5346', accent: '#c8561e', accentInk: '#ffffff', warn: '#9a6400', danger: '#b3261e', ok: '#1d7a4b', meds: '#2f5fb3', health: '#b03a5b', measure: '#b8601a', doctor: '#1a7f96', checkups: '#1d7a4b', shadow: '0 6px 16px rgba(58,29,20,.08)' } },
     rose: { label: 'Rose', swatch: '#ff8fb8',
       dark: { bg: '#1d1218', card: '#2a1a23', card2: '#382330', line: '#5a3347', fg: '#f7e9f0', muted: '#c7a2b4', accent: '#ff8fb8', accentInk: '#3b0a1f', warn: '#f5c26b', danger: '#ff7a8a', ok: '#8fe3b5', meds: '#8ab4ff', health: '#ff8fb8', measure: '#d7b4ff', doctor: '#7fd6e8', checkups: '#8fe3b5', shadow: '0 6px 18px rgba(0,0,0,.3)' },
-      light: { bg: '#fbf0f5', card: '#ffffff', card2: '#f5e1ea', line: '#ecc9d8', fg: '#3b1427', muted: '#7d4b62', accent: '#b8336a', accentInk: '#ffffff', warn: '#9a6400', danger: '#b3261e', ok: '#1d7a4b', meds: '#2f5fb3', health: '#b8336a', measure: '#7a4fb0', doctor: '#1a7f96', checkups: '#1d7a4b', shadow: '0 6px 16px rgba(59,20,39,.08)' } }
+      light: { bg: '#fbf0f5', card: '#ffffff', card2: '#f5e1ea', line: '#ecc9d8', fg: '#3b1427', muted: '#7d4b62', accent: '#b8336a', accentInk: '#ffffff', warn: '#9a6400', danger: '#b3261e', ok: '#1d7a4b', meds: '#2f5fb3', health: '#b8336a', measure: '#7a4fb0', doctor: '#1a7f96', checkups: '#1d7a4b', shadow: '0 6px 16px rgba(59,20,39,.08)' } },
+    // Les: tlmená machová zelená s limetkovým akcentom.
+    forest: { label: 'Forest', swatch: '#9ccc65',
+      dark: { bg: '#10170f', card: '#1a2418', card2: '#243221', line: '#34472f', fg: '#eaf2e4', muted: '#a3b598', accent: '#9ccc65', accentInk: '#142008', warn: '#f2cc60', danger: '#ff8a7a', ok: '#7fdca0', meds: '#8ab4ff', health: '#ff9a9a', measure: '#c8e07a', doctor: '#7fd6e8', checkups: '#9ccc65', shadow: '0 6px 18px rgba(0,0,0,.35)' },
+      light: { bg: '#eef3e8', card: '#ffffff', card2: '#e2eadb', line: '#cdd9c3', fg: '#1b2a14', muted: '#55664b', accent: '#3d7a1e', accentInk: '#ffffff', warn: '#9a6400', danger: '#b3261e', ok: '#1d7a4b', meds: '#2f5fb3', health: '#b03a5b', measure: '#5d7f12', doctor: '#1a7f96', checkups: '#3d7a1e', shadow: '0 6px 16px rgba(27,42,20,.08)' } },
+    // Grafit: neutrálna sivá s jantárovým akcentom, vysoký kontrast.
+    graphite: { label: 'Graphite', swatch: 'linear-gradient(135deg, #3a3d41 50%, #f0b45a 50%)',
+      dark: { bg: '#121314', card: '#1d1f21', card2: '#27292c', line: '#383b3f', fg: '#eeeff0', muted: '#a4a8ad', accent: '#f0b45a', accentInk: '#2a1a00', warn: '#f5d36b', danger: '#ff8a80', ok: '#86dba8', meds: '#8ab4ff', health: '#ff9aa8', measure: '#f0b45a', doctor: '#7fd6e8', checkups: '#a9d67a', shadow: '0 6px 18px rgba(0,0,0,.4)' },
+      light: { bg: '#eceef0', card: '#ffffff', card2: '#e2e5e8', line: '#cfd3d8', fg: '#1a1c1e', muted: '#5a6068', accent: '#a35f00', accentInk: '#ffffff', warn: '#8a5a00', danger: '#b3261e', ok: '#1d7a4b', meds: '#2f5fb3', health: '#b03a5b', measure: '#a35f00', doctor: '#1a7f96', checkups: '#4f7f1a', shadow: '0 6px 16px rgba(26,28,30,.08)' } }
   };
-  var PALETTE_KEYS = ['lamp', 'ocean', 'mint', 'sunset', 'rose'];
+  var PALETTE_KEYS = ['lamp', 'ocean', 'mint', 'sunset', 'rose', 'forest', 'graphite'];
   // Farba sa pamätá pre každý profil zvlášť (predvoľba zariadenia paletteByProfile, dostupná aj pred odomknutím).
   // Profil bez vlastnej voľby má predvolenú modrú (Ocean).
   function paletteMap() {
@@ -933,6 +943,7 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
   // Jednotná sada ikon (SVG, farba podľa textu).
   var ICON_PATHS = {
     plus: '<path d="M12 5v14M5 12h14"/>',
+    check: '<path d="M5 12l5 5 9-10"/>',
     close: '<path d="M6 6l12 12M18 6L6 18"/>',
     bell: '<path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.9 1.9 0 0 0 3.4 0"/>',
     timer: '<circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2M9 2h6"/>',
@@ -1093,9 +1104,11 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
   function measureText(m) {
     var ty = HC.MEASURE_TYPES[m.type] || {};
     var bmi = m.type === 'weight' ? HC.bmi(m.value, state.settings.heightCm) : null;
-    return dispVal(m.type, m.value) + (ty.two && m.value2 != null && m.value2 !== '' ? '/' + fmtNum(m.value2) : '') + ' ' + HC.displayUnit(m.type, units()) +
-      (ty.two && m.pulse != null && m.pulse !== '' ? ' · ' + t('fPulse') + ' ' + fmtNum(m.pulse) : '') +
-      (bmi ? ' · ' + t('bmiLabel') + ' ' + fmtNum(bmi) : '');
+    // Nezlomiteľná medzera drží pokope hodnotu s jednotkou aj názov s hodnotou; riadok sa zalomí len pri „·“.
+    var NB = '\u00a0';
+    return dispVal(m.type, m.value) + (ty.two && m.value2 != null && m.value2 !== '' ? '/' + fmtNum(m.value2) : '') + NB + HC.displayUnit(m.type, units()) +
+      (ty.two && m.pulse != null && m.pulse !== '' ? ' · ' + t('fPulse') + NB + fmtNum(m.pulse) : '') +
+      (bmi ? ' · ' + t('bmiLabel') + NB + fmtNum(bmi) : '');
   }
   // Kategória tlaku (ESC) ako farebný štítok.
   function bpPill(sys, dia) {
@@ -1447,6 +1460,15 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
   document.getElementById('dlg-x').addEventListener('click', function () { dlgCancel.click(); });
   // Pri odomykaní profilu sa dialóg nedá zavrieť bez odomknutia (ESC).
   dlg.addEventListener('cancel', function (e) { if (mustUnlock) e.preventDefault(); });
+  // Formulár otvorený zo sprievodcu: po uložení aj zrušení sa vráti do sprievodcu (onbReturn dostane, či sa uložilo).
+  var onbReturn = null, onbSaved = false;
+  dlg.addEventListener('close', function () {
+    if (!onbReturn) return;
+    var back = onbReturn, saved = onbSaved;
+    onbReturn = null; onbSaved = false;
+    setTimeout(function () { back(saved); }, 0);
+  });
+  function formDone() { if (onbReturn) onbSaved = true; dlg.close(); }
   function showErr(msg) { dlgErr.textContent = msg; dlgErr.hidden = false; }
   dlgForm.addEventListener('submit', function (e) {
     e.preventDefault();
@@ -1456,14 +1478,14 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
     if (res && typeof res.then === 'function') {
       res.then(function (err) {
         if (dlgState !== current) return; // dialóg sa medzitým zmenil (napr. import)
-        if (err) showErr(err); else dlg.close();
+        if (err) showErr(err); else formDone();
       }, function (ex) {
         if (dlgState === current) showErr(ex && ex.message ? ex.message : t('dbError'));
       });
       return;
     }
     if (res) { showErr(res); return; }
-    dlg.close();
+    formDone();
   });
 
   // Zobrazenie textu (otázky, príprava na návštevu, postup) s tlačidlom Kopírovať.
@@ -1778,7 +1800,12 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
       '<label>' + t('fHeight') + '<input type="number" data-change="height" min="50" max="250" step="1" inputmode="numeric" value="' + esc(s.heightCm || '') + '"></label></div>' +
       '<div class="kpi-row">' + (age != null ? '<div><div class="kpi-l">' + t('ageLabel') + '</div><div class="big-val">' + age + '</div></div>' : '') + bmiKpi() + '</div>' +
       (s.heightCm && !latestWeight() ? '<p class="muted small-note">' + esc(t('bmiNeedWeight')) + '</p>' : '') +
-      '<p class="muted small-note">' + esc(t('basicsNote')) + '</p></section>';
+      '<p class="muted small-note">' + esc(t('basicsNote')) + '</p>' +
+      // Jednotky zobrazenia meraní (údaje sa ukladajú v mmol/L a °C, prepočítajú sa pri zobrazení).
+      '<h3 style="margin-top:14px">' + t('unitsHeading') + '</h3><div class="basics-form">' +
+      '<label>' + t('fGlucoseUnit') + '<select data-change="unit-glu"><option value="mmol">mmol/L</option><option value="mgdl"' + (units().glucose === 'mgdl' ? ' selected' : '') + '>mg/dL</option></select></label>' +
+      '<label>' + t('fTempUnit') + '<select data-change="unit-temp"><option value="c">°C</option><option value="f"' + (units().temp === 'f' ? ' selected' : '') + '>°F</option></select></label></div>' +
+      '</section>';
   }
   function toPts(list, type) { return list.map(function (p) { return { x: p.date, t: p.time, y: Number(HC.toDisplay(type, p.value, units())) }; }); }
 
@@ -1849,7 +1876,7 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
     // Na záložke Tep sú aj pulzy z merania tlaku (upravujú sa vo formulári tlaku, nemažú sa odtiaľto).
     var entries = state.measurements.filter(function (m) {
       return m.type === measureType || (measureType === 'pulse' && m.type === 'bp' && m.pulse != null && m.pulse !== '');
-    }).sort(function (x, y) { var kx = x.date + ' ' + (x.time || ''), ky = y.date + ' ' + (y.time || ''); return kx < ky ? 1 : kx > ky ? -1 : 0; }).slice(0, 30);
+    }).reverse().sort(function (x, y) { var kx = x.date + ' ' + (x.time || ''), ky = y.date + ' ' + (y.time || ''); return kx < ky ? 1 : kx > ky ? -1 : 0; }).slice(0, 30); // pri rovnakom čase naposledy pridané hore
     if (!entries.length) html += '<div class="empty">' + t('measureEmpty') + '</div>';
     html += entries.map(function (m, i) {
       var fromBp = measureType === 'pulse' && m.type === 'bp';
@@ -2581,11 +2608,15 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
         }).join('') + '</div>' +
         '<p class="disclaimer">' + t('disclaimer') + '</p>';
     } else if (step === 1) {
+      var iceDone = hasICE();
       body = '<div class="onb-step"><div class="onb-ico">' + icon('medical') + '</div><h3>' + t('iceFillTitle') + '</h3><p class="muted">' + t('onbIce') + '</p></div>' +
-        '<button type="button" class="btn primary block" data-onb="ice">' + t('iceFillBtn') + '</button>';
+        (iceDone ? '<p class="onb-done">' + icon('check') + ' ' + esc(t('onbIceDone')) + '</p>' : '') +
+        '<button type="button" class="btn ' + (iceDone ? '' : 'primary ') + 'block" data-onb="ice">' + (iceDone ? t('edit') : t('iceFillBtn')) + '</button>';
     } else {
+      var nMeds = state.meds.length;
       body = '<div class="onb-step"><div class="onb-ico">' + icon('pill') + '</div><h3>' + t('onbMedTitle') + '</h3><p class="muted">' + t('onbMed') + '</p></div>' +
-        '<button type="button" class="btn primary block" data-onb="med">' + t('addMed') + '</button>';
+        (nMeds ? '<p class="onb-done">' + icon('check') + ' ' + esc(t('onbMedsDone', { n: nMeds })) + '</p>' : '') +
+        '<button type="button" class="btn ' + (nMeds ? '' : 'primary ') + 'block" data-onb="med">' + t('addMed') + '</button>';
     }
     document.getElementById('dlg-title').textContent = step === 0 ? t('onbTitle') : t('onbStep', { n: step + 1, total: ONB_STEPS });
     dlgFields.innerHTML = body + dots +
@@ -2603,10 +2634,14 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
   function onbAction(a) {
     if (a === 'skip') { finishOnboarding(); return; }
     if (a === 'next') { if (onbStep >= ONB_STEPS - 1) finishOnboarding(); else openOnboarding(onbStep + 1); return; }
-    // Formulár sa otvorí v tom istom okne; sprievodca sa tým ukončí.
+    // Formulár sa otvorí v tom istom okne. Po uložení sprievodca pokračuje ďalším krokom
+    // (pri poslednom kroku zostane na ňom), po zrušení sa vráti na ten istý krok.
     setPref('onboarded', '1');
+    var step = onbStep;
     if (a === 'ice') forms.ice();
     if (a === 'med') forms.med(null);
+    onbReturn = function (saved) { openOnboarding(saved && step < ONB_STEPS - 1 ? step + 1 : step); };
+    onbSaved = false;
   }
 
   function openData() {
@@ -2658,9 +2693,6 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
           return '<option value="' + z + '"' + (z === fontScale() ? ' selected' : '') + '>' + esc(t(['fontNormal', 'fontLarge', 'fontXLarge'][i])) + '</option>';
         }).join('') + '</select></label>' +
         '<label>' + t('emergencyCountryLabel') + '<select id="d-emergency">' + emergencyOptions() + '</select></label>' +
-        '<h3 style="margin-top:6px">' + t('unitsTitle') + '</h3>' +
-        '<label>' + t('fGlucoseUnit') + '<select id="d-u-glu"><option value="mmol">mmol/L</option><option value="mgdl"' + (units().glucose === 'mgdl' ? ' selected' : '') + '>mg/dL</option></select></label>' +
-        '<label>' + t('fTempUnit') + '<select id="d-u-temp"><option value="c">°C</option><option value="f"' + (units().temp === 'f' ? ' selected' : '') + '>°F</option></select></label>' +
         '<h3 style="margin-top:6px">' + t('privacyTitle') + '</h3>' +
         '<p>' + t('dataLocal') + '</p>' +
         '<p class="muted">' + t('itemsStored', { n: count }) + '</p>' +
@@ -2960,14 +2992,6 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
       return;
     }
     if (target.id === 'd-autolock') { setPref('autoLock', target.value); return; }
-    if (target.id === 'd-u-glu' || target.id === 'd-u-temp') {
-      commit(function () {
-        var u = Object.assign({}, state.settings.units || {});
-        if (target.id === 'd-u-glu') u.glucose = target.value; else u.temp = target.value;
-        state.settings.units = u;
-      });
-      return;
-    }
     if (target.name === 'type' && dlgState && dlgState.spec.some(function (f) { return f.name === 'pulse'; })) { syncMeasureForm(); return; }
     if (target.name === 'repeat' && dlgState) { syncMedForm(); return; }
     if (target.id === 'd-greet') { commit(function () { state.settings.greetName = target.value.trim().slice(0, 30); }); return; }
@@ -3312,6 +3336,11 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
       var hv = e.target.value.trim();
       if (hv !== '' && !(Number(hv) >= 50 && Number(hv) <= 250)) { toast(t('errHeight')); return; }
       commit(function () { state.settings.heightCm = hv === '' ? null : Number(hv); });
+      return;
+    }
+    if (e.target.dataset && (e.target.dataset.change === 'unit-glu' || e.target.dataset.change === 'unit-temp')) {
+      var uk = e.target.dataset.change === 'unit-glu' ? 'glucose' : 'temp', uv = e.target.value;
+      commit(function () { var u = Object.assign({}, state.settings.units || {}); u[uk] = uv; state.settings.units = u; });
       return;
     }
     if (e.target.dataset && e.target.dataset.change === 'mperiod') {

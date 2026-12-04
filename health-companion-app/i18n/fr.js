@@ -699,5 +699,8 @@ HCI18N.add('fr', {
   restoreBack: "Retour",
   openBackupFailed: "Impossible d’ouvrir la sauvegarde. Essayez de la choisir avec le bouton Choisir un fichier ailleurs.",
   labAddResult: "Ajouter un résultat",
-  symAddBtn: "Ajouter un symptôme"
+  symAddBtn: "Ajouter un symptôme",
+  unitsHeading: "Unités",
+  onbIceDone: "Les informations d’urgence sont renseignées.",
+  onbMedsDone: "Médicaments ajoutés : {n}"
 });

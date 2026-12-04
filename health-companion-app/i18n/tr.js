@@ -699,5 +699,8 @@ HCI18N.add('tr', {
   restoreBack: "Geri",
   openBackupFailed: "Yedek açılamadı. Başka yerden dosya seç düğmesiyle seçmeyi deneyin.",
   labAddResult: "Sonuç ekle",
-  symAddBtn: "Belirti ekle"
+  symAddBtn: "Belirti ekle",
+  unitsHeading: "Birimler",
+  onbIceDone: "Acil durum bilgileri dolduruldu.",
+  onbMedsDone: "Eklenen ilaçlar: {n}"
 });

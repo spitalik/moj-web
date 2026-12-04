@@ -699,5 +699,8 @@ HCI18N.add('ko', {
   restoreBack: "뒤로",
   openBackupFailed: "백업을 열지 못했습니다. 다른 위치에서 파일 선택 버튼으로 선택해 보세요.",
   labAddResult: "결과 추가",
-  symAddBtn: "증상 추가"
+  symAddBtn: "증상 추가",
+  unitsHeading: "단위",
+  onbIceDone: "응급 정보를 입력했습니다.",
+  onbMedsDone: "추가한 약: {n}"
 });

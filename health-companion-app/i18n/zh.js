@@ -699,5 +699,8 @@ HCI18N.add('zh', {
   restoreBack: "返回",
   openBackupFailed: "无法打开备份。请尝试用“从其他位置选择文件”按钮选择。",
   labAddResult: "添加结果",
-  symAddBtn: "添加症状"
+  symAddBtn: "添加症状",
+  unitsHeading: "单位",
+  onbIceDone: "紧急信息已填写。",
+  onbMedsDone: "已添加药物：{n}"
 });

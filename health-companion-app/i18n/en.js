@@ -699,5 +699,8 @@ HCI18N.add('en', {
   restoreBack: "Back",
   openBackupFailed: "The backup could not be opened. Try choosing it with the Choose a file from elsewhere button.",
   labAddResult: "Add result",
-  symAddBtn: "Add symptom"
+  symAddBtn: "Add symptom",
+  unitsHeading: "Units",
+  onbIceDone: "Emergency information is filled in.",
+  onbMedsDone: "Medications added: {n}"
 });

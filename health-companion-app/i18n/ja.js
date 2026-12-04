@@ -699,5 +699,8 @@ HCI18N.add('ja', {
   restoreBack: "戻る",
   openBackupFailed: "バックアップを開けませんでした。「別の場所からファイルを選ぶ」で選んでみてください。",
   labAddResult: "結果を追加",
-  symAddBtn: "症状を追加"
+  symAddBtn: "症状を追加",
+  unitsHeading: "単位",
+  onbIceDone: "緊急情報を入力しました。",
+  onbMedsDone: "追加した薬：{n}"
 });

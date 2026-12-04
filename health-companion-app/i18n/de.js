@@ -699,5 +699,8 @@ HCI18N.add('de', {
   restoreBack: "Zurück",
   openBackupFailed: "Die Sicherung konnte nicht geöffnet werden. Wählen Sie sie mit der Taste Datei von anderem Ort wählen.",
   labAddResult: "Ergebnis hinzufügen",
-  symAddBtn: "Symptom hinzufügen"
+  symAddBtn: "Symptom hinzufügen",
+  unitsHeading: "Einheiten",
+  onbIceDone: "Die Notfalldaten sind ausgefüllt.",
+  onbMedsDone: "Hinzugefügte Medikamente: {n}"
 });

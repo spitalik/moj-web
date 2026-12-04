@@ -699,5 +699,8 @@ HCI18N.add('es', {
   restoreBack: "Atrás",
   openBackupFailed: "No se pudo abrir la copia. Prueba a elegirla con el botón Elegir un archivo de otro lugar.",
   labAddResult: "Añadir resultado",
-  symAddBtn: "Añadir síntoma"
+  symAddBtn: "Añadir síntoma",
+  unitsHeading: "Unidades",
+  onbIceDone: "Los datos de emergencia están completos.",
+  onbMedsDone: "Medicamentos añadidos: {n}"
 });

@@ -699,5 +699,8 @@ HCI18N.add('sk', {
   restoreBack: "Späť",
   openBackupFailed: "Zálohu sa nepodarilo otvoriť. Skúste ju vybrať tlačidlom Vybrať súbor z iného miesta.",
   labAddResult: "Pridať výsledok",
-  symAddBtn: "Pridať príznak"
+  symAddBtn: "Pridať príznak",
+  unitsHeading: "Jednotky",
+  onbIceDone: "Núdzové údaje sú vyplnené.",
+  onbMedsDone: "Pridané lieky: {n}"
 });
