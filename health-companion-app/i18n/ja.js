@@ -706,5 +706,9 @@ HCI18N.add('ja', {
   pulseCountBtn: "拍動を数える",
   pulseHint: "手首か首で脈を探してください。開始後、拍動ごとに大きなボタンをタップします。結果は「値」欄に入力されます。",
   pulseTapLabel: "拍動ごとにタップ",
-  pulseResult: "1分あたり{n}回 – 入力しました"
+  pulseResult: "1分あたり{n}回 – 入力しました",
+  respGetReady: "準備してください…",
+  respGo: "スタート",
+  respWaitFirst: "最初のタップで測定が始まります",
+  respTooFew: "タップが少なすぎます – もう一度お試しください"
 });

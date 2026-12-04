@@ -706,5 +706,9 @@ HCI18N.add('zh', {
   pulseCountBtn: "数心跳",
   pulseHint: "在手腕或颈部摸到脉搏。开始后，每跳动一次就点一下大按钮。结果会填入“数值”栏。",
   pulseTapLabel: "每跳一次点一下",
-  pulseResult: "每分钟 {n} 次 – 已填入"
+  pulseResult: "每分钟 {n} 次 – 已填入",
+  respGetReady: "请准备…",
+  respGo: "开始",
+  respWaitFirst: "第一次点击即开始测量",
+  respTooFew: "点击次数太少 – 请重试"
 });

@@ -706,5 +706,9 @@ HCI18N.add('es', {
   pulseCountBtn: "Contar latidos",
   pulseHint: "Localice el pulso en la muñeca o el cuello. Tras iniciar, toque el botón grande con cada latido. El resultado se rellena en el campo Valor.",
   pulseTapLabel: "Toque con cada latido",
-  pulseResult: "{n} latidos por minuto – rellenado"
+  pulseResult: "{n} latidos por minuto – rellenado",
+  respGetReady: "Prepárese…",
+  respGo: "Ya",
+  respWaitFirst: "El primer toque inicia la medición",
+  respTooFew: "Muy pocos toques – inténtelo de nuevo"
 });

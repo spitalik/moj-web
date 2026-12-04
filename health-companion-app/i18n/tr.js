@@ -706,5 +706,9 @@ HCI18N.add('tr', {
   pulseCountBtn: "Atımları say",
   pulseHint: "Nabzınızı bilekte veya boyunda bulun. Başlattıktan sonra her atımda büyük düğmeye dokunun. Sonuç Değer alanına yazılır.",
   pulseTapLabel: "Her atımda dokunun",
-  pulseResult: "Dakikada {n} atım – yazıldı"
+  pulseResult: "Dakikada {n} atım – yazıldı",
+  respGetReady: "Hazırlanın…",
+  respGo: "Başla",
+  respWaitFirst: "İlk dokunuş ölçümü başlatır",
+  respTooFew: "Çok az dokunuş – lütfen tekrar deneyin"
 });

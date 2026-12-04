@@ -706,5 +706,9 @@ HCI18N.add('en', {
   pulseCountBtn: "Count heartbeats",
   pulseHint: "Find your pulse on the wrist or neck. After starting, tap the big button on each beat. The result is filled into the Value field.",
   pulseTapLabel: "Tap on each beat",
-  pulseResult: "{n} beats per minute – filled in"
+  pulseResult: "{n} beats per minute – filled in",
+  respGetReady: "Get ready…",
+  respGo: "Go",
+  respWaitFirst: "The first tap starts the measurement",
+  respTooFew: "Too few taps – please try again"
 });

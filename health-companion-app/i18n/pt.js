@@ -706,5 +706,9 @@ HCI18N.add('pt', {
   pulseCountBtn: "Contar batimentos",
   pulseHint: "Encontre o pulso no pulso ou no pescoço. Depois de iniciar, toque no botão grande a cada batimento. O resultado é preenchido no campo Valor.",
   pulseTapLabel: "Toque a cada batimento",
-  pulseResult: "{n} batimentos por minuto – preenchido"
+  pulseResult: "{n} batimentos por minuto – preenchido",
+  respGetReady: "Prepare-se…",
+  respGo: "Já",
+  respWaitFirst: "O primeiro toque inicia a medição",
+  respTooFew: "Poucos toques – tente novamente"
 });

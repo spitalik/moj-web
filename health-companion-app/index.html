@@ -1320,13 +1320,22 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
       ro.querySelector('.resp-open-l').textContent = t(p + 'CountBtn');
       rc.querySelector('.resp-hint').textContent = t(p + 'Hint');
       rc.querySelector('.resp-l').textContent = t(p + 'TapLabel');
+      if (kind !== 'pulse' && resp.dur === 15) resp.dur = 30;
+      rc.querySelectorAll('[data-resp-dur]').forEach(function (c) {
+        var d = Number(c.dataset.respDur);
+        c.hidden = d === 15 && kind !== 'pulse';
+        c.classList.toggle('on', d === resp.dur);
+      });
     }
   }
   // ---------- Počítadlo dychov (ťuknutie pri každom nádychu počas 30 alebo 60 s) ----------
   // Rovnaké počítadlo slúži aj na tep (ťuknutie pri každom údere); resp.kind = 'resp' | 'pulse'.
-  var resp = { dur: 30, count: 0, end: 0, timer: null, kind: '' };
+  // Priebeh: Spustiť → odpočet 3-2-1 → „Štart“ (čaká na prvé ťuknutie) → meranie trvá resp.dur od prvého ťuknutia.
+  // Výsledok sa počíta z času medzi prvým a posledným ťuknutím, takže nezáleží na tom, kde presne časovač začal a skončil.
+  var resp = { dur: 30, taps: 0, first: 0, last: 0, go: 0, end: 0, phase: 'idle', timer: null, kind: '' };
   function respReset() {
     var st = respEl('[data-resp-start]'); if (!st) return;
+    resp.phase = 'idle';
     st.textContent = t('respStart'); respEl('.resp-n').textContent = '0'; respEl('[data-resp-tap]').disabled = true;
     respEl('.resp-bar i').style.width = '0'; respEl('.resp-status').textContent = '';
   }
@@ -1335,7 +1344,8 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
       '<div class="resp-counter" data-resp hidden>' +
       '<p class="muted small-note resp-hint" style="margin:0">' + esc(t('respHint')) + '</p>' +
       '<div class="resp-durs">' + esc(t('respDuration')) +
-      [30, 60].map(function (d) { return '<button type="button" class="chip small' + (d === resp.dur ? ' on' : '') + '" data-resp-dur="' + d + '">' + d + ' s</button>'; }).join('') + '</div>' +
+      // 15 s len pri tepe (pri dychoch je za 15 s príliš málo nádychov na presný výsledok).
+      [15, 30, 60].map(function (d) { return '<button type="button" class="chip small' + (d === resp.dur ? ' on' : '') + '" data-resp-dur="' + d + '"' + (d === 15 ? ' hidden' : '') + '>' + d + ' s</button>'; }).join('') + '</div>' +
       '<button type="button" class="resp-tap" data-resp-tap disabled><span class="resp-n">0</span><span class="resp-l">' + esc(t('respTapLabel')) + '</span></button>' +
       '<div class="resp-bar"><i></i></div><div class="resp-status" aria-live="polite"></div>' +
       '<div class="resp-actions"><button type="button" class="btn small primary" data-resp-start>' + esc(t('respStart')) + '</button>' +
@@ -1343,25 +1353,40 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
   }
   function respEl(sel) { return dlgFields.querySelector('[data-resp] ' + sel); }
   function respStop() { if (resp.timer) { clearInterval(resp.timer); resp.timer = null; } }
+  function respVibrate(p) { if (navigator.vibrate) try { navigator.vibrate(p); } catch (e) { /* bez vibrácie */ } }
   function respTick() {
     var box = dlgFields.querySelector('[data-resp]');
     if (!box || !dlg.open) { respStop(); return; }
-    var left = Math.max(0, resp.end - Date.now());
+    var now = Date.now();
+    if (resp.phase === 'count') {
+      var c = resp.go - now;
+      if (c > 0) { respEl('.resp-n').textContent = String(Math.ceil(c / 1000)); return; }
+      resp.phase = 'wait';
+      respEl('.resp-n').textContent = t('respGo');
+      respEl('.resp-status').textContent = t('respWaitFirst');
+      respEl('[data-resp-tap]').disabled = false;
+      respEl('[data-resp-tap]').focus();
+      respVibrate(40);
+      return;
+    }
+    if (resp.phase !== 'run') return;
+    var left = Math.max(0, resp.end - now);
     respEl('.resp-bar i').style.width = (100 - left / (resp.dur * 10)) + '%';
     if (left > 0) { respEl('.resp-status').textContent = t('respLeft', { s: Math.ceil(left / 1000) }); return; }
     respStop();
-    var perMin = Math.round(resp.count * 60 / resp.dur);
+    resp.phase = 'idle';
     respEl('[data-resp-tap]').disabled = true;
-    respEl('.resp-status').textContent = t(resp.kind === 'pulse' ? 'pulseResult' : 'respResult', { n: perMin });
+    var perMin = resp.taps > 1 && resp.last > resp.first ? Math.round((resp.taps - 1) * 60000 / (resp.last - resp.first)) : 0;
+    respEl('.resp-status').textContent = perMin > 0 ? t(resp.kind === 'pulse' ? 'pulseResult' : 'respResult', { n: perMin }) : t('respTooFew');
     if (perMin > 0) dlgForm.elements['value'].value = perMin;
-    if (navigator.vibrate) try { navigator.vibrate([60, 60, 60]); } catch (e) { /* bez vibrácie */ }
+    respVibrate([60, 60, 60]);
   }
   function respClick(el) {
     if (el.hasAttribute('data-resp-open')) {
       dlgFields.querySelector('[data-resp]').hidden = false; el.hidden = true; return true;
     }
     if (el.hasAttribute('data-resp-close')) {
-      respStop(); dlgFields.querySelector('[data-resp]').hidden = true; dlgFields.querySelector('[data-resp-open]').hidden = false; return true;
+      respStop(); respReset(); dlgFields.querySelector('[data-resp]').hidden = true; dlgFields.querySelector('[data-resp-open]').hidden = false; return true;
     }
     if (el.dataset.respDur) {
       if (resp.timer) return true;
@@ -1371,20 +1396,23 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
     }
     if (el.hasAttribute('data-resp-start')) {
       respStop();
-      resp.count = 0; resp.end = Date.now() + resp.dur * 1000;
-      respEl('.resp-n').textContent = '0';
-      respEl('[data-resp-tap]').disabled = false;
-      el.textContent = t('respAgain'); // opätovné stlačenie počas merania začne odpočet odznova
-      resp.timer = setInterval(respTick, 200);
+      resp.taps = 0; resp.phase = 'count'; resp.go = Date.now() + 3000;
+      respEl('[data-resp-tap]').disabled = true;
+      respEl('.resp-bar i').style.width = '0';
+      respEl('.resp-status').textContent = t('respGetReady');
+      el.textContent = t('respAgain'); // opätovné stlačenie začne odznova vrátane odpočtu
+      resp.timer = setInterval(respTick, 100);
       respTick();
-      respEl('[data-resp-tap]').focus();
       return true;
     }
     if (el.hasAttribute('data-resp-tap')) {
-      if (!resp.timer) return true;
-      resp.count++;
-      respEl('.resp-n').textContent = String(resp.count);
-      if (navigator.vibrate) try { navigator.vibrate(15); } catch (e) { /* bez vibrácie */ }
+      if (resp.phase !== 'wait' && resp.phase !== 'run') return true;
+      var tnow = Date.now();
+      if (resp.phase === 'wait') { resp.phase = 'run'; resp.first = tnow; resp.end = tnow + resp.dur * 1000; }
+      resp.taps++; resp.last = tnow;
+      respEl('.resp-n').textContent = String(resp.taps);
+      respVibrate(15);
+      respTick();
       return true;
     }
     return false;

@@ -706,5 +706,9 @@ HCI18N.add('fr', {
   pulseCountBtn: "Compter les battements",
   pulseHint: "Trouvez votre pouls au poignet ou au cou. Après le démarrage, touchez le grand bouton à chaque battement. Le résultat est saisi dans le champ Valeur.",
   pulseTapLabel: "Touchez à chaque battement",
-  pulseResult: "{n} battements par minute – saisi"
+  pulseResult: "{n} battements par minute – saisi",
+  respGetReady: "Préparez-vous…",
+  respGo: "Go",
+  respWaitFirst: "Le premier appui lance la mesure",
+  respTooFew: "Trop peu d’appuis – réessayez"
 });

@@ -706,5 +706,9 @@ HCI18N.add('de', {
   pulseCountBtn: "Herzschläge zählen",
   pulseHint: "Ertasten Sie den Puls am Handgelenk oder am Hals. Tippen Sie nach dem Start bei jedem Schlag auf die große Taste. Das Ergebnis wird in das Feld Wert eingetragen.",
   pulseTapLabel: "Bei jedem Schlag tippen",
-  pulseResult: "{n} Schläge pro Minute – eingetragen"
+  pulseResult: "{n} Schläge pro Minute – eingetragen",
+  respGetReady: "Bereit machen…",
+  respGo: "Los",
+  respWaitFirst: "Das erste Tippen startet die Messung",
+  respTooFew: "Zu wenige Tipper – bitte erneut versuchen"
 });

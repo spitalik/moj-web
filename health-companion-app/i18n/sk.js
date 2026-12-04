@@ -706,5 +706,9 @@ HCI18N.add('sk', {
   pulseCountBtn: "Spočítať údery",
   pulseHint: "Nahmatajte pulz na zápästí alebo na krku. Po spustení ťuknite na veľké tlačidlo pri každom údere. Výsledok sa vyplní do poľa Hodnota.",
   pulseTapLabel: "Ťuknite pri každom údere",
-  pulseResult: "{n} úderov za minútu – vyplnené"
+  pulseResult: "{n} úderov za minútu – vyplnené",
+  respGetReady: "Pripravte sa…",
+  respGo: "Štart",
+  respWaitFirst: "Prvé ťuknutie spustí meranie",
+  respTooFew: "Príliš málo ťuknutí – skúste to znova"
 });

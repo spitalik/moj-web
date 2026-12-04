@@ -706,5 +706,9 @@ HCI18N.add('ko', {
   pulseCountBtn: "맥박 세기",
   pulseHint: "손목이나 목에서 맥박을 찾으세요. 시작한 후 맥박이 뛸 때마다 큰 버튼을 누르세요. 결과는 값 필드에 입력됩니다.",
   pulseTapLabel: "맥박마다 누르기",
-  pulseResult: "분당 {n}회 – 입력됨"
+  pulseResult: "분당 {n}회 – 입력됨",
+  respGetReady: "준비하세요…",
+  respGo: "시작",
+  respWaitFirst: "첫 번째 탭으로 측정이 시작됩니다",
+  respTooFew: "탭이 너무 적습니다 – 다시 시도하세요"
 });
