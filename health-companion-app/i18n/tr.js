@@ -654,5 +654,20 @@ HCI18N.add('tr', {
   greetEvening: "İyi akşamlar",
   greetNameLabel: "Hitap",
   greetNamePh: "Örneğin Ayşe",
-  greetNameHint: "Bugün ekranındaki selamlamada kullanılır."
+  greetNameHint: "Bugün ekranındaki selamlamada kullanılır.",
+  mBasicsTab: "Temel bilgiler",
+  mTabWeight: "Kilo ve VKİ",
+  fBirthDate: "Doğum tarihi",
+  ageLabel: "Yaş",
+  basicsNote: "Doğum tarihi yaşı belirler, boy VKİ hesaplamasında kullanılır. Veriler yalnızca bu cihazda kalır.",
+  bmiFromWeight: "{w} kg kilodan ({date})",
+  bmiNeedHeight: "VKİ hesaplamak için Temel bilgiler bölümüne boyunuzu girin.",
+  bmiNeedWeight: "Bir kilo ölçümü ekleyin, VKİ hesaplanacaktır.",
+  bmi_under: "Zayıf",
+  bmi_normal: "Normal",
+  bmi_over: "Fazla kilolu",
+  bmi_obese: "Obez",
+  bmiNote: "{h} cm boy ile hesaplandı. Yetişkinler için DSÖ eşikleri: 18,5 – 25 – 30. VKİ çocuklarda, hamilelikte ve yüksek kas kütlesinde güvenilir değildir.",
+  errBirth: "Gelecekte olmayan geçerli bir doğum tarihi girin.",
+  btnGoBasics: "Bilgileri tamamla"
 });

@@ -654,5 +654,20 @@ HCI18N.add('zh', {
   greetEvening: "晚上好",
   greetNameLabel: "称呼",
   greetNamePh: "例如 小明",
-  greetNameHint: "用于“今天”页面的问候语。"
+  greetNameHint: "用于“今天”页面的问候语。",
+  mBasicsTab: "基本信息",
+  mTabWeight: "体重与BMI",
+  fBirthDate: "出生日期",
+  ageLabel: "年龄",
+  basicsNote: "出生日期用于计算年龄，身高用于计算BMI。数据仅保存在此设备上。",
+  bmiFromWeight: "根据体重 {w} kg（{date}）",
+  bmiNeedHeight: "请在“基本信息”中输入身高以计算BMI。",
+  bmiNeedWeight: "添加一次体重测量后即可计算BMI。",
+  bmi_under: "偏瘦",
+  bmi_normal: "正常",
+  bmi_over: "超重",
+  bmi_obese: "肥胖",
+  bmiNote: "按身高 {h} cm 计算。世卫组织成人标准：18.5 – 25 – 30。BMI 不适用于儿童、孕期或肌肉量较大的人。",
+  errBirth: "请输入有效的出生日期，不能晚于今天。",
+  btnGoBasics: "填写信息"
 });

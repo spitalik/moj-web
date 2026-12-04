@@ -654,5 +654,20 @@ HCI18N.add('ko', {
   greetEvening: "좋은 저녁이에요",
   greetNameLabel: "호칭",
   greetNamePh: "예: 지연",
-  greetNameHint: "오늘 화면의 인사말에 사용돼요."
+  greetNameHint: "오늘 화면의 인사말에 사용돼요.",
+  mBasicsTab: "기본 정보",
+  mTabWeight: "체중 및 BMI",
+  fBirthDate: "생년월일",
+  ageLabel: "나이",
+  basicsNote: "생년월일로 나이를, 키로 BMI를 계산합니다. 데이터는 이 기기에만 저장됩니다.",
+  bmiFromWeight: "체중 {w} kg ({date}) 기준",
+  bmiNeedHeight: "BMI를 계산하려면 기본 정보에 키를 입력하세요.",
+  bmiNeedWeight: "체중을 기록하면 BMI가 계산됩니다.",
+  bmi_under: "저체중",
+  bmi_normal: "정상",
+  bmi_over: "과체중",
+  bmi_obese: "비만",
+  bmiNote: "키 {h} cm 기준으로 계산했습니다. 성인 WHO 기준: 18.5 – 25 – 30. 어린이, 임신 중, 근육량이 많은 경우 BMI는 정확하지 않습니다.",
+  errBirth: "미래가 아닌 올바른 생년월일을 입력하세요.",
+  btnGoBasics: "정보 입력"
 });

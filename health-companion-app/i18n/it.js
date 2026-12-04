@@ -654,5 +654,20 @@ HCI18N.add('it', {
   greetEvening: "Buonasera",
   greetNameLabel: "Come ti chiami",
   greetNamePh: "Per esempio Giulia",
-  greetNameHint: "Viene usato nel saluto nella schermata Oggi."
+  greetNameHint: "Viene usato nel saluto nella schermata Oggi.",
+  mBasicsTab: "Dati di base",
+  mTabWeight: "Peso e IMC",
+  fBirthDate: "Data di nascita",
+  ageLabel: "Età",
+  basicsNote: "La data di nascita determina l’età; l’altezza serve per calcolare l’IMC. I dati restano solo su questo dispositivo.",
+  bmiFromWeight: "Dal peso di {w} kg ({date})",
+  bmiNeedHeight: "Inserisci l’altezza in Dati di base per calcolare l’IMC.",
+  bmiNeedWeight: "Aggiungi una misurazione del peso e l’IMC verrà calcolato.",
+  bmi_under: "Sottopeso",
+  bmi_normal: "Normopeso",
+  bmi_over: "Sovrappeso",
+  bmi_obese: "Obesità",
+  bmiNote: "Calcolato con un’altezza di {h} cm. Soglie OMS per adulti: 18,5 – 25 – 30. L’IMC non è affidabile nei bambini, in gravidanza o con molta massa muscolare.",
+  errBirth: "Inserisci una data di nascita valida, non nel futuro.",
+  btnGoBasics: "Completa i dati"
 });

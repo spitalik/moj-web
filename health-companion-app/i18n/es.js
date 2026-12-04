@@ -654,5 +654,20 @@ HCI18N.add('es', {
   greetEvening: "Buenas noches",
   greetNameLabel: "Cómo te llamo",
   greetNamePh: "Por ejemplo, Lucía",
-  greetNameHint: "Se usa en el saludo de la pantalla Hoy."
+  greetNameHint: "Se usa en el saludo de la pantalla Hoy.",
+  mBasicsTab: "Datos básicos",
+  mTabWeight: "Peso e IMC",
+  fBirthDate: "Fecha de nacimiento",
+  ageLabel: "Edad",
+  basicsNote: "La fecha de nacimiento determina la edad; la altura se usa para calcular el IMC. Los datos solo se guardan en este dispositivo.",
+  bmiFromWeight: "Según el peso de {w} kg ({date})",
+  bmiNeedHeight: "Introduce tu altura en Datos básicos para calcular el IMC.",
+  bmiNeedWeight: "Añade una medición de peso y se calculará el IMC.",
+  bmi_under: "Bajo peso",
+  bmi_normal: "Normal",
+  bmi_over: "Sobrepeso",
+  bmi_obese: "Obesidad",
+  bmiNote: "Calculado con una altura de {h} cm. Umbrales de la OMS para adultos: 18,5 – 25 – 30. El IMC no es fiable en niños, durante el embarazo ni con mucha masa muscular.",
+  errBirth: "Introduce una fecha de nacimiento válida que no esté en el futuro.",
+  btnGoBasics: "Completar datos"
 });

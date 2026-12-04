@@ -654,5 +654,20 @@ HCI18N.add('en', {
   greetEvening: "Good evening",
   greetNameLabel: "Your name",
   greetNamePh: "For example Jamie",
-  greetNameHint: "Used in the greeting on the Today screen."
+  greetNameHint: "Used in the greeting on the Today screen.",
+  mBasicsTab: "Basic info",
+  mTabWeight: "Weight and BMI",
+  fBirthDate: "Date of birth",
+  ageLabel: "Age",
+  basicsNote: "Your date of birth gives your age; your height is used to calculate BMI. The data stays on this device only.",
+  bmiFromWeight: "From weight {w} kg ({date})",
+  bmiNeedHeight: "Enter your height in Basic info to calculate BMI.",
+  bmiNeedWeight: "Add a weight measurement and BMI will be calculated.",
+  bmi_under: "Underweight",
+  bmi_normal: "Normal",
+  bmi_over: "Overweight",
+  bmi_obese: "Obesity",
+  bmiNote: "Calculated from a height of {h} cm. WHO adult thresholds: 18.5 – 25 – 30. BMI is not reliable for children, during pregnancy or with high muscle mass.",
+  errBirth: "Enter a valid date of birth that is not in the future.",
+  btnGoBasics: "Add details"
 });

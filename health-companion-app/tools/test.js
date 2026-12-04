@@ -173,6 +173,16 @@ test('pripomienka zálohy: bez údajov nie, nikdy exportované áno, po 30 dňoc
   assert.strictEqual(HC.backupDue(full, '2026-10-01', '2026-11-20'), true);
 });
 
+test('vek z dátumu narodenia a kategória BMI', () => {
+  assert.strictEqual(HC.ageYears('1974-12-05', '2026-12-04'), 51);
+  assert.strictEqual(HC.ageYears('1974-12-04', '2026-12-04'), 52);
+  assert.strictEqual(HC.ageYears('2030-01-01', '2026-12-04'), null);
+  assert.strictEqual(HC.ageYears('', '2026-12-04'), null);
+  assert.strictEqual(HC.bmi(80, 180), 24.7);
+  assert.deepStrictEqual([17, 18.5, 24.9, 25, 29.9, 30].map(HC.bmiClass), ['under', 'normal', 'normal', 'over', 'over', 'obese']);
+  assert.strictEqual(HC.bmiClass(null), null);
+});
+
 test('všetkých 12 jazykov má rovnaké kľúče ako slovenčina', () => {
   // každý jazyk musí vrátiť preklad (nie samotný kľúč) pre reprezentatívne kľúče
   const probe = ['appName', 'tabToday', 'errNameRequired', 'reminderTitle', 'dateUnknown', 'iosSteps', 'rptDisclaimer', 'stockLeft'];

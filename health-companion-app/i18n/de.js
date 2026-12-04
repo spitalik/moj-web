@@ -654,5 +654,20 @@ HCI18N.add('de', {
   greetEvening: "Guten Abend",
   greetNameLabel: "Anrede",
   greetNamePh: "Zum Beispiel Jana",
-  greetNameHint: "Wird in der Begrüßung auf dem Bildschirm Heute verwendet."
+  greetNameHint: "Wird in der Begrüßung auf dem Bildschirm Heute verwendet.",
+  mBasicsTab: "Grunddaten",
+  mTabWeight: "Gewicht und BMI",
+  fBirthDate: "Geburtsdatum",
+  ageLabel: "Alter",
+  basicsNote: "Aus dem Geburtsdatum ergibt sich das Alter, die Körpergröße dient zur BMI-Berechnung. Die Daten bleiben nur auf diesem Gerät.",
+  bmiFromWeight: "Aus dem Gewicht {w} kg ({date})",
+  bmiNeedHeight: "Geben Sie Ihre Körpergröße unter Grunddaten ein, um den BMI zu berechnen.",
+  bmiNeedWeight: "Fügen Sie eine Gewichtsmessung hinzu, dann wird der BMI berechnet.",
+  bmi_under: "Untergewicht",
+  bmi_normal: "Normal",
+  bmi_over: "Übergewicht",
+  bmi_obese: "Adipositas",
+  bmiNote: "Berechnet aus einer Körpergröße von {h} cm. WHO-Grenzwerte für Erwachsene: 18,5 – 25 – 30. Bei Kindern, in der Schwangerschaft und bei viel Muskelmasse ist der BMI nicht aussagekräftig.",
+  errBirth: "Geben Sie ein gültiges Geburtsdatum ein, das nicht in der Zukunft liegt.",
+  btnGoBasics: "Daten ergänzen"
 });

@@ -494,6 +494,21 @@
     return Math.round(w / (h * h) * 10) / 10;
   }
 
+  // Kategória BMI podľa WHO pre dospelých: <18,5 podváha, <25 norma, <30 nadváha, inak obezita.
+  function bmiClass(b) {
+    b = Number(b);
+    if (!(b > 0)) return null;
+    return b < 18.5 ? 'under' : b < 25 ? 'normal' : b < 30 ? 'over' : 'obese';
+  }
+  // Vek v celých rokoch k danému dňu; dátum narodenia v budúcnosti alebo neplatný → null.
+  function ageYears(birthIso, todayIso) {
+    var b = parseISO(birthIso), d = parseISO(todayIso);
+    if (!b || !d || b > d) return null;
+    var a = d.getFullYear() - b.getFullYear();
+    if (d.getMonth() < b.getMonth() || (d.getMonth() === b.getMonth() && d.getDate() < b.getDate())) a--;
+    return a;
+  }
+
   // Pripomienka merania: časy, ktoré v daný deň ešte čakajú.
   // Čas sa vynechá, ak už existuje meranie daného typu do 2 hodín pred ním.
   function measureRemindersFor(cfg, list, day) {
@@ -752,7 +767,7 @@
     splitContact: splitContact, telHref: telHref, niceTicks: niceTicks,
     averageSameTime: averageSameTime, pulseSeries: pulseSeries, isPrn: isPrn, medScheduledOn: medScheduledOn, dosesPerDay: dosesPerDay, prnUses: prnUses, weekdayIdx: weekdayIdx, LOW_STOCK_DAYS: LOW_STOCK_DAYS, measureDates: measureDates, chartRange: chartRange,
     measureStats: measureStats, BP_CLASSES: BP_CLASSES, bpClass: bpClass, bpHighCount: bpHighCount, outsideCount: outsideCount,
-    displayUnit: displayUnit, toDisplay: toDisplay, fromDisplay: fromDisplay, bmi: bmi, measureRemindersFor: measureRemindersFor,
+    displayUnit: displayUnit, toDisplay: toDisplay, fromDisplay: fromDisplay, bmi: bmi, bmiClass: bmiClass, ageYears: ageYears, measureRemindersFor: measureRemindersFor,
     labStatus: labStatus, labNames: labNames, labSeries: labSeries,
     validateMed: validateMed, validateSymptom: validateSymptom, validateVisit: validateVisit, validateCheckup: validateCheckup,
     validateMeasurement: validateMeasurement, validateLab: validateLab, validateVaccination: validateVaccination,

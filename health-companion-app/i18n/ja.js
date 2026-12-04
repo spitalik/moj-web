@@ -654,5 +654,20 @@ HCI18N.add('ja', {
   greetEvening: "こんばんは",
   greetNameLabel: "呼び名",
   greetNamePh: "例：ハナコ",
-  greetNameHint: "「今日」画面のあいさつに使います。"
+  greetNameHint: "「今日」画面のあいさつに使います。",
+  mBasicsTab: "基本情報",
+  mTabWeight: "体重とBMI",
+  fBirthDate: "生年月日",
+  ageLabel: "年齢",
+  basicsNote: "生年月日から年齢を、身長からBMIを計算します。データはこの端末にのみ保存されます。",
+  bmiFromWeight: "体重 {w} kg（{date}）から",
+  bmiNeedHeight: "BMIを計算するには、基本情報に身長を入力してください。",
+  bmiNeedWeight: "体重を記録するとBMIが計算されます。",
+  bmi_under: "低体重",
+  bmi_normal: "普通体重",
+  bmi_over: "過体重",
+  bmi_obese: "肥満",
+  bmiNote: "身長 {h} cm で計算。WHOの成人基準：18.5 – 25 – 30。子ども、妊娠中、筋肉量が多い場合、BMIは正確ではありません。",
+  errBirth: "未来ではない正しい生年月日を入力してください。",
+  btnGoBasics: "情報を入力"
 });

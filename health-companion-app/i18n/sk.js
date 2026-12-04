@@ -654,5 +654,20 @@ HCI18N.add('sk', {
   greetEvening: "Dobrý večer",
   greetNameLabel: "Oslovenie",
   greetNamePh: "Napríklad Jana",
-  greetNameHint: "Použije sa v pozdrave na obrazovke Dnes."
+  greetNameHint: "Použije sa v pozdrave na obrazovke Dnes.",
+  mBasicsTab: "Základné údaje",
+  mTabWeight: "Hmotnosť a BMI",
+  fBirthDate: "Dátum narodenia",
+  ageLabel: "Vek",
+  basicsNote: "Dátum narodenia určuje vek, výška sa používa na výpočet BMI. Údaje zostávajú len v tomto zariadení.",
+  bmiFromWeight: "Z hmotnosti {w} kg ({date})",
+  bmiNeedHeight: "Na výpočet BMI zadajte výšku v Základných údajoch.",
+  bmiNeedWeight: "Pridajte meranie hmotnosti a BMI sa vypočíta.",
+  bmi_under: "Podváha",
+  bmi_normal: "Norma",
+  bmi_over: "Nadváha",
+  bmi_obese: "Obezita",
+  bmiNote: "Vypočítané z výšky {h} cm. Hranice WHO pre dospelých: 18,5 – 25 – 30. Pri deťoch, v tehotenstve a pri veľkej svalovej hmote nie je BMI spoľahlivé.",
+  errBirth: "Zadajte platný dátum narodenia, nie v budúcnosti.",
+  btnGoBasics: "Doplniť údaje"
 });

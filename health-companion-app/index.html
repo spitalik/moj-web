@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Spitalik Health</title>
 <meta name="description" content="Osobný zdravotný asistent: lieky, príznaky, návštevy lekára, preventívne prehliadky a otázky pre lekára. Dáta zostávajú v zariadení.">
-<meta name="theme-color" content="#0f1f1c" id="theme-color">
+<meta name="theme-color" content="#0b1a2a" id="theme-color">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Zdravie">
 <link rel="manifest" href="manifest.webmanifest">
@@ -313,6 +313,10 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
 .period-chips { margin-top: -2px; }
 .stats { display: flex; flex-wrap: wrap; gap: 4px 14px; margin-top: 8px; font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; }
 .stats strong { color: var(--fg); }
+.kpi-row { display: flex; flex-wrap: wrap; gap: 10px 28px; margin-top: 12px; }
+.kpi-row .kpi-l { font-size: 12px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: var(--muted); }
+.kpi-row .badge { margin-left: 8px; vertical-align: 6px; }
+.basics-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; margin-top: 8px; }
 .small-note { font-size: 12px; margin-top: 6px; }
 .bp-pill { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; font-weight: 600; color: var(--muted); }
 .bp-pill::before { content: ""; width: 9px; height: 9px; border-radius: 50%; background: currentColor; }
@@ -608,6 +612,7 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
     encKey = null; encSalt = null; mustUnlock = false; autoLocked = false;
     profile = { id: rec.id, name: rec.name, encrypted: !!rec.encrypted };
     setPref('profile', rec.id);
+    applyPalette();
     if (rec.encrypted) {
       state = HC.emptyState();
       render();
@@ -728,9 +733,26 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
       light: { bg: '#fbf0f5', card: '#ffffff', card2: '#f5e1ea', line: '#ecc9d8', fg: '#3b1427', muted: '#7d4b62', accent: '#b8336a', accentInk: '#ffffff', warn: '#9a6400', danger: '#b3261e', ok: '#1d7a4b', meds: '#2f5fb3', health: '#b8336a', measure: '#7a4fb0', doctor: '#1a7f96', checkups: '#1d7a4b', shadow: '0 6px 16px rgba(59,20,39,.08)' } }
   };
   var PALETTE_KEYS = ['lamp', 'ocean', 'mint', 'sunset', 'rose'];
+  // Farba sa pamätá pre každý profil zvlášť (predvoľba zariadenia paletteByProfile, dostupná aj pred odomknutím).
+  // Profil bez vlastnej voľby má predvolenú modrú (Ocean).
+  function paletteMap() {
+    var m = getPref('paletteByProfile') || {};
+    var legacy = getPref('palette'); // pôvodná spoločná voľba patrí naposledy otvorenému profilu
+    if (legacy) {
+      var pid = getPref('profile');
+      if (pid && !m[pid]) m[pid] = legacy;
+      setPref('paletteByProfile', m); setPref('palette', null);
+    }
+    return m;
+  }
+  function curPalette() {
+    var pid = profile ? profile.id : getPref('profile');
+    var name = pid ? paletteMap()[pid] : null;
+    return PALETTES[name] ? name : 'ocean';
+  }
   // Uplatní farebný profil a režim (tmavý/svetlý) na celú stránku.
   function applyPalette() {
-    var name = PALETTES[getPref('palette')] ? getPref('palette') : 'mint';
+    var name = curPalette();
     var light = getPref('mode') === 'light';
     var root = document.documentElement;
     root.dataset.theme = light ? 'light' : 'dark';
@@ -748,7 +770,12 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
       SB_.setStyle({ style: root.dataset.theme === 'light' ? 'LIGHT' : 'DARK' }).catch(function () {});
     }
   }
-  function setPalette(name) { setPref('palette', name); applyPalette(); }
+  function setPalette(name) {
+    var m = paletteMap();
+    if (profile) m[profile.id] = name;
+    setPref('paletteByProfile', m);
+    applyPalette();
+  }
   function setMode(mode) { setPref('mode', mode); applyPalette(); }
   // Veľkosť písma (predvoľba zariadenia): celé rozhranie sa zväčší.
   var FONT_SCALES = [100, 115, 130];
@@ -1552,6 +1579,41 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
   // Merania: krvný tlak, tep, hmotnosť, glykémia, teplota a výsledky vyšetrení s trendom
   // Merania s rovnakým dátumom a časom sa v grafe zobrazia ako jeden bod s priemernou hodnotou.
   var averageSameTime = HC.averageSameTime; // logika v logic.js (testovaná)
+  // Posledné meranie hmotnosti (podľa dátumu a času) a BMI z neho.
+  function latestWeight() {
+    return state.measurements.filter(function (m) { return m.type === 'weight'; }).sort(function (a, b) {
+      var x = a.date + ' ' + (a.time || ''), y = b.date + ' ' + (b.time || ''); return x < y ? -1 : x > y ? 1 : 0;
+    }).pop() || null;
+  }
+  function bmiKpi(noLabel) {
+    var w = latestWeight(), b = w ? HC.bmi(w.value, state.settings.heightCm) : null;
+    if (!b) return '';
+    var c = HC.bmiClass(b), cls = c === 'normal' ? 'ok' : c === 'obese' ? 'danger' : 'warn';
+    return '<div>' + (noLabel ? '' : '<div class="kpi-l">' + t('bmiLabel') + '</div>') + '<div class="big-val">' + fmtNum(b) + '<span class="badge ' + cls + '">' + esc(t('bmi_' + c)) + '</span></div>' +
+      '<div class="muted small-note">' + esc(t('bmiFromWeight', { w: fmtNum(w.value), date: fmtDate(w.date) })) + '</div></div>';
+  }
+  // Záložka Hmotnosť a BMI: aktuálne BMI, jeho priebeh a hranice WHO.
+  function bmiCardHtml(series, from, to, rangeOnly) {
+    var h = state.settings.heightCm;
+    var html = '<section class="card"><h2>' + t('bmiLabel') + '</h2>';
+    if (!h) return html + '<p class="muted">' + esc(t('bmiNeedHeight')) + '</p><button type="button" class="btn small" data-act="set-mtype" data-type="basics">' + esc(t('btnGoBasics')) + '</button></section>';
+    if (!latestWeight()) return html + '<p class="muted">' + esc(t('bmiNeedWeight')) + '</p></section>';
+    var pts = series.map(function (p) { return { x: p.date, t: p.time, y: HC.bmi(p.value, h) }; });
+    return html + '<div class="kpi-row">' + bmiKpi(true) + '</div>' + rangeOnly +
+      lineChart([{ color: 'var(--accent)', points: pts }], from, to, [
+        { y: 18.5, color: 'var(--warn)', label: fmtNum(18.5) }, { y: 25, color: 'var(--ok)', label: '25' }, { y: 30, color: 'var(--danger)', label: '30' }
+      ]) + '<p class="muted small-note">' + esc(t('bmiNote', { h: h })) + '</p></section>';
+  }
+  // Záložka Základné údaje: dátum narodenia (vek) a výška (BMI).
+  function basicsHtml(tod) {
+    var s = state.settings, age = HC.ageYears(s.birthDate, tod);
+    return '<section class="card"><h2>' + t('mBasicsTab') + '</h2><div class="basics-form">' +
+      '<label>' + t('fBirthDate') + '<input type="date" data-change="birth" max="' + tod + '" value="' + esc(s.birthDate || '') + '"></label>' +
+      '<label>' + t('fHeight') + '<input type="number" data-change="height" min="50" max="250" step="1" inputmode="numeric" value="' + esc(s.heightCm || '') + '"></label></div>' +
+      '<div class="kpi-row">' + (age != null ? '<div><div class="kpi-l">' + t('ageLabel') + '</div><div class="big-val">' + age + '</div></div>' : '') + bmiKpi() + '</div>' +
+      (s.heightCm && !latestWeight() ? '<p class="muted small-note">' + esc(t('bmiNeedWeight')) + '</p>' : '') +
+      '<p class="muted small-note">' + esc(t('basicsNote')) + '</p></section>';
+  }
   function toPts(list, type) { return list.map(function (p) { return { x: p.date, t: p.time, y: Number(HC.toDisplay(type, p.value, units())) }; }); }
 
   views.measure = function () {
@@ -1567,13 +1629,17 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
     var rangeOnly = '<div class="chart-sub"><span class="muted">' + rangeText + '</span></div>';
     var html = '<div class="section-head"><h1>' + t('measureTitle') + '</h1><div class="stack inline">' +
       '<button type="button" class="btn icon" data-act="measure-menu" aria-label="' + esc(t('moreActions')) + '" title="' + esc(t('moreActions')) + '">' + icon('more') + '</button>' +
-      (measureType === 'labs' ? roundAdd('add-lab', t('addLab')) : roundAdd('add-measure', t('addMeasure'))) + '</div></div>';
-    html += '<div class="stack inline">' + Object.keys(HC.MEASURE_TYPES).map(function (k) {
-      return '<button class="chip' + (k === measureType ? ' on' : '') + '" data-act="set-mtype" data-type="' + k + '">' + esc(measureLabel(k)) + '</button>';
+      (measureType === 'basics' ? '' : measureType === 'labs' ? roundAdd('add-lab', t('addLab')) : roundAdd('add-measure', t('addMeasure'))) + '</div></div>';
+    html += '<div class="stack inline">' +
+      '<button class="chip' + (measureType === 'basics' ? ' on' : '') + '" data-act="set-mtype" data-type="basics">' + esc(t('mBasicsTab')) + '</button>' +
+      // Hmotnosť a BMI hneď za Základnými údajmi (súvisia cez výšku), potom ostatné typy.
+      ['weight'].concat(Object.keys(HC.MEASURE_TYPES).filter(function (k) { return k !== 'weight'; })).map(function (k) {
+      return '<button class="chip' + (k === measureType ? ' on' : '') + '" data-act="set-mtype" data-type="' + k + '">' + esc(k === 'weight' ? t('mTabWeight') : measureLabel(k)) + '</button>';
     }).join('') +
       '<button class="chip' + (measureType === 'labs' ? ' on' : '') + '" data-act="set-mtype" data-type="labs">' + esc(t('labsTitle')) + '</button></div>';
     // Výsledky vyšetrení: samostatný pohľad (bez grafu meraní)
     if (measureType === 'labs') return html + labsHtml(tod);
+    if (measureType === 'basics') return html + basicsHtml(tod);
     var mr = state.settings.measureRemind;
     if (mr && mr.on && (mr.times || []).length) {
       html += '<button type="button" class="remind-line" data-act="measure-remind">' + icon('bell') + esc(t('mRemindTitle') + ': ' + mr.times.join(', ') + ' · ' + measureLabel(mr.type)) + '</button>';
@@ -1603,6 +1669,7 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
         (ty.two ? '<div class="chart-legend"><span style="color:var(--accent)">' + t('fValueSys') + '</span><span style="color:var(--danger)">' + t('fValue2') + '</span></div>' : '') +
         statsHtml(measureType, raw) +
         (ty.two ? '<p class="muted small-note">' + t('bpClassNote') + '</p>' : '') + '</section>';
+      if (measureType === 'weight') html += bmiCardHtml(series, from, to, rangeOnly);
       if (ty.two) {
         // Graf pulzu pri tlaku: len pulz zapísaný pri meraní tlaku (samostatný tep sem nepatrí).
         var pr = HC.pulseSeries(state.measurements, from, to, true);
@@ -2317,7 +2384,7 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
       var langOptions = I18N.languages().map(function (l) {
         return '<option value="' + esc(l.code) + '"' + (l.code === I18N.lang() ? ' selected' : '') + '>' + esc(l.flag + ' ' + l.name) + '</option>';
       }).join('');
-      var curPal = PALETTES[getPref('palette')] ? getPref('palette') : 'mint';
+      var curPal = curPalette();
       body = '<div class="onb-step"><div class="onb-ico">' + icon('heart') + '</div><p>' + t('onbWelcome') + '</p></div>' +
         '<label>' + t('langLabel') + '<select id="d-lang">' + langOptions + '</select></label>' +
         '<div class="swatches">' + PALETTE_KEYS.map(function (k) {
@@ -2366,7 +2433,7 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
         return '<option value="' + esc(p.id) + '"' + (profile && p.id === profile.id ? ' selected' : '') + '>' + esc(p.name) + (p.encrypted ? ' · ' + t('profileEncBadge') : '') + '</option>';
       }).join('');
       var enc = profile && profile.encrypted;
-      var curPal = PALETTES[getPref('palette')] ? getPref('palette') : 'mint';
+      var curPal = curPalette();
       var palOptions = PALETTE_KEYS.map(function (k) {
         return '<option value="' + k + '"' + (k === curPal ? ' selected' : '') + '>' + PALETTES[k].label + '</option>';
       }).join('');
@@ -2405,7 +2472,6 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
         '<h3 style="margin-top:6px">' + t('unitsTitle') + '</h3>' +
         '<label>' + t('fGlucoseUnit') + '<select id="d-u-glu"><option value="mmol">mmol/L</option><option value="mgdl"' + (units().glucose === 'mgdl' ? ' selected' : '') + '>mg/dL</option></select></label>' +
         '<label>' + t('fTempUnit') + '<select id="d-u-temp"><option value="c">°C</option><option value="f"' + (units().temp === 'f' ? ' selected' : '') + '>°F</option></select></label>' +
-        '<label>' + t('fHeight') + '<input id="d-height" type="number" min="50" max="250" step="1" inputmode="numeric" value="' + esc(state.settings.heightCm || '') + '"></label>' +
         '<h3 style="margin-top:6px">' + t('privacyTitle') + '</h3>' +
         '<p>' + t('dataLocal') + '</p>' +
         '<p class="muted">' + t('itemsStored', { n: count }) + '</p>' +
@@ -2556,7 +2622,10 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
           if (!ok) return;
           var del = profile.id;
           var other = list.filter(function (p) { return p.id !== del; })[0];
-          return flush().then(function () { return HCStore.deleteProfile(del); }).then(function () { activate(other); });
+          return flush().then(function () { return HCStore.deleteProfile(del); }).then(function () {
+            var pm = paletteMap(); delete pm[del]; setPref('paletteByProfile', pm);
+            activate(other);
+          });
         });
       }).catch(showError);
     }
@@ -2611,12 +2680,6 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
         if (target.id === 'd-u-glu') u.glucose = target.value; else u.temp = target.value;
         state.settings.units = u;
       });
-      return;
-    }
-    if (target.id === 'd-height') {
-      var hv = target.value.trim();
-      if (hv !== '' && !(Number(hv) >= 50 && Number(hv) <= 250)) { toast(t('errHeight')); return; }
-      commit(function () { state.settings.heightCm = hv === '' ? null : Number(hv); });
       return;
     }
     if (target.name === 'type' && dlgState && dlgState.spec.some(function (f) { return f.name === 'pulse'; })) { syncMeasureForm(); return; }
@@ -2971,6 +3034,18 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
     if (e.target.dataset && e.target.dataset.change === 'afilter') { attFilter = e.target.value; render(); return; }
     if (e.target.dataset && e.target.dataset.change === 'symname') { symName = e.target.value; render(); return; }
     if (e.target.dataset && e.target.dataset.change === 'symperiod') { symPeriod = e.target.value; render(); return; }
+    if (e.target.dataset && e.target.dataset.change === 'birth') {
+      var bv = e.target.value;
+      if (bv && HC.ageYears(bv, today()) == null) { toast(t('errBirth')); return; }
+      commit(function () { state.settings.birthDate = bv || null; });
+      return;
+    }
+    if (e.target.dataset && e.target.dataset.change === 'height') {
+      var hv = e.target.value.trim();
+      if (hv !== '' && !(Number(hv) >= 50 && Number(hv) <= 250)) { toast(t('errHeight')); return; }
+      commit(function () { state.settings.heightCm = hv === '' ? null : Number(hv); });
+      return;
+    }
     if (e.target.dataset && e.target.dataset.change === 'mperiod') {
       measurePeriod = e.target.value; setPref('mPeriod', measurePeriod); render();
     }
