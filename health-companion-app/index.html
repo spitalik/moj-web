@@ -1309,18 +1309,31 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
     dlgForm.elements['value'].closest('label').firstChild.textContent = (two ? t('fValueSys') : t('fValue')) + (unit ? ' (' + unit + ')' : '');
     dlgForm.elements['value2'].closest('label').hidden = !two;
     dlgForm.elements['pulse'].closest('label').hidden = !two;
-    // Dychová frekvencia: tlačidlo na počítadlo len pri tomto type.
-    var isResp = !!(typeEl && typeEl.value === 'resp');
+    // Dychová frekvencia a tep: tlačidlo na počítadlo len pri týchto typoch; texty podľa typu.
+    var kind = typeEl && (typeEl.value === 'resp' || typeEl.value === 'pulse') ? typeEl.value : '';
     var ro = dlgFields.querySelector('[data-resp-open]'), rc = dlgFields.querySelector('[data-resp]');
-    if (ro) ro.hidden = !isResp || (rc && !rc.hidden);
-    if (rc && !isResp) { respStop(); rc.hidden = true; }
+    if (rc && kind !== resp.kind) { respStop(); rc.hidden = true; respReset(); }
+    resp.kind = kind;
+    if (ro) ro.hidden = !kind || (rc && !rc.hidden);
+    if (kind && ro) {
+      var p = kind === 'pulse' ? 'pulse' : 'resp';
+      ro.querySelector('.resp-open-l').textContent = t(p + 'CountBtn');
+      rc.querySelector('.resp-hint').textContent = t(p + 'Hint');
+      rc.querySelector('.resp-l').textContent = t(p + 'TapLabel');
+    }
   }
   // ---------- Počítadlo dychov (ťuknutie pri každom nádychu počas 30 alebo 60 s) ----------
-  var resp = { dur: 30, count: 0, end: 0, timer: null };
+  // Rovnaké počítadlo slúži aj na tep (ťuknutie pri každom údere); resp.kind = 'resp' | 'pulse'.
+  var resp = { dur: 30, count: 0, end: 0, timer: null, kind: '' };
+  function respReset() {
+    var st = respEl('[data-resp-start]'); if (!st) return;
+    st.textContent = t('respStart'); respEl('.resp-n').textContent = '0'; respEl('[data-resp-tap]').disabled = true;
+    respEl('.resp-bar i').style.width = '0'; respEl('.resp-status').textContent = '';
+  }
   function respCounterHtml() {
-    return '<button type="button" class="btn small resp-open" data-resp-open hidden>' + icon('timer') + ' ' + esc(t('respCountBtn')) + '</button>' +
+    return '<button type="button" class="btn small resp-open" data-resp-open hidden>' + icon('timer') + ' <span class="resp-open-l">' + esc(t('respCountBtn')) + '</span></button>' +
       '<div class="resp-counter" data-resp hidden>' +
-      '<p class="muted small-note" style="margin:0">' + esc(t('respHint')) + '</p>' +
+      '<p class="muted small-note resp-hint" style="margin:0">' + esc(t('respHint')) + '</p>' +
       '<div class="resp-durs">' + esc(t('respDuration')) +
       [30, 60].map(function (d) { return '<button type="button" class="chip small' + (d === resp.dur ? ' on' : '') + '" data-resp-dur="' + d + '">' + d + ' s</button>'; }).join('') + '</div>' +
       '<button type="button" class="resp-tap" data-resp-tap disabled><span class="resp-n">0</span><span class="resp-l">' + esc(t('respTapLabel')) + '</span></button>' +
@@ -1339,7 +1352,7 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
     respStop();
     var perMin = Math.round(resp.count * 60 / resp.dur);
     respEl('[data-resp-tap]').disabled = true;
-    respEl('.resp-status').textContent = t('respResult', { n: perMin });
+    respEl('.resp-status').textContent = t(resp.kind === 'pulse' ? 'pulseResult' : 'respResult', { n: perMin });
     if (perMin > 0) dlgForm.elements['value'].value = perMin;
     if (navigator.vibrate) try { navigator.vibrate([60, 60, 60]); } catch (e) { /* bez vibrácie */ }
   }

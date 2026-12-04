@@ -702,5 +702,9 @@ HCI18N.add('es', {
   symAddBtn: "Añadir síntoma",
   unitsHeading: "Unidades",
   onbIceDone: "Los datos de emergencia están completos.",
-  onbMedsDone: "Medicamentos añadidos: {n}"
+  onbMedsDone: "Medicamentos añadidos: {n}",
+  pulseCountBtn: "Contar latidos",
+  pulseHint: "Localice el pulso en la muñeca o el cuello. Tras iniciar, toque el botón grande con cada latido. El resultado se rellena en el campo Valor.",
+  pulseTapLabel: "Toque con cada latido",
+  pulseResult: "{n} latidos por minuto – rellenado"
 });

@@ -702,5 +702,9 @@ HCI18N.add('de', {
   symAddBtn: "Symptom hinzufügen",
   unitsHeading: "Einheiten",
   onbIceDone: "Die Notfalldaten sind ausgefüllt.",
-  onbMedsDone: "Hinzugefügte Medikamente: {n}"
+  onbMedsDone: "Hinzugefügte Medikamente: {n}",
+  pulseCountBtn: "Herzschläge zählen",
+  pulseHint: "Ertasten Sie den Puls am Handgelenk oder am Hals. Tippen Sie nach dem Start bei jedem Schlag auf die große Taste. Das Ergebnis wird in das Feld Wert eingetragen.",
+  pulseTapLabel: "Bei jedem Schlag tippen",
+  pulseResult: "{n} Schläge pro Minute – eingetragen"
 });

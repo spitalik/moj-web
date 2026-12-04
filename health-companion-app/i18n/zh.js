@@ -702,5 +702,9 @@ HCI18N.add('zh', {
   symAddBtn: "添加症状",
   unitsHeading: "单位",
   onbIceDone: "紧急信息已填写。",
-  onbMedsDone: "已添加药物：{n}"
+  onbMedsDone: "已添加药物：{n}",
+  pulseCountBtn: "数心跳",
+  pulseHint: "在手腕或颈部摸到脉搏。开始后，每跳动一次就点一下大按钮。结果会填入“数值”栏。",
+  pulseTapLabel: "每跳一次点一下",
+  pulseResult: "每分钟 {n} 次 – 已填入"
 });

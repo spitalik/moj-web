@@ -702,5 +702,9 @@ HCI18N.add('tr', {
   symAddBtn: "Belirti ekle",
   unitsHeading: "Birimler",
   onbIceDone: "Acil durum bilgileri dolduruldu.",
-  onbMedsDone: "Eklenen ilaçlar: {n}"
+  onbMedsDone: "Eklenen ilaçlar: {n}",
+  pulseCountBtn: "Atımları say",
+  pulseHint: "Nabzınızı bilekte veya boyunda bulun. Başlattıktan sonra her atımda büyük düğmeye dokunun. Sonuç Değer alanına yazılır.",
+  pulseTapLabel: "Her atımda dokunun",
+  pulseResult: "Dakikada {n} atım – yazıldı"
 });

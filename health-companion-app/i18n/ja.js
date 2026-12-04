@@ -702,5 +702,9 @@ HCI18N.add('ja', {
   symAddBtn: "症状を追加",
   unitsHeading: "単位",
   onbIceDone: "緊急情報を入力しました。",
-  onbMedsDone: "追加した薬：{n}"
+  onbMedsDone: "追加した薬：{n}",
+  pulseCountBtn: "拍動を数える",
+  pulseHint: "手首か首で脈を探してください。開始後、拍動ごとに大きなボタンをタップします。結果は「値」欄に入力されます。",
+  pulseTapLabel: "拍動ごとにタップ",
+  pulseResult: "1分あたり{n}回 – 入力しました"
 });

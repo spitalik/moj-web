@@ -702,5 +702,9 @@ HCI18N.add('pt', {
   symAddBtn: "Adicionar sintoma",
   unitsHeading: "Unidades",
   onbIceDone: "Os dados de emergência estão preenchidos.",
-  onbMedsDone: "Medicamentos adicionados: {n}"
+  onbMedsDone: "Medicamentos adicionados: {n}",
+  pulseCountBtn: "Contar batimentos",
+  pulseHint: "Encontre o pulso no pulso ou no pescoço. Depois de iniciar, toque no botão grande a cada batimento. O resultado é preenchido no campo Valor.",
+  pulseTapLabel: "Toque a cada batimento",
+  pulseResult: "{n} batimentos por minuto – preenchido"
 });

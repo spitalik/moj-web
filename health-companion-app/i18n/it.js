@@ -702,5 +702,9 @@ HCI18N.add('it', {
   symAddBtn: "Aggiungi sintomo",
   unitsHeading: "Unità",
   onbIceDone: "I dati di emergenza sono compilati.",
-  onbMedsDone: "Farmaci aggiunti: {n}"
+  onbMedsDone: "Farmaci aggiunti: {n}",
+  pulseCountBtn: "Conta i battiti",
+  pulseHint: "Trova il polso sul polso o sul collo. Dopo l’avvio, tocca il pulsante grande a ogni battito. Il risultato viene inserito nel campo Valore.",
+  pulseTapLabel: "Tocca a ogni battito",
+  pulseResult: "{n} battiti al minuto – inserito"
 });

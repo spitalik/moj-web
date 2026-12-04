@@ -702,5 +702,9 @@ HCI18N.add('fr', {
   symAddBtn: "Ajouter un symptôme",
   unitsHeading: "Unités",
   onbIceDone: "Les informations d’urgence sont renseignées.",
-  onbMedsDone: "Médicaments ajoutés : {n}"
+  onbMedsDone: "Médicaments ajoutés : {n}",
+  pulseCountBtn: "Compter les battements",
+  pulseHint: "Trouvez votre pouls au poignet ou au cou. Après le démarrage, touchez le grand bouton à chaque battement. Le résultat est saisi dans le champ Valeur.",
+  pulseTapLabel: "Touchez à chaque battement",
+  pulseResult: "{n} battements par minute – saisi"
 });

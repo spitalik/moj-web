@@ -702,5 +702,9 @@ HCI18N.add('sk', {
   symAddBtn: "Pridať príznak",
   unitsHeading: "Jednotky",
   onbIceDone: "Núdzové údaje sú vyplnené.",
-  onbMedsDone: "Pridané lieky: {n}"
+  onbMedsDone: "Pridané lieky: {n}",
+  pulseCountBtn: "Spočítať údery",
+  pulseHint: "Nahmatajte pulz na zápästí alebo na krku. Po spustení ťuknite na veľké tlačidlo pri každom údere. Výsledok sa vyplní do poľa Hodnota.",
+  pulseTapLabel: "Ťuknite pri každom údere",
+  pulseResult: "{n} úderov za minútu – vyplnené"
 });

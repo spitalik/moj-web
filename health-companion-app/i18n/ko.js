@@ -702,5 +702,9 @@ HCI18N.add('ko', {
   symAddBtn: "증상 추가",
   unitsHeading: "단위",
   onbIceDone: "응급 정보를 입력했습니다.",
-  onbMedsDone: "추가한 약: {n}"
+  onbMedsDone: "추가한 약: {n}",
+  pulseCountBtn: "맥박 세기",
+  pulseHint: "손목이나 목에서 맥박을 찾으세요. 시작한 후 맥박이 뛸 때마다 큰 버튼을 누르세요. 결과는 값 필드에 입력됩니다.",
+  pulseTapLabel: "맥박마다 누르기",
+  pulseResult: "분당 {n}회 – 입력됨"
 });

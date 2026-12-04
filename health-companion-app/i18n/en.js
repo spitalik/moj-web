@@ -702,5 +702,9 @@ HCI18N.add('en', {
   symAddBtn: "Add symptom",
   unitsHeading: "Units",
   onbIceDone: "Emergency information is filled in.",
-  onbMedsDone: "Medications added: {n}"
+  onbMedsDone: "Medications added: {n}",
+  pulseCountBtn: "Count heartbeats",
+  pulseHint: "Find your pulse on the wrist or neck. After starting, tap the big button on each beat. The result is filled into the Value field.",
+  pulseTapLabel: "Tap on each beat",
+  pulseResult: "{n} beats per minute – filled in"
 });
