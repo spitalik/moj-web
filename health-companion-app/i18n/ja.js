@@ -669,5 +669,16 @@ HCI18N.add('ja', {
   bmi_obese: "肥満",
   bmiNote: "身長 {h} cm で計算。WHOの成人基準：18.5 – 25 – 30。子ども、妊娠中、筋肉量が多い場合、BMIは正確ではありません。",
   errBirth: "未来ではない正しい生年月日を入力してください。",
-  btnGoBasics: "情報を入力"
+  btnGoBasics: "情報を入力",
+  mType_resp: "呼吸数",
+  respCountBtn: "呼吸を数える",
+  respHint: "楽に座り、普段どおりに呼吸してください。開始後、息を吸うたびに大きなボタンをタップします。結果は「値」に入力されます。",
+  respDuration: "時間：",
+  respTapLabel: "息を吸うたびにタップ",
+  respStart: "開始",
+  respAgain: "もう一度",
+  respClose: "閉じる",
+  respLeft: "残り {s} 秒",
+  respResult: "1分あたり {n} 回 – 入力しました",
+  respNote: "成人の安静時の目安：1分間に12～20回。数えていることを意識すると呼吸が変わるため、さりげなく数えてください。"
 });

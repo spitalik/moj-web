@@ -669,5 +669,16 @@ HCI18N.add('de', {
   bmi_obese: "Adipositas",
   bmiNote: "Berechnet aus einer Körpergröße von {h} cm. WHO-Grenzwerte für Erwachsene: 18,5 – 25 – 30. Bei Kindern, in der Schwangerschaft und bei viel Muskelmasse ist der BMI nicht aussagekräftig.",
   errBirth: "Geben Sie ein gültiges Geburtsdatum ein, das nicht in der Zukunft liegt.",
-  btnGoBasics: "Daten ergänzen"
+  btnGoBasics: "Daten ergänzen",
+  mType_resp: "Atemfrequenz",
+  respCountBtn: "Atemzüge zählen",
+  respHint: "Ruhig sitzen und normal atmen. Nach dem Start bei jedem Einatmen auf die große Taste tippen. Das Ergebnis wird in das Feld Wert eingetragen.",
+  respDuration: "Dauer:",
+  respTapLabel: "Bei jedem Einatmen tippen",
+  respStart: "Starten",
+  respAgain: "Erneut",
+  respClose: "Schließen",
+  respLeft: "Noch {s} s",
+  respResult: "{n} Atemzüge pro Minute – eingetragen",
+  respNote: "Normal in Ruhe bei Erwachsenen: 12 – 20 Atemzüge pro Minute. Unauffällig zählen – wer es weiß, atmet anders."
 });

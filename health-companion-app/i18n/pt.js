@@ -669,5 +669,16 @@ HCI18N.add('pt', {
   bmi_obese: "Obesidade",
   bmiNote: "Calculado com altura de {h} cm. Limites da OMS para adultos: 18,5 – 25 – 30. O IMC não é confiável para crianças, na gravidez ou com muita massa muscular.",
   errBirth: "Informe uma data de nascimento válida, que não esteja no futuro.",
-  btnGoBasics: "Completar dados"
+  btnGoBasics: "Completar dados",
+  mType_resp: "Frequência respiratória",
+  respCountBtn: "Contar respirações",
+  respHint: "Sente-se tranquilo e respire normalmente. Depois de iniciar, toque no botão grande a cada inspiração. O resultado é preenchido no campo Valor.",
+  respDuration: "Duração:",
+  respTapLabel: "Toque a cada inspiração",
+  respStart: "Iniciar",
+  respAgain: "De novo",
+  respClose: "Fechar",
+  respLeft: "Faltam {s} s",
+  respResult: "{n} respirações por minuto – preenchido",
+  respNote: "Normal em repouso em adultos: 12 – 20 respirações por minuto. Conte discretamente – quem sabe que está sendo contado respira de outra forma."
 });

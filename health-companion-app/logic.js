@@ -38,6 +38,7 @@
   var MEASURE_TYPES = {
     bp: { unit: 'mmHg', min: 40, max: 300, two: true },
     pulse: { unit: '/min', min: 20, max: 250 },
+    resp: { unit: '/min', min: 4, max: 80 },
     weight: { unit: 'kg', min: 1, max: 500 },
     glucose: { unit: 'mmol/L', min: 0.5, max: 50 },
     temp: { unit: '°C', min: 30, max: 45 }

@@ -248,6 +248,20 @@ input[type="file"] { padding: 7px; }
 .range-col input[type="range"] { width: 100%; display: block; margin: 0; }
 .range-scale { display: flex; justify-content: space-between; font-size: 11px; color: var(--muted); padding: 0 1px; margin-top: -4px; }
 .range-scale span { width: 14px; text-align: center; }
+.resp-open { align-self: flex-start; display: inline-flex; align-items: center; gap: 6px; }
+.resp-counter { display: flex; flex-direction: column; gap: 10px; padding: 12px; border: 1px solid var(--line); border-radius: 14px; background: var(--card-2); }
+.resp-counter .resp-durs { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--muted); font-weight: 600; }
+.resp-counter .resp-durs .chip { cursor: pointer; }
+.resp-tap { width: 100%; min-height: 150px; border-radius: 18px; border: 2px solid var(--accent); background: var(--card); color: var(--fg);
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; touch-action: manipulation; user-select: none; -webkit-user-select: none; cursor: pointer; }
+.resp-tap:disabled { opacity: .45; cursor: default; }
+.resp-tap:not(:disabled):active { background: var(--accent); color: var(--accent-ink); }
+.resp-tap .resp-n { font-size: 44px; font-weight: 800; font-variant-numeric: tabular-nums; line-height: 1; }
+.resp-tap .resp-l { font-size: 13px; font-weight: 600; color: inherit; opacity: .8; }
+.resp-bar { height: 6px; border-radius: 999px; background: var(--line); overflow: hidden; }
+.resp-bar i { display: block; height: 100%; width: 0; background: var(--accent); }
+.resp-status { font-size: 14px; font-weight: 600; text-align: center; min-height: 20px; }
+.resp-actions { display: flex; gap: 8px; justify-content: center; }
 textarea { min-height: 70px; resize: vertical; }
 .form-error { color: var(--danger); font-weight: 600; font-size: 14px; }
 .form-actions { display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap; }
@@ -288,8 +302,14 @@ textarea { min-height: 70px; resize: vertical; }
 .suggest .chip { cursor: pointer; color: var(--fg); }
 .ico { width: 18px; height: 18px; flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; vertical-align: -3px; }
 .btn-round svg { width: 22px; height: 22px; }
-dialog.confirm { max-width: 360px; }
-dialog.confirm p { margin: 4px 0 16px; font-size: 15px; line-height: 1.45; }
+/* Potvrdzovacie okno: ikona, otázka a dve rovnako široké tlačidlá. */
+dialog.confirm { width: min(340px, calc(100vw - 40px)); padding: 24px 20px 18px; text-align: center; }
+dialog.confirm .c-ico { width: 52px; height: 52px; margin: 0 auto 14px; border-radius: 50%; display: grid; place-items: center;
+  background: var(--card-2); background: color-mix(in srgb, var(--danger) 16%, transparent); color: var(--danger); }
+dialog.confirm .c-ico .ico { width: 26px; height: 26px; }
+dialog.confirm p { margin: 0 0 20px; font-size: 16px; font-weight: 600; line-height: 1.4; overflow-wrap: anywhere; }
+dialog.confirm .form-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+dialog.confirm .btn { width: 100%; min-height: 44px; }
 .btn.danger-fill { background: var(--danger); border-color: var(--danger); color: #fff; }
 .mini-select { width: auto; padding: 4px 8px; font-size: 12px; border-radius: 999px; background: var(--card-2); }
 .chart-sub { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin: -4px 0 8px; font-size: 13px; }
@@ -420,6 +440,7 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
 </dialog>
 
 <dialog id="cdlg" class="confirm" aria-labelledby="cdlg-msg">
+  <div class="c-ico" id="cdlg-ico" aria-hidden="true"></div>
   <p id="cdlg-msg"></p>
   <div class="form-actions">
     <button type="button" class="btn" id="cdlg-no">Zrušiť</button>
@@ -872,6 +893,7 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
     plus: '<path d="M12 5v14M5 12h14"/>',
     close: '<path d="M6 6l12 12M18 6L6 18"/>',
     bell: '<path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.9 1.9 0 0 0 3.4 0"/>',
+    timer: '<circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2M9 2h6"/>',
     more: '<circle cx="5" cy="12" r="1.2"/><circle cx="12" cy="12" r="1.2"/><circle cx="19" cy="12" r="1.2"/>',
     download: '<path d="M12 4v11M7 10l5 5 5-5M5 20h14"/>',
     medical: '<path d="M9 3h6v6h6v6h-6v6H9v-6H3V9h6z"/>',
@@ -885,6 +907,7 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
     clip: '<path d="M21 11.5l-8.5 8.5a5 5 0 0 1-7-7L14 4.5a3.5 3.5 0 0 1 5 5L10.5 18a2 2 0 0 1-3-3L15 7.5"/>',
     edit: '<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M14 6l4 4"/>',
     trash: '<path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/>',
+    alert: '<path d="M12 3l10 18H2z"/><path d="M12 10v5"/><circle cx="12" cy="18" r="0.6" fill="currentColor"/>',
     map: '<path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/>',
     back: '<path d="M15 6l-6 6 6 6"/>',
     share: '<circle cx="18" cy="5" r="2.5"/><circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="19" r="2.5"/><path d="M8.2 10.8l7.6-4.4M8.2 13.2l7.6 4.4"/>',
@@ -912,6 +935,8 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
     return new Promise(function (resolve) {
       var yes = document.getElementById('cdlg-yes'), no = document.getElementById('cdlg-no');
       document.getElementById('cdlg-msg').textContent = msg;
+      // Kôš pri mazaní, výstraha pri iných nevratných krokoch (vlastný text tlačidla).
+      document.getElementById('cdlg-ico').innerHTML = icon(yesText ? 'alert' : 'trash');
       yes.textContent = yesText || t('remove');
       no.textContent = t('cancel');
       var settled = false;
@@ -1014,11 +1039,12 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
     var st = HC.measureStats(pts);
     if (!st.n) return '';
     var two = type === 'bp' && st.second;
-    var whole = type === 'bp' || type === 'pulse'; // tlak a tep v celých číslach
+    var whole = type === 'bp' || type === 'pulse' || type === 'resp'; // tlak, tep a dych v celých číslach
     function f(k) { return (whole ? fmtNum(Math.round(st.main[k])) : dispVal(type, st.main[k])) + (two ? '/' + fmtNum(Math.round(st.second[k])) : ''); }
     var parts = [t('statAvg') + ' <strong>' + esc(f('avg')) + '</strong>' + (two ? ' ' + bpPill(st.main.avg, st.second.avg) : ''),
       t('statMin') + ' ' + esc(f('min')), t('statMax') + ' ' + esc(f('max')), esc(t('statCount', { n: st.n }))];
     if (type === 'bp') parts.push(esc(t('statHigh', { n: HC.bpHighCount(pts, 135, 85) })));
+    if (type === 'resp') parts.push(esc(t('statOutPulse', { min: IDEAL_RESP.min, max: IDEAL_RESP.max, n: HC.outsideCount(pts, IDEAL_RESP.min, IDEAL_RESP.max) })));
     if (type === 'pulse') parts.push(esc(t('statOutPulse', { min: pulseRange().min, max: pulseRange().max, n: HC.outsideCount(pts, pulseRange().min, pulseRange().max) })));
     if (type === 'glucose' && tgt('gluMin') != null && tgt('gluMax') != null) {
       parts.push(esc(t('statOutPulse', { min: dispVal('glucose', tgt('gluMin')), max: dispVal('glucose', tgt('gluMax')), n: HC.outsideCount(pts, tgt('gluMin'), tgt('gluMax')) })));
@@ -1040,6 +1066,8 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
   var IDEAL_BP = { sys: 120, dia: 80 };
   // Ideálny rozsah tepu v kľude (úder/min).
   var IDEAL_PULSE = { min: 60, max: 100 };
+  // Dychová frekvencia dospelého v pokoji (dychy/min).
+  var IDEAL_RESP = { min: 12, max: 20 };
   // Vlastné cieľové hodnoty (Merania → ⋯ → Cieľové hodnoty), uložené v základných jednotkách. Prázdne = predvolené.
   function tgt(k) { var v = (state.settings.targets || {})[k]; return v == null || v === '' || !isFinite(Number(v)) ? null : Number(v); }
   function bpTarget() { return { sys: tgt('bpSys') || IDEAL_BP['sys'], dia: tgt('bpDia') || IDEAL_BP['dia'] }; }
@@ -1050,6 +1078,7 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
     function add(k, color) { var v = tgt(k); if (v != null) { var d = Number(HC.toDisplay(type, v, units())); refs.push({ y: d, color: color, label: fmtNum(Math.round(d * 10) / 10) }); } }
     if (type === 'weight') add('weight', 'var(--ok)');
     if (type === 'glucose') { add('gluMax', 'var(--ok)'); add('gluMin', 'var(--ok)'); }
+    if (type === 'resp') { refs.push({ y: IDEAL_RESP.max, color: 'var(--ok)', label: String(IDEAL_RESP.max) }); refs.push({ y: IDEAL_RESP.min, color: 'var(--ok)', label: String(IDEAL_RESP.min) }); }
     return refs.length ? refs : null;
   }
   // refs (nepovinné): vodorovné prerušované čiary, napr. ideálne hodnoty [{y, color, label}].
@@ -1077,7 +1106,8 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
     });
     (refs || []).forEach(function (r) {
       svg += '<line x1="' + L + '" y1="' + Y(r.y).toFixed(1) + '" x2="' + (W - R) + '" y2="' + Y(r.y).toFixed(1) + '" stroke-dasharray="6 5" stroke-width="1.5" style="stroke:' + r.color + '"/>' +
-        '<text x="' + (W - R - 4) + '" y="' + (Y(r.y) - 5).toFixed(1) + '" font-size="11" font-weight="700" text-anchor="end" style="fill:' + r.color + '">' + esc(r.label) + '</text>';
+        // Popisok nad čiarou; pri hornom okraji grafu pod ňou, aby sa neorezal a nezasahoval do ovládačov nad grafom.
+        '<text x="' + (W - R - 4) + '" y="' + (Y(r.y) - 5 < T + 12 ? Y(r.y) + 15 : Y(r.y) - 5).toFixed(1) + '" font-size="11" font-weight="700" text-anchor="end" style="fill:' + r.color + '">' + esc(r.label) + '</text>';
     });
     series.forEach(function (s) {
       var sorted = s.points.filter(function (p) { return p.y != null && isFinite(p.y); }).sort(function (a, b) {
@@ -1120,6 +1150,7 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
     document.getElementById('dlg-title').textContent = title;
     dlgFields.innerHTML = spec.map(function (f) {
       if (f.type === 'note') return '<p class="muted">' + esc(f.label) + '</p>';
+      if (f.type === 'html') return f.html;
       var v = values && values[f.name] != null ? values[f.name] : '';
       var req = f.required ? ' required' : '';
       var ph = f.placeholder ? ' placeholder="' + esc(f.placeholder) + '"' : '';
@@ -1197,6 +1228,72 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
     dlgForm.elements['value'].closest('label').firstChild.textContent = (two ? t('fValueSys') : t('fValue')) + (unit ? ' (' + unit + ')' : '');
     dlgForm.elements['value2'].closest('label').hidden = !two;
     dlgForm.elements['pulse'].closest('label').hidden = !two;
+    // Dychová frekvencia: tlačidlo na počítadlo len pri tomto type.
+    var isResp = !!(typeEl && typeEl.value === 'resp');
+    var ro = dlgFields.querySelector('[data-resp-open]'), rc = dlgFields.querySelector('[data-resp]');
+    if (ro) ro.hidden = !isResp || (rc && !rc.hidden);
+    if (rc && !isResp) { respStop(); rc.hidden = true; }
+  }
+  // ---------- Počítadlo dychov (ťuknutie pri každom nádychu počas 30 alebo 60 s) ----------
+  var resp = { dur: 30, count: 0, end: 0, timer: null };
+  function respCounterHtml() {
+    return '<button type="button" class="btn small resp-open" data-resp-open hidden>' + icon('timer') + ' ' + esc(t('respCountBtn')) + '</button>' +
+      '<div class="resp-counter" data-resp hidden>' +
+      '<p class="muted small-note" style="margin:0">' + esc(t('respHint')) + '</p>' +
+      '<div class="resp-durs">' + esc(t('respDuration')) +
+      [30, 60].map(function (d) { return '<button type="button" class="chip small' + (d === resp.dur ? ' on' : '') + '" data-resp-dur="' + d + '">' + d + ' s</button>'; }).join('') + '</div>' +
+      '<button type="button" class="resp-tap" data-resp-tap disabled><span class="resp-n">0</span><span class="resp-l">' + esc(t('respTapLabel')) + '</span></button>' +
+      '<div class="resp-bar"><i></i></div><div class="resp-status" aria-live="polite"></div>' +
+      '<div class="resp-actions"><button type="button" class="btn small primary" data-resp-start>' + esc(t('respStart')) + '</button>' +
+      '<button type="button" class="btn small" data-resp-close>' + esc(t('respClose')) + '</button></div></div>';
+  }
+  function respEl(sel) { return dlgFields.querySelector('[data-resp] ' + sel); }
+  function respStop() { if (resp.timer) { clearInterval(resp.timer); resp.timer = null; } }
+  function respTick() {
+    var box = dlgFields.querySelector('[data-resp]');
+    if (!box || !dlg.open) { respStop(); return; }
+    var left = Math.max(0, resp.end - Date.now());
+    respEl('.resp-bar i').style.width = (100 - left / (resp.dur * 10)) + '%';
+    if (left > 0) { respEl('.resp-status').textContent = t('respLeft', { s: Math.ceil(left / 1000) }); return; }
+    respStop();
+    var perMin = Math.round(resp.count * 60 / resp.dur);
+    respEl('[data-resp-tap]').disabled = true;
+    respEl('.resp-status').textContent = t('respResult', { n: perMin });
+    if (perMin > 0) dlgForm.elements['value'].value = perMin;
+    if (navigator.vibrate) try { navigator.vibrate([60, 60, 60]); } catch (e) { /* bez vibrácie */ }
+  }
+  function respClick(el) {
+    if (el.hasAttribute('data-resp-open')) {
+      dlgFields.querySelector('[data-resp]').hidden = false; el.hidden = true; return true;
+    }
+    if (el.hasAttribute('data-resp-close')) {
+      respStop(); dlgFields.querySelector('[data-resp]').hidden = true; dlgFields.querySelector('[data-resp-open]').hidden = false; return true;
+    }
+    if (el.dataset.respDur) {
+      if (resp.timer) return true;
+      resp.dur = Number(el.dataset.respDur);
+      dlgFields.querySelectorAll('[data-resp-dur]').forEach(function (c) { c.classList.toggle('on', c === el); });
+      return true;
+    }
+    if (el.hasAttribute('data-resp-start')) {
+      respStop();
+      resp.count = 0; resp.end = Date.now() + resp.dur * 1000;
+      respEl('.resp-n').textContent = '0';
+      respEl('[data-resp-tap]').disabled = false;
+      el.textContent = t('respAgain'); // opätovné stlačenie počas merania začne odpočet odznova
+      resp.timer = setInterval(respTick, 200);
+      respTick();
+      respEl('[data-resp-tap]').focus();
+      return true;
+    }
+    if (el.hasAttribute('data-resp-tap')) {
+      if (!resp.timer) return true;
+      resp.count++;
+      respEl('.resp-n').textContent = String(resp.count);
+      if (navigator.vibrate) try { navigator.vibrate(15); } catch (e) { /* bez vibrácie */ }
+      return true;
+    }
+    return false;
   }
   // Ordinačné hodiny: pole 7 dní (0 = pondelok), každý deň { from, to } alebo null (zatvorené).
   var DEFAULT_WEEK = [0, 1, 2, 3, 4].map(function () { return { from: '07:00', to: '14:00' }; }).concat([null, null]);
@@ -1254,7 +1351,7 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
   function readForm() {
     var out = {};
     dlgState.spec.forEach(function (f) {
-      if (f.type === 'note') return;
+      if (f.type === 'note' || f.type === 'html') return;
       if (f.type === 'week') { out[f.name] = readWeek(f.name); return; }
       if (f.type === 'days') {
         out[f.name] = [].slice.call(dlgForm.querySelectorAll('fieldset[name="' + f.name + '"] input:checked')).map(function (i) { return Number(i.value); });
@@ -1668,7 +1765,8 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
         ] : targetRefs(measureType)) +
         (ty.two ? '<div class="chart-legend"><span style="color:var(--accent)">' + t('fValueSys') + '</span><span style="color:var(--danger)">' + t('fValue2') + '</span></div>' : '') +
         statsHtml(measureType, raw) +
-        (ty.two ? '<p class="muted small-note">' + t('bpClassNote') + '</p>' : '') + '</section>';
+        (ty.two ? '<p class="muted small-note">' + t('bpClassNote') + '</p>' : '') +
+        (measureType === 'resp' ? '<p class="muted small-note">' + esc(t('respNote')) + '</p>' : '') + '</section>';
       if (measureType === 'weight') html += bmiCardHtml(series, from, to, rangeOnly);
       if (ty.two) {
         // Graf pulzu pri tlaku: len pulz zapísaný pri meraní tlaku (samostatný tep sem nepatrí).
@@ -2089,6 +2187,7 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
         { name: 'value', label: t('fValue'), type: 'number', step: 'any', required: true },
         { name: 'value2', label: t('fValue2'), type: 'number', step: 'any' },
         { name: 'pulse', label: t('fPulse'), type: 'number', step: 'any' },
+        { name: '_resp', type: 'html', html: respCounterHtml() },
         { name: 'notes', label: t('fNotesGeneric'), type: 'textarea' }
       ], isEdit ? Object.assign({}, m, { value: inputNum(HC.toDisplay(m.type, m.value, units())) }) : { type: measureType, date: today(), time: nowTime() },
       function (v) {
@@ -2572,6 +2671,8 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
   }
 
   function onDataClick(e) {
+    var rb = e.target.closest && e.target.closest('[data-resp-open],[data-resp-close],[data-resp-dur],[data-resp-start],[data-resp-tap]');
+    if (rb && respClick(rb)) return;
     var pal = e.target.closest && e.target.closest('[data-pal]');
     if (pal) { setPalette(pal.dataset.pal); if (dlgFields.querySelector('[data-onb]')) openOnboarding(onbStep); else openData(); return; }
     var sg = e.target.closest && e.target.closest('[data-suggest]');
@@ -2782,7 +2883,7 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
       var st = HC.measureStats(pts);
       if (!st.n) return '';
       var two = k === 'bp' && st.second;
-      var whole = k === 'bp' || k === 'pulse';
+      var whole = k === 'bp' || k === 'pulse' || k === 'resp';
       function f(x) { return (whole ? String(Math.round(st.main[x])) : dispVal(k, st.main[x])) + (two ? '/' + Math.round(st.second[x]) : ''); }
       return '<tr><td>' + esc(measureLabel(k)) + ' (' + esc(HC.displayUnit(k, units())) + ')</td><td>' + esc(f('avg')) + (two ? ' – ' + esc(t('bp_' + HC.bpClass(st.main.avg, st.second.avg))) : '') + '</td><td>' + esc(f('min')) + '</td><td>' + esc(f('max')) + '</td><td>' + st.n + '</td></tr>';
     }).join('');

@@ -669,5 +669,16 @@ HCI18N.add('sk', {
   bmi_obese: "Obezita",
   bmiNote: "Vypočítané z výšky {h} cm. Hranice WHO pre dospelých: 18,5 – 25 – 30. Pri deťoch, v tehotenstve a pri veľkej svalovej hmote nie je BMI spoľahlivé.",
   errBirth: "Zadajte platný dátum narodenia, nie v budúcnosti.",
-  btnGoBasics: "Doplniť údaje"
+  btnGoBasics: "Doplniť údaje",
+  mType_resp: "Dychová frekvencia",
+  respCountBtn: "Spočítať dychy",
+  respHint: "Seďte pokojne a dýchajte normálne. Po spustení ťuknite na veľké tlačidlo pri každom nádychu. Výsledok sa vyplní do poľa Hodnota.",
+  respDuration: "Trvanie:",
+  respTapLabel: "Ťuknite pri nádychu",
+  respStart: "Spustiť",
+  respAgain: "Znova",
+  respClose: "Zavrieť",
+  respLeft: "Zostáva {s} s",
+  respResult: "{n} dychov za minútu – vyplnené",
+  respNote: "Norma v pokoji u dospelých: 12 – 20 dychov za minútu. Najpresnejšie je počítať nenápadne – kto vie, že ho niekto počíta, dýcha inak."
 });

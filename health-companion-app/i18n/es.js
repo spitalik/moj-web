@@ -669,5 +669,16 @@ HCI18N.add('es', {
   bmi_obese: "Obesidad",
   bmiNote: "Calculado con una altura de {h} cm. Umbrales de la OMS para adultos: 18,5 – 25 – 30. El IMC no es fiable en niños, durante el embarazo ni con mucha masa muscular.",
   errBirth: "Introduce una fecha de nacimiento válida que no esté en el futuro.",
-  btnGoBasics: "Completar datos"
+  btnGoBasics: "Completar datos",
+  mType_resp: "Frecuencia respiratoria",
+  respCountBtn: "Contar respiraciones",
+  respHint: "Siéntate tranquilo y respira con normalidad. Tras iniciar, toca el botón grande en cada inspiración. El resultado se rellena en el campo Valor.",
+  respDuration: "Duración:",
+  respTapLabel: "Toca en cada inspiración",
+  respStart: "Iniciar",
+  respAgain: "Otra vez",
+  respClose: "Cerrar",
+  respLeft: "Quedan {s} s",
+  respResult: "{n} respiraciones por minuto – rellenado",
+  respNote: "Normal en reposo en adultos: 12 – 20 respiraciones por minuto. Cuenta con discreción: quien sabe que le cuentan respira de otra forma."
 });

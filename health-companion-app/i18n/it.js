@@ -669,5 +669,16 @@ HCI18N.add('it', {
   bmi_obese: "Obesità",
   bmiNote: "Calcolato con un’altezza di {h} cm. Soglie OMS per adulti: 18,5 – 25 – 30. L’IMC non è affidabile nei bambini, in gravidanza o con molta massa muscolare.",
   errBirth: "Inserisci una data di nascita valida, non nel futuro.",
-  btnGoBasics: "Completa i dati"
+  btnGoBasics: "Completa i dati",
+  mType_resp: "Frequenza respiratoria",
+  respCountBtn: "Conta i respiri",
+  respHint: "Stai seduto tranquillo e respira normalmente. Dopo l’avvio, tocca il pulsante grande a ogni inspirazione. Il risultato viene inserito nel campo Valore.",
+  respDuration: "Durata:",
+  respTapLabel: "Tocca a ogni inspirazione",
+  respStart: "Avvia",
+  respAgain: "Di nuovo",
+  respClose: "Chiudi",
+  respLeft: "Mancano {s} s",
+  respResult: "{n} respiri al minuto – inserito",
+  respNote: "Normale a riposo negli adulti: 12 – 20 respiri al minuto. Conta con discrezione: chi sa di essere osservato respira diversamente."
 });

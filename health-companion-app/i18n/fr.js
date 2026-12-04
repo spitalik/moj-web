@@ -669,5 +669,16 @@ HCI18N.add('fr', {
   bmi_obese: "Obésité",
   bmiNote: "Calculé avec une taille de {h} cm. Seuils de l’OMS pour les adultes : 18,5 – 25 – 30. L’IMC n’est pas fiable chez l’enfant, pendant la grossesse ni en cas de forte masse musculaire.",
   errBirth: "Saisissez une date de naissance valide, qui ne soit pas dans le futur.",
-  btnGoBasics: "Compléter"
+  btnGoBasics: "Compléter",
+  mType_resp: "Fréquence respiratoire",
+  respCountBtn: "Compter les respirations",
+  respHint: "Restez assis au calme et respirez normalement. Après le démarrage, touchez le grand bouton à chaque inspiration. Le résultat est inscrit dans le champ Valeur.",
+  respDuration: "Durée :",
+  respTapLabel: "Touchez à chaque inspiration",
+  respStart: "Démarrer",
+  respAgain: "Recommencer",
+  respClose: "Fermer",
+  respLeft: "Encore {s} s",
+  respResult: "{n} respirations par minute – renseigné",
+  respNote: "Normale au repos chez l’adulte : 12 – 20 respirations par minute. Comptez discrètement : on respire autrement quand on se sait observé."
 });

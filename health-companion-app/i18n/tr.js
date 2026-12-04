@@ -669,5 +669,16 @@ HCI18N.add('tr', {
   bmi_obese: "Obez",
   bmiNote: "{h} cm boy ile hesaplandı. Yetişkinler için DSÖ eşikleri: 18,5 – 25 – 30. VKİ çocuklarda, hamilelikte ve yüksek kas kütlesinde güvenilir değildir.",
   errBirth: "Gelecekte olmayan geçerli bir doğum tarihi girin.",
-  btnGoBasics: "Bilgileri tamamla"
+  btnGoBasics: "Bilgileri tamamla",
+  mType_resp: "Solunum hızı",
+  respCountBtn: "Nefesleri say",
+  respHint: "Sakin oturun ve normal nefes alın. Başlattıktan sonra her nefes alışta büyük düğmeye dokunun. Sonuç Değer alanına yazılır.",
+  respDuration: "Süre:",
+  respTapLabel: "Her nefes alışta dokunun",
+  respStart: "Başlat",
+  respAgain: "Tekrar",
+  respClose: "Kapat",
+  respLeft: "{s} sn kaldı",
+  respResult: "Dakikada {n} nefes – yazıldı",
+  respNote: "Yetişkinlerde dinlenme hâlinde normal: dakikada 12 – 20 nefes. Fark ettirmeden sayın – sayıldığını bilen kişi farklı nefes alır."
 });

@@ -669,5 +669,16 @@ HCI18N.add('ko', {
   bmi_obese: "비만",
   bmiNote: "키 {h} cm 기준으로 계산했습니다. 성인 WHO 기준: 18.5 – 25 – 30. 어린이, 임신 중, 근육량이 많은 경우 BMI는 정확하지 않습니다.",
   errBirth: "미래가 아닌 올바른 생년월일을 입력하세요.",
-  btnGoBasics: "정보 입력"
+  btnGoBasics: "정보 입력",
+  mType_resp: "호흡수",
+  respCountBtn: "호흡 세기",
+  respHint: "편안히 앉아 평소처럼 숨을 쉬세요. 시작한 뒤 숨을 들이쉴 때마다 큰 버튼을 누르세요. 결과는 값 칸에 입력됩니다.",
+  respDuration: "시간:",
+  respTapLabel: "숨을 들이쉴 때마다 누르기",
+  respStart: "시작",
+  respAgain: "다시",
+  respClose: "닫기",
+  respLeft: "{s}초 남음",
+  respResult: "분당 {n}회 – 입력됨",
+  respNote: "성인 안정 시 정상: 분당 12 – 20회. 측정 사실을 알면 호흡이 달라지므로 눈치채지 않게 세세요."
 });

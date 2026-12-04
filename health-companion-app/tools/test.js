@@ -173,6 +173,14 @@ test('pripomienka zálohy: bez údajov nie, nikdy exportované áno, po 30 dňoc
   assert.strictEqual(HC.backupDue(full, '2026-10-01', '2026-11-20'), true);
 });
 
+test('dychová frekvencia: platný rozsah 4–80 za minútu', () => {
+  const m = v => ({ type: 'resp', date: '2026-12-04', time: '08:00', value: v });
+  assert.strictEqual(HC.validateMeasurement(m(16)), null);
+  assert.ok(HC.validateMeasurement(m(2)));
+  assert.ok(HC.validateMeasurement(m(120)));
+  assert.strictEqual(HC.displayUnit('resp', {}), '/min');
+});
+
 test('vek z dátumu narodenia a kategória BMI', () => {
   assert.strictEqual(HC.ageYears('1974-12-05', '2026-12-04'), 51);
   assert.strictEqual(HC.ageYears('1974-12-04', '2026-12-04'), 52);

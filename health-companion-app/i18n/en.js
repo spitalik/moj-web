@@ -669,5 +669,16 @@ HCI18N.add('en', {
   bmi_obese: "Obesity",
   bmiNote: "Calculated from a height of {h} cm. WHO adult thresholds: 18.5 – 25 – 30. BMI is not reliable for children, during pregnancy or with high muscle mass.",
   errBirth: "Enter a valid date of birth that is not in the future.",
-  btnGoBasics: "Add details"
+  btnGoBasics: "Add details",
+  mType_resp: "Breathing rate",
+  respCountBtn: "Count breaths",
+  respHint: "Sit still and breathe normally. After starting, tap the big button on each breath in. The result is filled into the Value field.",
+  respDuration: "Duration:",
+  respTapLabel: "Tap on each breath in",
+  respStart: "Start",
+  respAgain: "Again",
+  respClose: "Close",
+  respLeft: "{s} s left",
+  respResult: "{n} breaths per minute – filled in",
+  respNote: "Normal adult resting rate: 12 – 20 breaths per minute. Count discreetly – people breathe differently when they know they are being counted."
 });

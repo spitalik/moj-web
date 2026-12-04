@@ -669,5 +669,16 @@ HCI18N.add('zh', {
   bmi_obese: "肥胖",
   bmiNote: "按身高 {h} cm 计算。世卫组织成人标准：18.5 – 25 – 30。BMI 不适用于儿童、孕期或肌肉量较大的人。",
   errBirth: "请输入有效的出生日期，不能晚于今天。",
-  btnGoBasics: "填写信息"
+  btnGoBasics: "填写信息",
+  mType_resp: "呼吸频率",
+  respCountBtn: "数呼吸",
+  respHint: "安静坐好，正常呼吸。开始后每次吸气时点一下大按钮。结果会填入“数值”栏。",
+  respDuration: "时长：",
+  respTapLabel: "每次吸气时点击",
+  respStart: "开始",
+  respAgain: "再来一次",
+  respClose: "关闭",
+  respLeft: "剩余 {s} 秒",
+  respResult: "每分钟 {n} 次 – 已填入",
+  respNote: "成人静息时正常：每分钟 12 – 20 次。请不动声色地数——知道自己被数时，呼吸会改变。"
 });
