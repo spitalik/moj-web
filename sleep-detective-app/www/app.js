@@ -38,6 +38,7 @@ let FACTORS = BASE_FACTORS, FMAP = {};
 const UNSAFE = /[<>&"'`\\]/g, UNSAFE1 = /[<>&"'`\\]/;
 const isObj = v => !!v && typeof v === "object" && !Array.isArray(v);
 const okDate = v => typeof v === "string" && /^\d{4}-\d\d-\d\d$/.test(v);
+const okHm = v => typeof v === "string" && /^([01]\d|2[0-3]):[0-5]\d$/.test(v);
 function cleanDeep(v, depth) {
   if (typeof v === "string") return v.replace(UNSAFE, "");
   if (typeof v === "number") return isFinite(v) ? v : null;
@@ -51,6 +52,8 @@ function cleanDeep(v, depth) {
 function cleanData(d) {
   const x = Object.assign(emptyData(), cleanDeep(isObj(d) ? d : {}, 0));
   x.nights = (Array.isArray(x.nights) ? x.nights : []).filter(n => isObj(n) && okDate(n.date));
+  // čas uloženia a vstávania z ranného záznamu: len „HH:MM“, inak ho zahodíme
+  x.nights.forEach(n => ["bed", "up"].forEach(k => { if (k in n && !okHm(n[k])) delete n[k]; }));
   ["evenings", "verdicts", "sounds"].forEach(k => { if (!isObj(x[k])) x[k] = {}; });
   Object.keys(x.evenings).forEach(k => {
     const e = x.evenings[k];
@@ -135,7 +138,7 @@ const DATA_KEY = "sleepDetective.data.v2";
 const SET_KEY = "sleepDetective.settings.v1";
 const LEGACY_KEY = "sleepDetective.state.v1";   // staré ukážkové dáta z prototypu
 const emptyData = () => ({
-  nights: [],      // ranné check-iny: { date, quality, duration, latency, wakes, energy }
+  nights: [],      // ranné check-iny: { date, quality, duration, latency, wakes, energy, bed?, up? } (bed/up = „HH:MM“)
   evenings: {},    // večerné záznamy podľa dátumu: { f: {faktor: true}, saved }
   exp: null,       // bežiaci experiment: { k, start, length }
   verdicts: {},    // výsledky experimentov podľa faktora

@@ -1023,8 +1023,8 @@ async function asyncTests() {
     assert.deepStrictEqual([...bytes.slice(0, 3)], [0xef, 0xbb, 0xbf], 'CSV bez BOM (Excel zle zobrazí diakritiku)');
     const lines = (await blobs[0].text()).trim().split(/\r\n/);
     assert.ok(lines[0].startsWith('Ráno;Kvalita'));
-    assert.ok(lines.includes('2027-01-06;3;6,5;22;1;3;Káva po 14:00;;;'), 'riadok s faktorom: ' + lines.join(' | '));
-    assert.ok(lines.includes('2027-01-07;3;6,5;22;1;3;;12;3;'), 'riadok so zvukom');
+    assert.ok(lines.includes('2027-01-06;3;6,5;;;22;1;3;Káva po 14:00;;;'), 'riadok s faktorom: ' + lines.join(' | '));
+    assert.ok(lines.includes('2027-01-07;3;6,5;;;22;1;3;;12;3;'), 'riadok so zvukom');
     click({ act: 'close' });
   });
 
@@ -1041,6 +1041,62 @@ async function asyncTests() {
     click({ act: 'printReport' });
     assert.strictEqual(printed, 1, 'tlač sa nespustila');
     assert.ok(els['#print'].innerHTML.includes('nie je zdravotnícka pomôcka'));
+    click({ act: 'close' });
+  });
+
+  await at('pravidelnosť: čas uloženia a vstávania v rannom zázname, karta v spise, CSV, prehľad a podvrhnuté časy', async () => {
+    ['ci-bed', 'ci-up', 'err-ci', 'ci-sug'].forEach(id => { els['#' + id] = Object.assign(el(id), { id, value: '' }); });
+    // časy sa predvyplnia z nočného záznamu a ich zmena prepočíta návrh dĺžky spánku
+    setData({ sounds: { [iso2(10)]: { rec: day(9, 23), start: day(9, 23), end: day(10, 6, 45), snoreMin: 0, noise: 2, partial: false, clips: [], segs: [], timeline: [] } } });
+    fakeNow = day(10, 8);
+    click({ act: 'checkin' }); click({ ans: '4' });
+    assert.ok(sheet().includes('id="ci-bed"') && sheet().includes('value="23:00"') && sheet().includes('value="06:45"'), 'časy sa nepredvyplnili zo záznamu');
+    assert.ok(sheet().includes('Nočný záznam bežal 7:45 h'), 'bez zmeny časov má platiť návrh zo záznamu');
+    type('ci-bed', '22.15');
+    assert.ok(els['#ci-sug'].innerHTML.includes('Od uloženia po vstávanie je 8:30 h') && /opt sug" type="button" data-ans="8.5"/.test(els['#ci-sug'].innerHTML), 'návrh sa neprepočítal z časov');
+    type('ci-up', '7:9x');
+    assert.ok(!els['#err-ci'].hidden && els['#err-ci'].textContent.includes('HH:MM'), 'chybný čas nehlási chybu');
+    type('ci-up', '6:45');
+    assert.ok(els['#err-ci'].hidden, 'chyba ostala po oprave');
+    [7.5, 10, 0, 4].forEach(v => click({ ans: String(v) }));
+    if (sheet().includes('data-act="ciFactorsDone"')) click({ act: 'ciFactorsDone' });
+    let n = data().nights.find(x => x.date === iso2(10));
+    assert.strictEqual(n.bed, '22:15'); assert.strictEqual(n.up, '06:45');
+    click({ act: 'close' });
+    // bez záznamu a bez zadaných časov sa nič neuloží
+    fakeNow = day(11, 8);
+    click({ act: 'checkin' }); click({ ans: '3' });
+    assert.ok(sheet().includes('value=""') && !sheet().includes('Od uloženia'), 'prázdne časy alebo návrh bez údajov');
+    [6.5, 10, 0, 3].forEach(v => click({ ans: String(v) }));
+    if (sheet().includes('data-act="ciFactorsDone"')) click({ act: 'ciFactorsDone' });
+    n = data().nights.find(x => x.date === iso2(11));
+    assert.ok(!('bed' in n) && !('up' in n), 'uložili sa prázdne časy');
+    click({ act: 'close' });
+
+    // karta v spise len z ranných časov (bez nahrávania): cez týždeň 23:00–6:30, cez víkend 1:00–9:30
+    const nights = [];
+    for (let d = 2; d <= 15; d++) {
+      const wk = [0, 6].includes(new RealDate(2027, 0, d).getDay());
+      nights.push({ date: iso2(d), quality: 3, duration: 7.5, latency: 10, wakes: 1, energy: 3, bed: wk ? '01:00' : '23:00', up: wk ? '09:30' : '06:30' });
+    }
+    nights[1].bed = '<b>'; nights[2].up = '25:00'; nights[3].bed = 2300;   // podvrhnuté časy
+    setData({ nights });
+    fakeNow = day(15, 21);
+    click({ tab: 'case' });
+    const v = view();
+    assert.ok(v.includes('Pravidelnosť · 11 nocí') && v.includes('Spať chodíš okolo'), 'chýba karta pravidelnosti z ranných časov: ' + (v.match(/Pravidelnosť[^<]*/) || [''])[0]);
+    assert.ok(v.includes('nepravidelný') && v.includes('neskôr') && v.includes('Čas v posteli po nociach'), 'chýba hodnotenie, víkendový posun alebo graf');
+    assert.ok(!v.includes('začiatok a koniec nočného záznamu'), 'poznámka o zázname pri nociach bez záznamu');
+    assert.ok(!v.includes('<b>') || !/<title>[^<]*<b>/.test(v), 'podvrhnutý čas sa dostal do stránky');
+    click({ act: 'nightDetail', date: iso2(6) });
+    assert.ok(sheet().includes('Do postele – vstávanie') && sheet().includes('23:00 – 06:30'), 'detail noci nemá časy');
+    click({ act: 'close' });
+    click({ act: 'report' });
+    assert.ok(sheet().includes('Do postele (priemer)') && sheet().includes('Pravidelnosť') && sheet().includes('víkendový posun +'), 'prehľad pre lekára nemá pravidelnosť');
+    click({ act: 'close' });
+    blobs = [];
+    click({ act: 'settings' }); click({ act: 'exportCsv' }); await settle();
+    assert.ok((await blobs[blobs.length - 1].text()).includes(iso2(6) + ';3;7,5;23:00;06:30;10'), 'CSV nemá časy');
     click({ act: 'close' });
   });
 
@@ -1110,7 +1166,7 @@ async function asyncTests() {
     click({ act: 'close' });
     blobs = [];
     click({ act: 'exportCsv' });
-    assert.ok((await blobs[0].text()).includes('2027-01-11;;;;;;;;;100'), 'CSV bez hmotnosti');
+    assert.ok((await blobs[0].text()).includes('2027-01-11;;;;;;;;;;;100'), 'CSV bez hmotnosti');
     click({ act: 'settings' }); click({ act: 'privacy' });
     assert.ok(sheet().includes('výška, vývoj hmotnosti, rok narodenia a pohlavie'));
     click({ act: 'settings' }); click({ act: 'askDelBody' }); click({ act: 'modalOk' });

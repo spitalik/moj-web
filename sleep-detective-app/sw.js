@@ -1,6 +1,6 @@
 /* Service worker Spitalik Sleep: offline režim a inštalovateľnosť.
    Pri zmene súborov zvýš verziu CACHE, inak si používatelia načítajú starú verziu. */
-const CACHE = 'sleep-detective-v52';
+const CACHE = 'sleep-detective-v53';
 const ASSETS = [
   './',
   './index.html',

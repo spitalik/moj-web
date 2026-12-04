@@ -209,6 +209,7 @@ document.addEventListener("change", e => {
 document.addEventListener("input", e => {
   if (e.target.id === "set-name") { SET.name = e.target.value.trim(); saveSet(); }
   if (e.target.id === "cf-name") UI.cfName = e.target.value;
+  if (e.target.id === "ci-bed" || e.target.id === "ci-up") ciTimeInput(e.target);
   if (/^set-clip[ns]-(snore|noise)$/.test(e.target.id)) setClipNum(e.target);
   if (e.target.id === "set-kbps") { SET.clipKbps = Number(e.target.value); saveSet(); }
   if (e.target.id === "set-auto-from" || e.target.id === "set-auto-to") {

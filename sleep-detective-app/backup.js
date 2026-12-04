@@ -68,7 +68,7 @@ function csvText() {
   const rows = [L("csvHead").slice()];
   [...dates].sort().forEach(d => {
     const n = D.nights.find(x => x.date === d) || {}, ev = D.evenings[addDays(d, -1)], s = D.sounds[d];
-    rows.push([d, num(n.quality), num(n.duration), num(n.latency), num(n.wakes), num(n.energy),
+    rows.push([d, num(n.quality), num(n.duration), n.bed || "", n.up || "", num(n.latency), num(n.wakes), num(n.energy),
       ev ? FACTORS.filter(F => ev.f[F.k]).map(F => F.name).join(", ") || L("nothingSpecial") : "",
       s ? num(s.snoreMin) : "", s ? num(s.noise) : "", wt[d] != null ? num(wt[d]) : ""]);
   });
@@ -97,7 +97,14 @@ function reportHtml(days) {
     row(L("durationLabel"), avg("duration", v => hmShort(v) + " h")) +
     row(L("m.latency"), avg("latency", v => min(Math.round(v)))) +
     row(L("repWakes"), avg("wakes", dec)) +
-    row(L("repEnergy"), avg("energy", dec)) + "</tbody></table>";
+    row(L("repEnergy"), avg("energy", dec));
+  const rr = rhythmRows(from, to);
+  if (rr.length >= 3) {
+    const st = rhythmStats(rr), pm = v => " (± " + L("unitMin", { n: Math.round(v) }) + ")";
+    h += row(L("repBed"), minClock(st.bed) + pm(st.bsd)) + row(L("repUp"), minClock(st.up) + pm(st.usd)) +
+      row(L("repRhythm"), L(RHYTHM_PILL[st.level][1]) + (st.shift !== null ? ", " + L("repShift", { h: (st.shift >= 0 ? "+" : "−") + hmShort(Math.abs(st.shift) / 60) }) : ""));
+  }
+  h += "</tbody></table>";
   if (sk.length) {
     const sn = sk.map(k => D.sounds[k].snoreMin || 0);
     h += "<h2>" + L("repSnore") + "</h2><table><tbody>" +
