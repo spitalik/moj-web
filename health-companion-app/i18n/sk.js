@@ -710,5 +710,7 @@ HCI18N.add('sk', {
   respGetReady: "Pripravte sa…",
   respGo: "Štart",
   respWaitFirst: "Prvé ťuknutie spustí meranie",
-  respTooFew: "Príliš málo ťuknutí – skúste to znova"
+  respTooFew: "Príliš málo ťuknutí – skúste to znova",
+  filterDoctor: "Lekár",
+  filterAllDoctors: "Všetci"
 });

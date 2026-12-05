@@ -710,5 +710,7 @@ HCI18N.add('tr', {
   respGetReady: "Hazırlanın…",
   respGo: "Başla",
   respWaitFirst: "İlk dokunuş ölçümü başlatır",
-  respTooFew: "Çok az dokunuş – lütfen tekrar deneyin"
+  respTooFew: "Çok az dokunuş – lütfen tekrar deneyin",
+  filterDoctor: "Doktor",
+  filterAllDoctors: "Tümü"
 });

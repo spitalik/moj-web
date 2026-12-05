@@ -710,5 +710,7 @@ HCI18N.add('de', {
   respGetReady: "Bereit machen…",
   respGo: "Los",
   respWaitFirst: "Das erste Tippen startet die Messung",
-  respTooFew: "Zu wenige Tipper – bitte erneut versuchen"
+  respTooFew: "Zu wenige Tipper – bitte erneut versuchen",
+  filterDoctor: "Arzt",
+  filterAllDoctors: "Alle"
 });

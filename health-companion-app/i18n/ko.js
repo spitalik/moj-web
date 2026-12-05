@@ -710,5 +710,7 @@ HCI18N.add('ko', {
   respGetReady: "준비하세요…",
   respGo: "시작",
   respWaitFirst: "첫 번째 탭으로 측정이 시작됩니다",
-  respTooFew: "탭이 너무 적습니다 – 다시 시도하세요"
+  respTooFew: "탭이 너무 적습니다 – 다시 시도하세요",
+  filterDoctor: "의사",
+  filterAllDoctors: "전체"
 });

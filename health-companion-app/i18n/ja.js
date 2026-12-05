@@ -710,5 +710,7 @@ HCI18N.add('ja', {
   respGetReady: "準備してください…",
   respGo: "スタート",
   respWaitFirst: "最初のタップで測定が始まります",
-  respTooFew: "タップが少なすぎます – もう一度お試しください"
+  respTooFew: "タップが少なすぎます – もう一度お試しください",
+  filterDoctor: "医師",
+  filterAllDoctors: "すべて"
 });

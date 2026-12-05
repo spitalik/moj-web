@@ -710,5 +710,7 @@ HCI18N.add('en', {
   respGetReady: "Get ready…",
   respGo: "Go",
   respWaitFirst: "The first tap starts the measurement",
-  respTooFew: "Too few taps – please try again"
+  respTooFew: "Too few taps – please try again",
+  filterDoctor: "Doctor",
+  filterAllDoctors: "All"
 });

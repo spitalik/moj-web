@@ -710,5 +710,7 @@ HCI18N.add('pt', {
   respGetReady: "Prepare-se…",
   respGo: "Já",
   respWaitFirst: "O primeiro toque inicia a medição",
-  respTooFew: "Poucos toques – tente novamente"
+  respTooFew: "Poucos toques – tente novamente",
+  filterDoctor: "Médico",
+  filterAllDoctors: "Todos"
 });

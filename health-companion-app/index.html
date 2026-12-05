@@ -165,6 +165,7 @@ main[data-tab="checkups"] { --sec: var(--c-checkups); }
 
 .dose { display: flex; align-items: center; gap: 10px; padding: 10px 0; border-top: 1px solid var(--line); }
 .dose:first-of-type { border-top: 0; }
+.dose[data-act] { cursor: pointer; }
 .dose .time { font-variant-numeric: tabular-nums; font-weight: 700; min-width: 52px; }
 .dose .info { flex: 1; min-width: 0; }
 .dose .name { font-weight: 600; }
@@ -708,6 +709,7 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
             encKey = key;
             encSalt = fresh.enc.salt;
             autoLocked = false;
+            delete manualLocked[fresh.id];
             state = HC.normalizeState(JSON.parse(json));
             mustUnlock = false;
             dlgCancelAction = null;
@@ -731,6 +733,7 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
   }
 
   function lockNow(auto) {
+    if (!auto) manualLocked[profile.id] = true;
     flush().then(function () { return HCStore.getProfile(profile.id); }).then(function (rec) {
       autoLocked = !!auto;
       encKey = null; encSalt = null;
@@ -1630,7 +1633,8 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
           (med && HC.lowStock(med) ? ' · <span class="badge warn">' + t('lowStockBadge') + '</span>' : '');
         var snooze = d.status ? '' : '<button class="snooze" data-act="snooze-dose" data-key="' + esc(d.key) + '" data-date="' + tod + '" aria-label="' + esc(t('snoozeBtn')) + '" title="' + esc(t('snoozeBtn')) + '">' +
           '<svg viewBox="0 0 24 24"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2 2M9 2h6"/></svg></button>';
-        return '<div class="' + cls + '">' +
+        // Ťuknutie mimo tlačidiel presunie na liek na karte Lieky.
+        return '<div class="' + cls + '" data-act="goto-med" data-id="' + esc(d.medId) + '" role="button" tabindex="0" title="' + esc(t('tabMeds')) + '">' +
           '<div class="time">' + d.time + '</div>' +
           '<div class="info"><div class="name">' + esc(d.name) + '</div><div class="muted">' + sub + '</div></div>' +
           '<div class="dose-btns">' +
@@ -1963,6 +1967,7 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
   var showAllPast = false;   // zobraziť aj staršie absolvované návštevy
   var showAnswered = false;  // zobraziť zodpovedané otázky
   var PAST_LIMIT = 5;
+  var vFilter = '';  // filter návštev podľa lekára zo zoznamu ('' = všetci)
   var qFilter = '', attFilter = '';  // filter podľa návštevy ('' = všetky, '__none' = bez návštevy)
   function visitAtts(v) { return state.attachments.filter(function (x) { return x.visitId === v.id; }); }
   function visitQs(v) { return state.questions.filter(function (q) { return !q.done && q.visitId === v.id; }); }
@@ -2000,8 +2005,17 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
     var td = today();
     var html = '<div class="section-head"><h2>' + t('visitsTitle') + '</h2>' + roundAdd('add-visit', t('addVisit')) + '</div>';
     if (!state.visits.length) return html + '<div class="empty">' + t('visitsEmpty') + '</div>';
-    var planned = state.visits.filter(function (v) { return v.date >= td; }).sort(function (x, y) { return visitKey(x) < visitKey(y) ? -1 : visitKey(x) > visitKey(y) ? 1 : 0; });
-    var past = pastVisits();
+    if (vFilter && !findBy(state.contacts, vFilter)) vFilter = '';
+    if (state.contacts.length) {
+      html += '<label class="filter-line">' + esc(t('filterDoctor')) + '<select data-change="vfilter">' +
+        '<option value="">' + esc(t('filterAllDoctors')) + '</option>' +
+        sortBy(state.contacts, 'name').map(function (c) { return '<option value="' + esc(c.id) + '"' + (vFilter === c.id ? ' selected' : '') + '>' + esc(c.name + (c.specialty ? ' – ' + c.specialty : '')) + '</option>'; }).join('') +
+        '</select></label>';
+    }
+    var vis = function (v) { return !vFilter || visitContactId(v) === vFilter; };
+    if (vFilter && !state.visits.some(vis)) return html + '<div class="empty">' + t('filterEmpty') + '</div>';
+    var planned = state.visits.filter(vis).filter(function (v) { return v.date >= td; }).sort(function (x, y) { return visitKey(x) < visitKey(y) ? -1 : visitKey(x) > visitKey(y) ? 1 : 0; });
+    var past = pastVisits().filter(vis);
     html += '<h3 class="group-title">' + t('visitsPlanned') + '</h3>';
     html += planned.length ? planned.map(function (v) { return visitCard(v, true); }).join('') : '<p class="muted group-empty">' + t('visitsPlannedEmpty') + '</p>';
     if (past.length) {
@@ -2069,6 +2083,7 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
         (c.notes ? '<p style="margin-top:6px">' + esc(c.notes) + '</p>' : '') +
         '<div class="form-actions" style="margin-top:10px">' +
           (c.phone ? '<a class="btn small primary" data-act="noop" href="' + esc(HC.telHref(c.phone)) + '">' + icon('phone') + t('callBtn') + '</a>' : '') +
+          '<button class="btn small" data-act="doctor-visits" data-id="' + esc(c.id) + '">' + esc(t('docTabVisits')) + ' (' + state.visits.filter(function (v) { return visitContactId(v) === c.id; }).length + ')</button>' +
           editDelBtns('contact', c.id) + '</div>';
       return '<section class="card" id="contact-' + esc(c.id) + '">' + head + body + '</section>';
     }).join('');
@@ -3363,6 +3378,7 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
   }
   // Zmena výberu v obsahu záložky (obdobie grafu).
   document.getElementById('view').addEventListener('change', function (e) {
+    if (e.target.dataset && e.target.dataset.change === 'vfilter') { vFilter = e.target.value; showAllPast = false; render(); return; }
     if (e.target.dataset && e.target.dataset.change === 'qfilter') { qFilter = e.target.value; render(); return; }
     if (e.target.dataset && e.target.dataset.change === 'afilter') { attFilter = e.target.value; render(); return; }
     if (e.target.dataset && e.target.dataset.change === 'symname') { symName = e.target.value; render(); return; }
@@ -3408,18 +3424,20 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
     if (el) handleAct(el.dataset.act, el.dataset.id, el);
   });
   // Stav dávky: 'taken', 'skipped' alebo null. Zásoby: užitie odpočíta kus, zrušenie ho vráti.
+  // Zmení stav dávky v stave st (aktívny profil alebo iný profil pri akcii z notifikácie).
+  function doseOn(st, date, key, next) {
+    var curStatus = HC.doseStatus((st.taken[date] && st.taken[date][key]) || null);
+    st.taken = HC.setDoseStatus(st.taken, date, key, next);
+    var med = findBy(st.meds, key.split('|')[0]);
+    if (med && typeof med.stock === 'number') {
+      if (curStatus !== 'taken' && next === 'taken') med.stock = Math.max(0, med.stock - 1);
+      if (curStatus === 'taken' && next !== 'taken') med.stock = med.stock + 1;
+    }
+  }
   function setDose(date, key, next) {
-    var curStatus = HC.doseStatus((state.taken[date] && state.taken[date][key]) || null);
     justTaken = next === 'taken' ? key + '|' + date : null;
     if (next === 'taken') haptic('light');
-    commit(function () {
-      state.taken = HC.setDoseStatus(state.taken, date, key, next);
-      var med = findBy(state.meds, key.split('|')[0]);
-      if (med && typeof med.stock === 'number') {
-        if (curStatus !== 'taken' && next === 'taken') med.stock = Math.max(0, med.stock - 1);
-        if (curStatus === 'taken' && next !== 'taken') med.stock = med.stock + 1;
-      }
-    });
+    commit(function () { doseOn(state, date, key, next); });
   }
   function handleAct(act, id, el) {
     var m, s, p, v, q, c, added;
@@ -3463,6 +3481,7 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
       case 'add-symptom': forms.symptom(null); break;
       case 'add-symptom-like': forms.symptom(null, symName); break;
       case 'goto-symptom': setView('symptoms'); flashEl('sym-' + id); break;
+      case 'goto-med': setView('meds'); flashEl('med-' + id); break;
       case 'edit-symptom': forms.symptom(findBy(state.symptoms, id)); break;
       case 'del-symptom':
         confirmDelete(t('confirmDeleteSymptom')).then(function (ok) { if (ok) commit(function () { state.symptoms = removeBy(state.symptoms, id); }); }); break;
@@ -3511,7 +3530,7 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
           }).catch(showError);
         });
         break;
-      case 'add-visit': forms.visit(null); break;
+      case 'add-visit': forms.visit(null, view === 'doctor' && docTab === 'visits' && vFilter ? { date: today(), contactId: vFilter } : undefined); break;
       case 'edit-visit': forms.visit(findBy(state.visits, id)); break;
       case 'del-visit':
         confirmDelete(t('confirmDeleteVisit')).then(function (ok) {
@@ -3523,7 +3542,9 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
           });
         }); break;
       case 'doc-tab':
-        docTab = el.dataset.key; setPref('docTab', docTab); qFilter = ''; attFilter = ''; render(); window.scrollTo(0, 0); break;
+        docTab = el.dataset.key; setPref('docTab', docTab); qFilter = ''; attFilter = ''; vFilter = ''; render(); window.scrollTo(0, 0); break;
+      case 'doctor-visits':
+        docTab = 'visits'; setPref('docTab', docTab); vFilter = id; showAllPast = false; setView('doctor'); break;
       case 'visit-questions':
         docTab = 'questions'; setPref('docTab', docTab); qFilter = id; setView('doctor'); break;
       case 'visit-atts':
@@ -3534,7 +3555,7 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
       case 'show-older': showAllPast = true; render(); break;
       case 'noop': break; // odkaz (napr. Zavolať) – nech neklikne na rozbaľovací riadok
       case 'open-visit':
-        docTab = 'visits'; setPref('docTab', 'visits');
+        docTab = 'visits'; setPref('docTab', 'visits'); vFilter = '';
         v = findBy(state.visits, id);
         if (v && v.date < today()) {
           openVisits[id] = true;
@@ -3606,9 +3627,9 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
 
   // Ďalšie pripomienky pre deň „day“: návštevy (deň vopred 18:00 a 2 h pred), prehliadky a očkovania
   // (3 dni vopred a v deň termínu o 9:00) a dochádzajúce lieky (raz, o 9:00). view = kam otvoriť appku.
-  function extraReminders(day, tod) {
+  function extraReminders(st, day, tod) {
     var out = [];
-    state.visits.forEach(function (v) {
+    st.visits.forEach(function (v) {
       var name = v.doctor || v.specialty || v.reason || '';
       if (v.date === HC.addDays(day, 1)) out.push({ key: 'visit1|' + v.id, time: '18:00', title: t('remVisitTitle'), body: t('remVisitTomorrow', { name: name }) + (v.time ? ' (' + v.time + ')' : ''), view: 'doctor' });
       if (v.date === day) {
@@ -3623,11 +3644,11 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
       if (date === HC.addDays(day, 3)) out.push({ key: k + '|3', time: '09:00', title: t('remDueTitle'), body: t('remDueSoon', { name: name, date: fmtDate(date) }), view: 'checkups' });
       if (date === day) out.push({ key: k + '|0', time: '09:00', title: t('remDueTitle'), body: t('remDueToday', { name: name }), view: 'checkups' });
     }
-    state.checkups.forEach(function (c) { due('chk|' + c.id, c.name, HC.checkupStatus(c, tod).dueDate); });
-    state.vaccinations.forEach(function (x) { due('vac|' + x.id, t('dueVacc', { name: x.name }), x.nextDate); });
+    st.checkups.forEach(function (c) { due('chk|' + c.id, c.name, HC.checkupStatus(c, tod).dueDate); });
+    st.vaccinations.forEach(function (x) { due('vac|' + x.id, t('dueVacc', { name: x.name }), x.nextDate); });
     // Zásoby: keď lieku ostane na LOW_STOCK_DAYS dní; ak už dochádza, len najbližšie ráno.
     var firstMorning = nowTime() < '09:00' ? tod : HC.addDays(tod, 1);
-    state.meds.forEach(function (m) {
+    st.meds.forEach(function (m) {
       if (!HC.medActiveOn(m, day) || HC.isPrn(m)) return;
       var d = HC.daysOfSupply(m);
       if (d === null) return;
@@ -3638,6 +3659,24 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
     return out;
   }
 
+  // Pripomienky idú pre všetky profily. Aktívny profil sa berie z pamäte, ostatné nezašifrované z úložiska.
+  // Zašifrovaný profil sa bez hesla prečítať nedá: jeho pripomienky naplánované pri poslednom odomknutí
+  // ostanú (keep), okrem ručného zamknutia (manualLocked), ktoré ich zruší.
+  var manualLocked = {};
+  function reminderSources() {
+    return HCStore.listProfiles().then(function (recs) {
+      var list = [], keep = {}, multi = recs.length > 1;
+      recs.forEach(function (rec) {
+        var active = profile && rec.id === profile.id;
+        if (active && !(profile.encrypted && !encKey)) list.push({ pid: rec.id, label: multi ? profile.name : '', st: state });
+        else if (active ? profile.encrypted : rec.encrypted) { if (!manualLocked[rec.id]) keep[rec.id] = true; }
+        else list.push({ pid: rec.id, label: multi ? rec.name : '', st: HC.normalizeState(rec.data) });
+      });
+      return { list: list, keep: keep };
+    });
+  }
+  // Názov profilu v nadpise notifikácie (len keď je profilov viac).
+  function remTitle(src, title) { return src.label ? src.label + ' · ' + title : title; }
   // Stabilné číslo pripomienky, aby sa dala neskôr zrušiť.
   function nativeId(s) {
     var h = 0;
@@ -3653,92 +3692,113 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
         return LN.createChannel({ id: NATIVE_CHANNEL, name: t('reminderTitle'), importance: 5, visibility: 1, sound: NATIVE_SOUND, vibration: true });
       }).catch(function () {});
   }
-  function cancelNative() {
+  // Zruší naplánované pripomienky okrem tých, ktoré patria profilom v keep.
+  function cancelNative(keep) {
     return LN.getPending().then(function (r) {
-      var ids = (r.notifications || []).map(function (n) { return { id: n.id }; });
+      var ids = (r.notifications || []).filter(function (n) {
+        var pid = n.extra && n.extra.pid;
+        return !(pid && keep && keep[pid]);
+      }).map(function (n) { return { id: n.id }; });
       return ids.length ? LN.cancel({ notifications: ids }) : null;
     });
   }
-  // Prepíše všetky naplánované pripomienky podľa aktuálneho stavu (lieky, dávky, odklady).
+  // Prepíše všetky naplánované pripomienky podľa aktuálneho stavu všetkých profilov (lieky, dávky, odklady).
+  // Volania sa radia za sebou, aby sa rušenie a plánovanie neprekrývalo.
+  var nativeChain = Promise.resolve();
   function scheduleNative() {
     if (!LN) return Promise.resolve();
-    // Zamknutý profil: pripomienky sa zrušia; pri automatickom zamknutí ostanú naplánované.
-    if (!profile || (profile.encrypted && !encKey)) return autoLocked ? Promise.resolve() : cancelNative().catch(function () {});
-    if (pendingNotif) { var pe = pendingNotif; pendingNotif = null; setTimeout(function () { onNotifAction(pe); }, 0); }
-    var now = new Date(), tod = today(), list = [];
-    for (let i = 0; i <= NATIVE_DAYS; i++) {
-      let day = HC.addDays(tod, i);
-      HC.medDosesOn(state.meds, state.taken, day).forEach(function (d) {
-        if (d.status || d.remindersOff) return;
-        var rt = HC.reminderTime(d, state.snoozes, day);
-        var at = new Date(day + 'T' + rt + ':00');
-        if (at <= now) return;
-        list.push({
-          id: nativeId(day + '|' + d.key + '|' + rt),
-          title: t('reminderTitle'),
-          body: d.name + (d.dose ? ' – ' + d.dose : '') + ' (' + rt + ')',
-          channelId: NATIVE_CHANNEL,
-          sound: NATIVE_SOUND,
-          autoCancel: true,
-          actionTypeId: 'HC_DOSE',
-          extra: { kind: 'dose', date: day, key: d.key },
-          schedule: { at: at, allowWhileIdle: true }
-        });
-      });
-      extraReminders(day, tod).forEach(function (r) {
-        var at = new Date(day + 'T' + r.time + ':00');
-        if (at <= now) return;
-        list.push({ id: nativeId(day + '|' + r.key), title: r.title, body: r.body, channelId: NATIVE_CHANNEL, sound: NATIVE_SOUND, autoCancel: true,
-          extra: { kind: 'open', view: r.view }, schedule: { at: at, allowWhileIdle: true } });
-      });
-      var mr = state.settings.measureRemind;
-      HC.measureRemindersFor(mr, state.measurements, day).forEach(function (rt) {
-        var at = new Date(day + 'T' + rt + ':00');
-        if (at <= now) return;
-        list.push({
-          id: nativeId(day + '|measure|' + rt),
-          title: t('mRemindTitle'),
-          body: t('mRemindBody', { type: measureLabel(mr.type) }) + ' (' + rt + ')',
-          channelId: NATIVE_CHANNEL,
-          sound: NATIVE_SOUND,
-          schedule: { at: at, allowWhileIdle: true }
-        });
-      });
+    if (pendingNotif && profile) {
+      var pe = pendingNotif, ppid = pe.notification.extra.pid;
+      // Akcia pre iný profil sa vybaví hneď; pre aktívny až keď je odomknutý.
+      if ((ppid && ppid !== profile.id) || !(profile.encrypted && !encKey)) { pendingNotif = null; setTimeout(function () { onNotifAction(pe); }, 0); }
     }
-    list.sort(function (a, b) { return a.schedule.at - b.schedule.at; });
-    var truncated = list.length > NATIVE_MAX - 1;
-    list = list.slice(0, NATIVE_MAX - 1);
-    // Posledná pripomienka: ak sa appka dlho neotvorí, upozorní, že pripomienky končia.
-    // Pri každom otvorení sa preplánuje, takže príde len vtedy, keď appka naozaj nebola otvorená.
-    var until = null;
-    if (list.length) {
-      var lastAt = list[list.length - 1].schedule.at;
-      var keepAt = new Date(HC.addDays(tod, NATIVE_DAYS - 1) + 'T10:00:00');
-      if (truncated && lastAt < keepAt) keepAt = new Date(lastAt.getTime() - 60000);
-      if (keepAt > now) list.push({ id: nativeId('keepalive'), title: t('remKeepTitle'), body: t('remKeepBody'), channelId: NATIVE_CHANNEL, sound: NATIVE_SOUND, autoCancel: true, schedule: { at: keepAt, allowWhileIdle: true } });
-      until = truncated ? lastAt.getFullYear() + '-' + ('0' + (lastAt.getMonth() + 1)).slice(-2) + '-' + ('0' + lastAt.getDate()).slice(-2) : HC.addDays(tod, NATIVE_DAYS);
-    }
-    return LN.checkPermissions().then(function (p) {
-      return p.display === 'granted' ? p : LN.requestPermissions();
-    }).then(function (p) {
-      if (!p || p.display !== 'granted') return null;
-      return ensureChannel().then(function () {
-        return LN.registerActionTypes({ types: [{ id: 'HC_DOSE', actions: [
-          { id: 'taken', title: t('notifTaken') },
-          { id: 'snooze', title: t('notifSnooze', { n: HC.SNOOZE_MINUTES }) }
-        ] }] }).catch(function () {});
-      }).then(cancelNative).then(function () {
-        return list.length ? LN.schedule({ notifications: list }) : null;
-      }).then(function () { setPref('remindUntil', until || ''); });
+    nativeChain = nativeChain.then(scheduleNativeNow, scheduleNativeNow);
+    return nativeChain;
+  }
+  function scheduleNativeNow() {
+    return reminderSources().then(function (src) {
+      var now = new Date(), tod = today(), list = [];
+      var base = { channelId: NATIVE_CHANNEL, sound: NATIVE_SOUND, autoCancel: true };
+      function add(o) { list.push(Object.assign({}, base, o)); }
+      src.list.forEach(function (S) {
+        var st = S.st, pid = S.pid;
+        for (let i = 0; i <= NATIVE_DAYS; i++) {
+          let day = HC.addDays(tod, i);
+          HC.medDosesOn(st.meds, st.taken, day).forEach(function (d) {
+            if (d.status || d.remindersOff) return;
+            var rt = HC.reminderTime(d, st.snoozes, day);
+            var at = new Date(day + 'T' + rt + ':00');
+            if (at <= now) return;
+            add({
+              id: nativeId(pid + '|' + day + '|' + d.key + '|' + rt),
+              title: remTitle(S, t('reminderTitle')),
+              body: d.name + (d.dose ? ' – ' + d.dose : '') + ' (' + rt + ')',
+              actionTypeId: 'HC_DOSE',
+              extra: { kind: 'dose', date: day, key: d.key, pid: pid },
+              schedule: { at: at, allowWhileIdle: true }
+            });
+          });
+          extraReminders(st, day, tod).forEach(function (r) {
+            var at = new Date(day + 'T' + r.time + ':00');
+            if (at <= now) return;
+            add({ id: nativeId(pid + '|' + day + '|' + r.key), title: remTitle(S, r.title), body: r.body,
+              extra: { kind: 'open', view: r.view, pid: pid }, schedule: { at: at, allowWhileIdle: true } });
+          });
+          var mr = st.settings.measureRemind;
+          HC.measureRemindersFor(mr, st.measurements, day).forEach(function (rt) {
+            var at = new Date(day + 'T' + rt + ':00');
+            if (at <= now) return;
+            add({
+              id: nativeId(pid + '|' + day + '|measure|' + rt),
+              title: remTitle(S, t('mRemindTitle')),
+              body: t('mRemindBody', { type: measureLabel(mr.type) }) + ' (' + rt + ')',
+              extra: { kind: 'open', view: 'measure', pid: pid },
+              schedule: { at: at, allowWhileIdle: true }
+            });
+          });
+        }
+      });
+      list.sort(function (a, b) { return a.schedule.at - b.schedule.at; });
+      var truncated = list.length > NATIVE_MAX - 1;
+      list = list.slice(0, NATIVE_MAX - 1);
+      // Posledná pripomienka: ak sa appka dlho neotvorí, upozorní, že pripomienky končia.
+      // Pri každom otvorení sa preplánuje, takže príde len vtedy, keď appka naozaj nebola otvorená.
+      var until = null;
+      if (list.length) {
+        var lastAt = list[list.length - 1].schedule.at;
+        var keepAt = new Date(HC.addDays(tod, NATIVE_DAYS - 1) + 'T10:00:00');
+        if (truncated && lastAt < keepAt) keepAt = new Date(lastAt.getTime() - 60000);
+        if (keepAt > now) add({ id: nativeId('keepalive'), title: t('remKeepTitle'), body: t('remKeepBody'), schedule: { at: keepAt, allowWhileIdle: true } });
+        until = truncated ? lastAt.getFullYear() + '-' + ('0' + (lastAt.getMonth() + 1)).slice(-2) + '-' + ('0' + lastAt.getDate()).slice(-2) : HC.addDays(tod, NATIVE_DAYS);
+      }
+      return LN.checkPermissions().then(function (p) {
+        return p.display === 'granted' ? p : LN.requestPermissions();
+      }).then(function (p) {
+        if (!p || p.display !== 'granted') return null;
+        return ensureChannel().then(function () {
+          return LN.registerActionTypes({ types: [{ id: 'HC_DOSE', actions: [
+            { id: 'taken', title: t('notifTaken') },
+            { id: 'snooze', title: t('notifSnooze', { n: HC.SNOOZE_MINUTES }) }
+          ] }] }).catch(function () {});
+        }).then(function () { return cancelNative(src.keep); }).then(function () {
+          return list.length ? LN.schedule({ notifications: list }) : null;
+        }).then(function () { setPref('remindUntil', until || ''); });
+      });
     }).catch(function () { /* bez oprávnenia sa nič neplánuje */ });
   }
 
   // Ťuknutie na notifikáciu alebo na jej tlačidlo (Užité / Odložiť). Pri zamknutom profile počká na odomknutie.
   var pendingNotif = null;
+  // Notifikácia patrí profilu x.pid: Užité/Odložiť pri inom nezašifrovanom profile sa zapíše priamo do neho,
+  // inak sa appka prepne na ten profil (zašifrovaný sa najprv odomkne) a akcia sa vykoná tam.
   function onNotifAction(ev) {
     var n = ev && ev.notification, x = n && n.extra;
     if (!x) return;
-    if (!profile || (profile.encrypted && !encKey)) { pendingNotif = ev; return; }
+    if (n.id && !ev._seen) LN.removeDeliveredNotifications({ notifications: [{ id: n.id }] }).catch(function () {});
+    ev._seen = true;
+    if (!profile) { pendingNotif = ev; return; }
+    if (x.pid && x.pid !== profile.id) { notifOtherProfile(ev); return; }
+    if (profile.encrypted && !encKey) { pendingNotif = ev; return; }
     pendingNotif = null;
     if (x.kind === 'dose' && ev.actionId === 'taken') {
       setDose(x.date, x.key, 'taken');
@@ -3749,7 +3809,29 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
       toast(t('snoozedTo', { time: until }));
     } else if (x.kind === 'dose') setView('today');
     else if (x.view && views[x.view]) setView(x.view);
-    if (n.id) LN.removeDeliveredNotifications({ notifications: [{ id: n.id }] }).catch(function () {});
+  }
+  function notifOtherProfile(ev) {
+    var x = ev.notification.extra, act = ev.actionId;
+    HCStore.getProfile(x.pid).then(function (rec) {
+      if (!rec) return null;
+      if (x.kind === 'dose' && (act === 'taken' || act === 'snooze') && !rec.encrypted) {
+        var st = HC.normalizeState(rec.data), msg;
+        if (act === 'taken') { doseOn(st, x.date, x.key, 'taken'); msg = t('notifTakenDone'); }
+        else {
+          var until = HC.addMinutes(nowTime(), HC.SNOOZE_MINUTES);
+          st.snoozes = HC.setSnooze(st.snoozes, today(), x.key, until);
+          msg = t('snoozedTo', { time: until });
+        }
+        var json = JSON.stringify(st);
+        saveChain = saveChain.then(function () { return writeProfile(rec.id, json, null, null); });
+        return saveChain.then(function () { toast(rec.name + ': ' + msg); scheduleNative(); });
+      }
+      // Prepnutie len raz: ak sa používateľ z odomykania odíde (nový profil), akcia prepadne.
+      if (ev._switched) return null;
+      ev._switched = true;
+      pendingNotif = ev;
+      return flush().then(function () { activate(rec); });
+    }).catch(function () {});
   }
   if (LN) LN.addListener('localNotificationActionPerformed', onNotifAction);
 
@@ -3784,36 +3866,34 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
   // Kontroluje dávky od poslednej kontroly (nie len presnú minútu), aby sa tik časovača nedal preskočiť.
   function checkReminders() {
     if (NATIVE) return; // v natívnej appke pripomienky plánuje systém (scheduleNative)
-    if (!profile || (profile.encrypted && !encKey)) return; // zamknutý profil: nič nepripomíname
+    if (!profile) return;
     var tod = today(), now = nowTime();
     if (tod !== lastCheckDate) { lastCheckDate = tod; lastCheckTime = '00:00'; }
     var prev = lastCheckTime;
-    var due = HC.medDosesOn(state.meds, state.taken, tod).filter(function (d) {
-      if (d.status || d.remindersOff) return false;
-      var rt = HC.reminderTime(d, state.snoozes, tod);
-      return rt > prev && rt <= now;
-    });
     lastCheckTime = now;
-    var mr = state.settings.measureRemind;
-    HC.measureRemindersFor(mr, state.measurements, tod).forEach(function (rt) {
-      var k = tod + '|measure|' + rt;
-      if (!(rt > prev && rt <= now) || notified[k]) return;
-      notified[k] = true;
-      showReminder(t('mRemindTitle'), { body: t('mRemindBody', { type: measureLabel(mr.type) }) + ' (' + rt + ')', tag: k, icon: 'icons/icon-192.png' });
-    });
-    extraReminders(tod, tod).forEach(function (r) {
-      var k = tod + '|' + r.key;
-      if (!(r.time > prev && r.time <= now) || notified[k]) return;
-      notified[k] = true;
-      showReminder(r.title, { body: r.body, tag: k, icon: 'icons/icon-192.png' });
-    });
-    due.forEach(function (d) {
-      var rt = HC.reminderTime(d, state.snoozes, tod);
-      var k = tod + '|' + d.key + '|' + rt;
+    if (!('Notification' in window) || Notification.permission !== 'granted') return;
+    function fire(k, title, body) {
       if (notified[k]) return;
       notified[k] = true;
-      showReminder(t('reminderTitle'), { body: d.name + (d.dose ? ' – ' + d.dose : '') + ' (' + rt + ')', tag: k, icon: 'icons/icon-192.png' });
-    });
+      showReminder(title, { body: body, tag: k, icon: 'icons/icon-192.png' });
+    }
+    reminderSources().then(function (src) {
+      src.list.forEach(function (S) {
+        var st = S.st, pfx = S.pid + '|' + tod + '|';
+        var mr = st.settings.measureRemind;
+        HC.measureRemindersFor(mr, st.measurements, tod).forEach(function (rt) {
+          if (rt > prev && rt <= now) fire(pfx + 'measure|' + rt, remTitle(S, t('mRemindTitle')), t('mRemindBody', { type: measureLabel(mr.type) }) + ' (' + rt + ')');
+        });
+        extraReminders(st, tod, tod).forEach(function (r) {
+          if (r.time > prev && r.time <= now) fire(pfx + r.key, remTitle(S, r.title), r.body);
+        });
+        HC.medDosesOn(st.meds, st.taken, tod).forEach(function (dd) {
+          if (dd.status || dd.remindersOff) return;
+          var rt = HC.reminderTime(dd, st.snoozes, tod);
+          if (rt > prev && rt <= now) fire(pfx + dd.key + '|' + rt, remTitle(S, t('reminderTitle')), dd.name + (dd.dose ? ' – ' + dd.dose : '') + ' (' + rt + ')');
+        });
+      });
+    }).catch(function () {});
   }
   setInterval(function () { checkReminders(); if (view === 'today' && profile) render(); }, 60000);
   // Automatické zamknutie zašifrovaného profilu po návrate z pozadia (predvoľba zariadenia autoLock, minúty).

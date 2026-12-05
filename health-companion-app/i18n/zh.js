@@ -710,5 +710,7 @@ HCI18N.add('zh', {
   respGetReady: "请准备…",
   respGo: "开始",
   respWaitFirst: "第一次点击即开始测量",
-  respTooFew: "点击次数太少 – 请重试"
+  respTooFew: "点击次数太少 – 请重试",
+  filterDoctor: "医生",
+  filterAllDoctors: "全部"
 });

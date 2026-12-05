@@ -710,5 +710,7 @@ HCI18N.add('ru', {
   respGetReady: "Приготовьтесь…",
   respGo: "Старт",
   respWaitFirst: "Первое нажатие запускает измерение",
-  respTooFew: "Слишком мало нажатий – попробуйте ещё раз"
+  respTooFew: "Слишком мало нажатий – попробуйте ещё раз",
+  filterDoctor: "Врач",
+  filterAllDoctors: "Все"
 });

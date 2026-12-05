@@ -710,5 +710,7 @@ HCI18N.add('fr', {
   respGetReady: "Préparez-vous…",
   respGo: "Go",
   respWaitFirst: "Le premier appui lance la mesure",
-  respTooFew: "Trop peu d’appuis – réessayez"
+  respTooFew: "Trop peu d’appuis – réessayez",
+  filterDoctor: "Médecin",
+  filterAllDoctors: "Tous"
 });
