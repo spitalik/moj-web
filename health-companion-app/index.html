@@ -3789,8 +3789,8 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
 
   // Ťuknutie na notifikáciu alebo na jej tlačidlo (Užité / Odložiť). Pri zamknutom profile počká na odomknutie.
   var pendingNotif = null;
-  // Notifikácia patrí profilu x.pid: Užité/Odložiť pri inom nezašifrovanom profile sa zapíše priamo do neho,
-  // inak sa appka prepne na ten profil (zašifrovaný sa najprv odomkne) a akcia sa vykoná tam.
+  // Notifikácia patrí profilu x.pid: appka sa prepne na ten profil (zašifrovaný sa najprv odomkne),
+  // vykoná akciu (Užité / Odložiť) a pri dávke ukáže záložku Dnes.
   function onNotifAction(ev) {
     var n = ev && ev.notification, x = n && n.extra;
     if (!x) return;
@@ -3800,32 +3800,24 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
     if (x.pid && x.pid !== profile.id) { notifOtherProfile(ev); return; }
     if (profile.encrypted && !encKey) { pendingNotif = ev; return; }
     pendingNotif = null;
-    if (x.kind === 'dose' && ev.actionId === 'taken') {
-      setDose(x.date, x.key, 'taken');
-      toast(t('notifTakenDone'));
-    } else if (x.kind === 'dose' && ev.actionId === 'snooze') {
-      var until = HC.addMinutes(nowTime(), HC.SNOOZE_MINUTES);
-      commit(function () { state.snoozes = HC.setSnooze(state.snoozes, today(), x.key, until); });
-      toast(t('snoozedTo', { time: until }));
-    } else if (x.kind === 'dose') setView('today');
+    if (x.kind === 'dose') {
+      view = 'today';
+      if (ev.actionId === 'taken') {
+        setDose(x.date, x.key, 'taken');
+        toast(t('notifTakenDone'));
+      } else if (ev.actionId === 'snooze') {
+        var until = HC.addMinutes(nowTime(), HC.SNOOZE_MINUTES);
+        commit(function () { state.snoozes = HC.setSnooze(state.snoozes, today(), x.key, until); });
+        toast(t('snoozedTo', { time: until }));
+      }
+      setView('today');
+    }
     else if (x.view && views[x.view]) setView(x.view);
   }
   function notifOtherProfile(ev) {
-    var x = ev.notification.extra, act = ev.actionId;
+    var x = ev.notification.extra;
     HCStore.getProfile(x.pid).then(function (rec) {
       if (!rec) return null;
-      if (x.kind === 'dose' && (act === 'taken' || act === 'snooze') && !rec.encrypted) {
-        var st = HC.normalizeState(rec.data), msg;
-        if (act === 'taken') { doseOn(st, x.date, x.key, 'taken'); msg = t('notifTakenDone'); }
-        else {
-          var until = HC.addMinutes(nowTime(), HC.SNOOZE_MINUTES);
-          st.snoozes = HC.setSnooze(st.snoozes, today(), x.key, until);
-          msg = t('snoozedTo', { time: until });
-        }
-        var json = JSON.stringify(st);
-        saveChain = saveChain.then(function () { return writeProfile(rec.id, json, null, null); });
-        return saveChain.then(function () { toast(rec.name + ': ' + msg); scheduleNative(); });
-      }
       // Prepnutie len raz: ak sa používateľ z odomykania odíde (nový profil), akcia prepadne.
       if (ev._switched) return null;
       ev._switched = true;
