@@ -271,6 +271,7 @@ textarea { min-height: 70px; resize: vertical; }
 .days-field { border: 0; margin: 0; padding: 0; min-width: 0; }
 .days-field legend { padding: 0; margin-bottom: 6px; font-size: 13px; color: var(--muted); font-weight: 600; }
 .day-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.mens-badges { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; }
 .day-chip { position: relative; display: inline-flex; flex-direction: row; margin: 0; }
 .day-chip input { position: absolute; opacity: 0; width: 1px; height: 1px; }
 .day-chip span { display: inline-block; min-width: 42px; text-align: center; padding: 7px 8px; border-radius: 999px; border: 1px solid var(--line); background: var(--card-2); color: var(--fg); font-weight: 600; font-size: 13px; cursor: pointer; }
@@ -1259,6 +1260,13 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
             return '<label class="day-chip" title="' + esc(dayName(i)) + '"><input type="checkbox" value="' + i + '"' + (sel.indexOf(i) >= 0 ? ' checked' : '') + ' aria-label="' + esc(dayName(i)) + '"><span>' + esc(dayName(i, 'short')) + '</span></label>';
           }).join('') + '</div></fieldset>';
       }
+      else if (f.type === 'multi') {
+        var msel = Array.isArray(v) ? v : [];
+        return '<fieldset class="days-field" name="' + f.name + '"><legend>' + esc(f.label) + '</legend><div class="day-chips">' +
+          f.options.map(function (o) {
+            return '<label class="day-chip"><input type="checkbox" value="' + esc(o.value) + '"' + (msel.indexOf(o.value) >= 0 ? ' checked' : '') + '><span>' + esc(o.label) + '</span></label>';
+          }).join('') + '</div></fieldset>';
+      }
       else if (f.type === 'range') {
         // Posuvník (napr. intenzita 1–10): hodnota vedľa neho, farba podľa výšky.
         var rv = v === '' ? (f.min != null ? f.min : 0) : v;
@@ -1480,6 +1488,10 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
       if (f.type === 'week') { out[f.name] = readWeek(f.name); return; }
       if (f.type === 'days') {
         out[f.name] = [].slice.call(dlgForm.querySelectorAll('fieldset[name="' + f.name + '"] input:checked')).map(function (i) { return Number(i.value); });
+        return;
+      }
+      if (f.type === 'multi') {
+        out[f.name] = [].slice.call(dlgForm.querySelectorAll('fieldset[name="' + f.name + '"] input:checked')).map(function (i) { return i.value; });
         return;
       }
       if (f.type === 'times') {
@@ -1842,7 +1854,9 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
     var s = state.settings, age = HC.ageYears(s.birthDate, tod);
     return '<section class="card"><h2>' + t('mBasicsTab') + '</h2><div class="basics-form">' +
       '<label>' + t('fBirthDate') + '<input type="date" data-change="birth" max="' + tod + '" value="' + esc(s.birthDate || '') + '"></label>' +
-      '<label>' + t('fHeight') + '<input type="number" data-change="height" min="50" max="250" step="1" inputmode="numeric" value="' + esc(s.heightCm || '') + '"></label></div>' +
+      '<label>' + t('fHeight') + '<input type="number" data-change="height" min="50" max="250" step="1" inputmode="numeric" value="' + esc(s.heightCm || '') + '"></label>' +
+      '<label>' + t('fSex') + '<select data-change="sex"><option value="">' + esc(t('sexUnset')) + '</option>' +
+        ['m', 'f'].map(function (k) { return '<option value="' + k + '"' + (s.sex === k ? ' selected' : '') + '>' + esc(t(k === 'm' ? 'sexM' : 'sexF')) + '</option>'; }).join('') + '</select></label></div>' +
       '<div class="kpi-row">' + (age != null ? '<div><div class="kpi-l">' + t('ageLabel') + '</div><div class="big-val">' + age + '</div></div>' : '') + bmiKpi() + '</div>' +
       (s.heightCm && !latestWeight() ? '<p class="muted small-note">' + esc(t('bmiNeedWeight')) + '</p>' : '') +
       '<p class="muted small-note">' + esc(t('basicsNote')) + '</p>' +
@@ -1856,6 +1870,8 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
 
   views.measure = function () {
     var tod = today();
+    var female = state.settings.sex === 'f';
+    if (measureType === 'menses' && !female) measureType = 'basics';
     // Rozsah grafu: podľa meraní (max. 365 dní, min. 7 dní) alebo zvolené obdobie.
     var rng = HC.chartRange(HC.measureDates(state.measurements, measureType), tod, measurePeriod);
     var from = rng.from, to = rng.to;
@@ -1867,17 +1883,20 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
     var rangeOnly = '<div class="chart-sub"><span class="muted">' + rangeText + '</span></div>';
     var html = '<div class="section-head"><h1>' + t('measureTitle') + '</h1><div class="stack inline">' +
       '<button type="button" class="btn icon" data-act="measure-menu" aria-label="' + esc(t('moreActions')) + '" title="' + esc(t('moreActions')) + '">' + icon('more') + '</button>' +
-      (measureType === 'basics' ? '' : measureType === 'labs' ? roundAdd('add-lab', t('addLab')) : roundAdd('add-measure', t('addMeasure'))) + '</div></div>';
+      (measureType === 'basics' ? '' : measureType === 'labs' ? roundAdd('add-lab', t('addLab')) : measureType === 'menses' ? roundAdd('add-menses', t('addMenses')) : roundAdd('add-measure', t('addMeasure'))) + '</div></div>';
     html += '<div class="stack inline">' +
       '<button class="chip' + (measureType === 'basics' ? ' on' : '') + '" data-act="set-mtype" data-type="basics">' + esc(t('mBasicsTab')) + '</button>' +
       // Hmotnosť a BMI hneď za Základnými údajmi (súvisia cez výšku), potom ostatné typy.
       ['weight'].concat(Object.keys(HC.MEASURE_TYPES).filter(function (k) { return k !== 'weight'; })).map(function (k) {
       return '<button class="chip' + (k === measureType ? ' on' : '') + '" data-act="set-mtype" data-type="' + k + '">' + esc(k === 'weight' ? t('mTabWeight') : measureLabel(k)) + '</button>';
     }).join('') +
+      // Menzes len pri pohlaví Žena, hneď za Teplotou.
+      (female ? '<button class="chip' + (measureType === 'menses' ? ' on' : '') + '" data-act="set-mtype" data-type="menses">' + esc(measureLabel('menses')) + '</button>' : '') +
       '<button class="chip' + (measureType === 'labs' ? ' on' : '') + '" data-act="set-mtype" data-type="labs">' + esc(t('labsTitle')) + '</button></div>';
     // Výsledky vyšetrení: samostatný pohľad (bez grafu meraní)
     if (measureType === 'labs') return html + labsHtml(tod);
     if (measureType === 'basics') return html + basicsHtml(tod);
+    if (measureType === 'menses') return html + mensesHtml(tod);
     var mr = state.settings.measureRemind;
     if (mr && mr.on && (mr.times || []).length) {
       html += '<button type="button" class="remind-line" data-act="measure-remind">' + icon('bell') + esc(t('mRemindTitle') + ': ' + mr.times.join(', ') + ' · ' + measureLabel(mr.type)) + '</button>';
@@ -1936,6 +1955,88 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
 
     return html;
   };
+
+  // Menzes: prehľad cyklu (deň cyklu, priemer, odhad ďalšej) a zoznam záznamov.
+  // Príznaky pri menzes: bolesti, PMS a nezvyčajné zmeny (kľúče mens_<skupina>_<hodnota>).
+  var MENS_SYMS = { pains: ['cramps', 'back', 'head', 'abdomen'], pms: ['breasts', 'bloating', 'irritability', 'fatigue'], unusual: ['spotting', 'heavy'] };
+  function mensOpts(g) { return MENS_SYMS[g].map(function (k) { return { value: k, label: t('mens_' + g + '_' + k) }; }); }
+  function mensBadges(x) {
+    var out = [];
+    ['unusual', 'pains', 'pms'].forEach(function (g) {
+      (x[g] || []).forEach(function (k) { if (MENS_SYMS[g].indexOf(k) >= 0) out.push('<span class="badge' + (g === 'unusual' ? ' warn' : '') + '">' + esc(t('mens_' + g + '_' + k)) + '</span>'); });
+    });
+    return out.length ? '<div class="mens-badges">' + out.join('') + '</div>' : '';
+  }
+  // Mriežka pod grafom: stĺpec = menzes, riadky = intenzita (veľkosť bodu), bolesti a PMS (počet príznakov).
+  function mensGrid(cyc) {
+    var W = 600, L = 104, RH = 34, TOP = 22, n = cyc.length, cw = (W - L) / n, H = TOP + RH * 3 + 4;
+    var FLOW_R = { light: 5, medium: 8, heavy: 11 };
+    var rows = [t('fFlow'), t('mensPains'), t('mensPms')];
+    var svg = '<svg class="chart" viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="' + esc(t('mensesGridTitle')) + '">';
+    rows.forEach(function (r, i) {
+      var y = TOP + RH * i + RH / 2;
+      svg += '<text x="0" y="' + (y + 4) + '" font-size="12" style="fill:var(--muted)">' + esc(r) + '</text>' +
+        '<line x1="' + L + '" x2="' + W + '" y1="' + (TOP + RH * i) + '" y2="' + (TOP + RH * i) + '" style="stroke:var(--line)"/>';
+    });
+    var step = Math.ceil(n / 6);
+    cyc.forEach(function (c, j) {
+      var x = L + cw * j + cw / 2;
+      if (j % step === 0 || j === n - 1) svg += '<text x="' + x + '" y="13" font-size="11" text-anchor="middle" style="fill:var(--muted)">' + esc(fmtShortDate(c.start)) + '</text>';
+      var y0 = TOP + RH / 2;
+      if (c.flow) svg += '<circle cx="' + x + '" cy="' + y0 + '" r="' + FLOW_R[c.flow] + '" style="fill:var(--danger)' + (c.heavy ? ';stroke:var(--warn);stroke-width:3' : '') + '"><title>' + esc(t('flow_' + c.flow) + (c.heavy ? ' – ' + t('mens_unusual_heavy') : '')) + '</title></circle>';
+      else svg += '<text x="' + x + '" y="' + (y0 + 4) + '" font-size="12" text-anchor="middle" style="fill:var(--muted)">–</text>';
+      [['pains', 'var(--warn)'], ['pms', 'var(--accent)']].forEach(function (g, k) {
+        var y = TOP + RH * (k + 1) + RH / 2, list = c[g[0]], max = MENS_SYMS[g[0]].length;
+        if (!list.length) { svg += '<text x="' + x + '" y="' + (y + 4) + '" font-size="12" text-anchor="middle" style="fill:var(--muted)">–</text>'; return; }
+        svg += '<g><title>' + esc(list.map(function (v) { return t('mens_' + g[0] + '_' + v); }).join(', ')) + '</title>' +
+          '<circle cx="' + x + '" cy="' + y + '" r="11" style="fill:' + g[1] + ';opacity:' + (0.35 + 0.65 * list.length / max).toFixed(2) + '"/>' +
+          '<text x="' + x + '" y="' + (y + 4) + '" font-size="12" font-weight="700" text-anchor="middle" style="fill:var(--bg)">' + list.length + '</text></g>';
+      });
+    });
+    return svg + '</svg><p class="muted small-note">' + esc(t('mensesGridNote')) + '</p>';
+  }
+  function mensesHtml(tod) {
+    var st = HC.mensesStats(state.menses, tod);
+    var list = sortBy(state.menses, 'start', true);
+    if (!list.length) return '<div class="empty">' + t('mensesEmpty') + '</div>';
+    if (!st) st = { last: null };
+    var kpi = function (l, v, sub) { return '<div><div class="kpi-l">' + esc(l) + '</div><div class="big-val">' + esc(v) + '</div>' + (sub ? '<div class="muted">' + esc(sub) + '</div>' : '') + '</div>'; };
+    var nextSub = st.next == null ? '' : st.nextIn > 0 ? t('inDays', { days: st.nextIn }) : st.nextIn === 0 ? t('mensesToday') : t('mensesLate', { n: -st.nextIn });
+    var html = '<section class="card"><h2>' + esc(measureLabel('menses')) + '</h2><div class="kpi-row">' +
+      (st.last ? kpi(t('mensesLast'), fmtDate(st.last.start), st.cycleDay >= 1 ? t('mensesCycleDay', { n: st.cycleDay }) : '') : '') +
+      (st.cycle ? kpi(t('mensesAvgCycle'), t('mensesDays', { n: st.cycle })) : '') +
+      (st.length ? kpi(t('mensesAvgLen'), t('mensesDays', { n: st.length })) : '') +
+      (st.next ? kpi(t('mensesNext'), fmtDate(st.next), nextSub) : '') + '</div>' +
+      '<p class="muted small-note">' + esc(t(st.cycle ? 'mensesNote' : 'mensesNeedTwo')) + '</p></section>';
+    // Graf cyklu (posledných 12 menzes): dĺžka cyklu a menzes (pásmo 21–35 dní), pravidelnosť,
+    // intenzita krvácania, bolesti a PMS príznaky.
+    var cyc = HC.mensesCycles(state.menses).slice(-12);
+    var hasCyc = cyc.some(function (c) { return c.cycle != null || c.length != null; });
+    var hasSym = cyc.some(function (c) { return c.flow || c.pains.length || c.pms.length || c.heavy; });
+    if (hasCyc || hasSym) {
+      var cFrom = cyc[0].start, cTo = cyc[cyc.length - 1].start;
+      html += '<section class="card"><h2>' + esc(t('mensesChart')) + '</h2>' +
+        '<div class="chart-sub"><span class="muted">' + esc(fmtDate(cFrom) + ' – ' + fmtDate(cTo)) + '</span></div>' +
+        (!hasCyc ? '' : lineChart([
+          { color: 'var(--accent)', points: cyc.map(function (c) { return { x: c.start, y: c.cycle }; }).filter(function (p) { return p.y != null; }) },
+          { color: 'var(--danger)', points: cyc.map(function (c) { return { x: c.start, y: c.length }; }).filter(function (p) { return p.y != null; }) }
+        ], cFrom, cTo, [{ y: 35, color: 'var(--ok)', label: '35' }, { y: 21, color: 'var(--ok)', label: '21' }]) +
+        '<div class="chart-legend"><span style="color:var(--accent)">' + esc(t('mensesChartCycle')) + '</span><span style="color:var(--danger)">' + esc(t('mensesChartLen')) + '</span></div>' +
+        '<p class="muted small-note">' + esc(t('mensesChartNote')) + '</p>') +
+        '<div class="row" style="margin-top:8px"><strong>' + esc(t('mensesRegularity')) + '</strong>' +
+          (st.regular == null ? '<span class="muted">' + esc(t('mensesRegNeed')) + '</span>' :
+            '<span class="badge ' + (st.regular ? 'ok' : 'warn') + '">' + esc(t(st.regular ? 'mensesRegular' : 'mensesIrregular', { d: st.spread })) + '</span>') + '</div>' +
+        '<p class="muted small-note">' + esc(t('mensesRegNote')) + '</p>' +
+        (hasSym ? '<h3 style="margin-top:12px">' + esc(t('mensesGridTitle')) + '</h3>' + mensGrid(cyc) : '') +
+        '</section>';
+    }
+    return html + list.map(function (x) {
+      var len = x.end ? HC.daysBetween(x.start, x.end) + 1 : null;
+      return '<section class="card"><div class="row"><div><strong>' + fmtDate(x.start) + (x.end ? ' – ' + fmtDate(x.end) : '') + '</strong>' +
+        '<div class="muted">' + [len ? t('mensesDays', { n: len }) : '', x.flow ? t('flow_' + x.flow) : '', x.notes || ''].filter(Boolean).map(esc).join(' · ') + '</div>' + mensBadges(x) + '</div>' +
+        '<div class="stack inline">' + editDelBtns('menses', x.id) + '</div></div></section>';
+    }).join('');
+  }
 
   // Výsledky vyšetrení (Merania → tlačidlo Výsledky vyšetrení)
   function labsHtml(tod) {
@@ -2363,6 +2464,29 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
           else state.measurements.push(Object.assign({ id: HC.newId() }, obj));
         });
         toast(t('measureSaved'));
+        return null;
+      });
+    },
+    menses: function (x) {
+      var isEdit = !!x;
+      openForm(t(isEdit ? 'formMensesEdit' : 'formMensesNew'), [
+        { name: 'start', label: t('fMensesStart'), type: 'date', required: true },
+        { name: 'end', label: t('fMensesEnd'), type: 'date' },
+        { name: 'flow', label: t('fFlow'), type: 'select', options: [{ value: '', label: t('notSpecified') }].concat(['light', 'medium', 'heavy'].map(function (k) { return { value: k, label: t('flow_' + k) }; })) },
+        { name: 'pains', label: t('mensPains'), type: 'multi', options: mensOpts('pains') },
+        { name: 'pms', label: t('mensPms'), type: 'multi', options: mensOpts('pms') },
+        { name: 'unusual', label: t('mensUnusual'), type: 'multi', options: mensOpts('unusual') },
+        { name: '_n', type: 'note', label: t('mensSpottingNote') },
+        { name: 'notes', label: t('fNotesGeneric'), type: 'textarea' }
+      ], isEdit ? Object.assign({}, x) : { start: today() }, function (v) {
+        if (!HC.parseISO(v.start)) return t('errDate');
+        if (v.end && (!HC.parseISO(v.end) || v.end < v.start || HC.daysBetween(v.start, v.end) > 14)) return t('errMensesEnd');
+        var obj = { start: v.start, end: v.end || '', flow: v.flow || '', pains: v.pains, pms: v.pms, unusual: v.unusual, notes: v.notes || '' };
+        commit(function () {
+          if (isEdit) Object.assign(x, obj);
+          else state.menses.push(Object.assign({ id: HC.newId() }, obj));
+        });
+        toast(t('mensesSaved'));
         return null;
       });
     },
@@ -3389,6 +3513,11 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
       commit(function () { state.settings.birthDate = bv || null; });
       return;
     }
+    if (e.target.dataset && e.target.dataset.change === 'sex') {
+      var sx = e.target.value;
+      commit(function () { state.settings.sex = sx || null; });
+      return;
+    }
     if (e.target.dataset && e.target.dataset.change === 'height') {
       var hv = e.target.value.trim();
       if (hv !== '' && !(Number(hv) >= 50 && Number(hv) <= 250)) { toast(t('errHeight')); return; }
@@ -3503,6 +3632,10 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
         break;
       case 'measure-remind': forms.measureRemind(); break;
       case 'add-measure': forms.measure(null); break;
+      case 'add-menses': forms.menses(null); break;
+      case 'edit-menses': forms.menses(findBy(state.menses, id)); break;
+      case 'del-menses':
+        confirmDelete(t('confirmDeleteMenses')).then(function (ok) { if (ok) commit(function () { state.menses = removeBy(state.menses, id); }); }); break;
       case 'edit-measure': forms.measure(findBy(state.measurements, id)); break;
       case 'del-measure':
         confirmDelete(t('confirmDeleteMeasure')).then(function (ok) { if (ok) commit(function () { state.measurements = removeBy(state.measurements, id); }); }); break;

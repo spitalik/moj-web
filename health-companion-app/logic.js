@@ -11,7 +11,7 @@
   var SNOOZE_MINUTES = 10;
   var MAX_ATTACHMENT_BYTES = 5 * 1024 * 1024;
   // Všetky zoznamy záznamov v stave (poradie nie je dôležité).
-  var COLLECTIONS = ['meds', 'symptoms', 'problems', 'visits', 'checkups', 'questions', 'measurements', 'labs', 'vaccinations', 'contacts', 'attachments', 'prnLog'];
+  var COLLECTIONS = ['meds', 'symptoms', 'problems', 'visits', 'checkups', 'questions', 'measurements', 'labs', 'vaccinations', 'contacts', 'attachments', 'prnLog', 'menses'];
 
   var I18N = (typeof HCI18N !== 'undefined') ? HCI18N
     : (typeof require === 'function' ? require('./i18n/core.js') : null);
@@ -660,6 +660,39 @@
 
   // ---- Údaje: export / import / zlúčenie / zálohovanie ----
 
+  // Menzes: záznamy { start, end?, flow? }. Cyklus = priemer posledných 6 odstupov začiatkov (15–60 dní),
+  // dĺžka = priemer posledných 6 záznamov s koncom. Ďalšia menzes = posledný začiatok + cyklus.
+  function mensesStats(list, tod) {
+    // Záznam „špinenie mimo cyklu“ nie je menzes, do cyklu sa nepočíta.
+    var rs = (list || []).filter(function (x) { return x && parseISO(x.start) && (x.unusual || []).indexOf('spotting') < 0; })
+      .sort(function (a, b) { return a.start < b.start ? -1 : a.start > b.start ? 1 : 0; });
+    if (!rs.length) return null;
+    var avg = function (a) { return a.length ? Math.round(a.reduce(function (n, x) { return n + x; }, 0) / a.length) : null; };
+    var gaps = [];
+    for (var i = 1; i < rs.length; i++) {
+      var g = daysBetween(rs[i - 1].start, rs[i].start);
+      if (g >= 15 && g <= 60) gaps.push(g);
+    }
+    var lens = rs.filter(function (x) { return x.end && parseISO(x.end); }).map(function (x) { return daysBetween(x.start, x.end) + 1; })
+      .filter(function (n) { return n >= 1 && n <= 15; });
+    var last = rs[rs.length - 1], recent = gaps.slice(-6), cycle = avg(recent);
+    var next = cycle ? addDays(last.start, cycle) : null;
+    // Pravidelnosť: rozdiel najdlhšieho a najkratšieho z posledných cyklov; do 7 dní = pravidelný.
+    var spread = recent.length >= 2 ? Math.max.apply(null, recent) - Math.min.apply(null, recent) : null;
+    return { last: last, cycleDay: daysBetween(last.start, tod) + 1, cycle: cycle, length: avg(lens.slice(-6)), next: next, nextIn: next ? daysBetween(tod, next) : null,
+      spread: spread, regular: spread == null ? null : spread <= 7 };
+  }
+  // Cykly pre graf: pre každú menzes dĺžka cyklu (do ďalšej menzes, 15–60 dní, inak null) a dĺžka krvácania.
+  function mensesCycles(list) {
+    var rs = (list || []).filter(function (x) { return x && parseISO(x.start) && (x.unusual || []).indexOf('spotting') < 0; })
+      .sort(function (a, b) { return a.start < b.start ? -1 : a.start > b.start ? 1 : 0; });
+    return rs.map(function (x, i) {
+      var g = i + 1 < rs.length ? daysBetween(x.start, rs[i + 1].start) : null;
+      var len = x.end && parseISO(x.end) ? daysBetween(x.start, x.end) + 1 : null;
+      return { start: x.start, cycle: g >= 15 && g <= 60 ? g : null, length: len >= 1 && len <= 15 ? len : null,
+        flow: x.flow || '', pains: (x.pains || []).slice(), pms: (x.pms || []).slice(), heavy: (x.unusual || []).indexOf('heavy') >= 0 };
+    });
+  }
   function emptyState() {
     var s = { taken: {}, snoozes: {}, settings: {} };
     COLLECTIONS.forEach(function (k) { s[k] = []; });
@@ -776,7 +809,7 @@
     openQuestionsFor: openQuestionsFor, questionsText: questionsText, prepSummary: prepSummary,
     emptyState: emptyState, normalizeState: normalizeState, dataCount: dataCount, mergeState: mergeState, backupDue: backupDue,
     exportJSON: exportJSON, importJSON: importJSON, isEncryptedBackup: isEncryptedBackup,
-    COLLECTIONS: COLLECTIONS,
+    COLLECTIONS: COLLECTIONS, mensesStats: mensesStats, mensesCycles: mensesCycles,
     newId: newId
   };
 

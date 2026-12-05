@@ -14,6 +14,28 @@ function test(name, fn) {
   catch (e) { console.error('FAIL ' + name + '\n  ' + e.message); process.exitCode = 1; }
 }
 
+test('mensesStats: priemerný cyklus, dĺžka a ďalšia menzes', () => {
+  assert.strictEqual(HC.mensesStats([], '2026-03-01'), null);
+  const st = HC.mensesStats([
+    { start: '2026-01-01', end: '2026-01-05' }, { start: '2026-01-29', end: '2026-02-02' },
+    { start: '2025-06-01' }, { start: '2026-02-28' }, { start: '2026-02-14', unusual: ['spotting'] }
+  ], '2026-03-03');
+  assert.strictEqual(st.last.start, '2026-02-28');
+  assert.strictEqual(st.cycleDay, 4);
+  assert.strictEqual(st.cycle, 29);          // 28 a 30; odstup 214 dní sa ignoruje
+  assert.strictEqual(st.length, 5);
+  assert.strictEqual(st.next, '2026-03-29');
+  assert.strictEqual(st.nextIn, 26);
+  assert.strictEqual(st.spread, 2);
+  assert.strictEqual(st.regular, true);
+});
+
+test('mensesCycles: dĺžka cyklu a krvácania pre graf', () => {
+  const c = HC.mensesCycles([{ start: '2026-01-29', end: '2026-02-02', flow: 'heavy', pains: ['cramps'], unusual: ['heavy'] }, { start: '2026-01-01', end: '2026-01-05' }, { start: '2026-01-15', unusual: ['spotting'] }, { start: '2026-02-28', pms: ['fatigue', 'bloating'] }]);
+  assert.deepStrictEqual(c.map(x => [x.start, x.cycle, x.length]), [['2026-01-01', 28, 5], ['2026-01-29', 30, 5], ['2026-02-28', null, null]]);
+  assert.deepStrictEqual([c[1].flow, c[1].pains, c[1].heavy, c[2].pms.length, c[0].flow], ['heavy', ['cramps'], true, 2, '']);
+});
+
 test('addMonths ošetrí koniec mesiaca', () => {
   assert.strictEqual(HC.addMonths('2026-01-31', 1), '2026-02-28');
   assert.strictEqual(HC.addMonths('2024-01-31', 1), '2024-02-29');
