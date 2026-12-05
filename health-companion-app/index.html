@@ -163,6 +163,23 @@ main[data-tab="checkups"] { --sec: var(--c-checkups); }
           mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='4' y='3' width='16' height='18' rx='3'/%3E%3Cpath d='M8 8h8M8 12h8M8 16h5'/%3E%3C/svg%3E") center / 30px no-repeat; }
 .section-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 6px; flex-wrap: wrap; }
 
+.photo-field .photo-prev img { display: block; max-width: 100%; max-height: 220px; border-radius: 12px; margin: 4px 0 8px; }
+.crop-stage { position: relative; display: inline-block; max-width: 100%; overflow: hidden; touch-action: none; user-select: none; -webkit-user-select: none; line-height: 0; margin: 4px 0 8px; border-radius: 8px; }
+.crop-stage img { display: block; max-width: 100%; max-height: 55vh; pointer-events: none; }
+.crop-box { position: absolute; border: 2px solid #fff; box-shadow: 0 0 0 9999px rgba(0, 0, 0, .55); cursor: move; box-sizing: border-box; }
+.crop-box i { position: absolute; width: 22px; height: 22px; border-radius: 50%; background: #fff; border: 2px solid var(--accent); box-sizing: border-box; }
+.crop-box i[data-h="nw"] { left: -2px; top: -2px; cursor: nwse-resize; }
+.crop-box i[data-h="ne"] { right: -2px; top: -2px; cursor: nesw-resize; }
+.crop-box i[data-h="sw"] { left: -2px; bottom: -2px; cursor: nesw-resize; }
+.crop-box i[data-h="se"] { right: -2px; bottom: -2px; cursor: nwse-resize; }
+#dlg-title, #view .card .info strong { overflow-wrap: anywhere; }
+.pdf-prev { display: flex; align-items: center; gap: 8px; padding: 10px 12px; margin: 4px 0 8px; border: 1px solid var(--line); border-radius: 10px; word-break: break-all; }
+.photo-btns { display: flex; flex-wrap: wrap; gap: 8px; }
+.photo-btns label.btn { display: inline-flex; flex-direction: row; align-items: center; gap: 6px; cursor: pointer; }
+.med-head { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.med-thumb { flex: none; width: 52px; height: 52px; padding: 0; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; background: none; cursor: zoom-in; }
+.med-thumb img, .dose-thumb { width: 100%; height: 100%; object-fit: cover; display: block; }
+.dose-thumb { flex: none; width: 34px; height: 34px; border-radius: 8px; }
 .dose { display: flex; align-items: center; gap: 10px; padding: 10px 0; border-top: 1px solid var(--line); }
 .dose:first-of-type { border-top: 0; }
 .dose[data-act] { cursor: pointer; }
@@ -268,8 +285,8 @@ textarea { min-height: 70px; resize: vertical; }
 .form-actions { display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap; }
 .check-row { display: flex; flex-direction: row; justify-content: flex-start; align-items: center; gap: 8px; color: var(--fg); font-weight: 500; font-size: 15px; }
 .check-row input { width: 18px; height: 18px; padding: 0; }
-.days-field { border: 0; margin: 0; padding: 0; min-width: 0; }
-.days-field legend { padding: 0; margin-bottom: 6px; font-size: 13px; color: var(--muted); font-weight: 600; }
+.days-field, .photo-field { border: 0; margin: 0; padding: 0; min-width: 0; }
+.days-field legend, .photo-field legend { padding: 0; margin-bottom: 6px; font-size: 13px; color: var(--muted); font-weight: 600; }
 .day-chips { display: flex; flex-wrap: wrap; gap: 6px; }
 .mens-badges { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; }
 .day-chip { position: relative; display: inline-flex; flex-direction: row; margin: 0; }
@@ -949,6 +966,9 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
     plus: '<path d="M12 5v14M5 12h14"/>',
     check: '<path d="M5 12l5 5 9-10"/>',
     close: '<path d="M6 6l12 12M18 6L6 18"/>',
+    camera: '<path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/>',
+    crop: '<path d="M6 2v14a2 2 0 0 0 2 2h14M2 6h14a2 2 0 0 1 2 2v14"/>',
+    image: '<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="M21 17l-5-5-9 8"/>',
     bell: '<path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.9 1.9 0 0 0 3.4 0"/>',
     timer: '<circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2M9 2h6"/>',
     more: '<circle cx="5" cy="12" r="1.2"/><circle cx="12" cy="12" r="1.2"/><circle cx="19" cy="12" r="1.2"/>',
@@ -1009,6 +1029,31 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
       cdlg.onclose = function () { done(false); }; // ESC alebo tlačidlo Späť
       cdlg.showModal();
       no.focus();
+    });
+  }
+  // Otázka na neuložené zmeny: 'save', 'discard' alebo null (zostať vo formulári).
+  function askUnsaved() {
+    return new Promise(function (resolve) {
+      var yes = document.getElementById('cdlg-yes'), no = document.getElementById('cdlg-no');
+      document.getElementById('cdlg-msg').textContent = t('unsavedAsk');
+      document.getElementById('cdlg-ico').innerHTML = icon('edit');
+      yes.textContent = t('unsavedSave');
+      no.textContent = t('unsavedDiscard');
+      yes.classList.remove('danger-fill'); yes.classList.add('primary');
+      var settled = false;
+      function done(v) {
+        if (settled) return;
+        settled = true;
+        yes.onclick = no.onclick = null; cdlg.onclose = null;
+        yes.classList.remove('primary'); yes.classList.add('danger-fill');
+        if (cdlg.open) cdlg.close();
+        resolve(v);
+      }
+      yes.onclick = function () { done('save'); };
+      no.onclick = function () { done('discard'); };
+      cdlg.onclose = function () { done(null); };
+      cdlg.showModal();
+      yes.focus();
     });
   }
   function visitLabel(v) { return v ? fmtDate(v.date) + (v.time ? ' ' + v.time : '') + ' – ' + (v.doctor || v.specialty || '') : ''; }
@@ -1274,6 +1319,19 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
           '<div class="range-scale" aria-hidden="true">' + Array.from({ length: f.max - f.min + 1 }, function (_, i) { return '<span>' + (f.min + i) + '</span>'; }).join('') + '</div></div>' +
           '<output>' + esc(rv) + '/' + f.max + '</output></div></label>';
       }
+      else if (f.type === 'photo') {
+        // Fotka: odfotiť (fotoaparát) alebo nahrať z galérie; zmenšená sa uloží ako data URL do skrytého poľa.
+        var pdfName = !v && f.pdfName ? f.pdfName : '';
+        return '<fieldset class="photo-field" data-photo="' + f.name + '" data-max="' + (f.maxPx || 800) + '"' + (pdfName ? ' data-pdf="' + esc(pdfName) + '"' : '') + '><legend>' + esc(f.label) + '</legend>' +
+          '<div class="photo-main"><div class="photo-prev">' + (v ? '<img src="' + esc(v) + '" alt="">' : pdfName ? pdfPrev(pdfName) : '') + '</div>' +
+          '<div class="photo-btns">' +
+          '<label class="btn small">' + icon('camera') + ' ' + esc(t('photoTake')) + '<input type="file" accept="image/*" capture="environment" data-photo-pick hidden></label>' +
+          '<label class="btn small">' + icon('image') + ' ' + esc(t('photoUpload')) + '<input type="file" accept="image/*' + (f.pdf ? ',application/pdf' : '') + '" data-photo-pick hidden></label>' +
+          '<button type="button" class="btn small" data-photo-crop' + (v ? '' : ' hidden') + '>' + icon('crop') + ' ' + esc(t('photoCrop')) + '</button>' +
+          '<button type="button" class="btn small" data-photo-clear' + (v || pdfName ? '' : ' hidden') + '>' + icon('close') + ' ' + esc(t('photoRemove')) + '</button>' +
+          '</div></div><div class="photo-crop" hidden></div>' +
+          '<input type="hidden" name="' + f.name + '" value="' + esc(v) + '"></fieldset>';
+      }
       else if (f.type === 'file') input = '<input name="' + f.name + '" type="file"' + (f.accept ? ' accept="' + esc(f.accept) + '"' : '') + (f.multiple ? ' multiple' : '') + req + '>';
       else input = '<input name="' + f.name + '" type="' + (f.type || 'text') + '" value="' + esc(v) + '"' + ph + req +
         (f.min != null ? ' min="' + f.min + '"' : '') + (f.max != null ? ' max="' + f.max + '"' : '') + (f.step ? ' step="' + f.step + '"' : '') + '>';
@@ -1289,6 +1347,33 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
     dlg.showModal();
     if (spec.some(function (f) { return f.name === 'pulse'; })) syncMeasureForm();
     if (spec.some(function (f) { return f.name === 'repeat'; })) syncMedForm();
+    // Pôvodné hodnoty formulára: pri odchode tlačidlom Späť sa podľa nich zistí, či sú neuložené zmeny.
+    var st = dlgState;
+    st.first = dlgFields.firstElementChild;
+    st.initial = formSnapshot();
+    setTimeout(function () { if (dlgState === st) st.initial = formSnapshot(); }, 0);
+  }
+  function formSnapshot() {
+    try { return JSON.stringify(readForm(), function (k, v) { return v instanceof Blob ? { name: v.name, size: v.size } : v; }); } catch (e) { return null; }
+  }
+  // Neuložené zmeny v otvorenom ukladacom formulári.
+  function formDirty() {
+    if (!dlg.open || !dlgState || !dlgState.first || !dlgState.first.isConnected) return false;
+    if (document.getElementById('dlg-save').hidden) return false;
+    var now = formSnapshot();
+    return now !== null && dlgState.initial != null && now !== dlgState.initial;
+  }
+  // Odchod z formulára tlačidlom Späť: pri zmenách sa opýta Uložiť / Neukladať; Späť v otázke = zostať vo formulári.
+  var askingUnsaved = false;
+  function leaveForm() {
+    if (!formDirty()) { dlgCancel.click(); return; }
+    if (askingUnsaved) return;
+    askingUnsaved = true;
+    askUnsaved().then(function (r) {
+      askingUnsaved = false;
+      if (r === 'save') dlgForm.requestSubmit();
+      else if (r === 'discard') dlgCancel.click();
+    });
   }
   // Návrhy pod textovým poľom: ukáže tie, ktoré obsahujú napísaný text (a nie sú s ním zhodné).
   function filterSuggest(box) {
@@ -1503,6 +1588,11 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
       }
       var el = dlgForm.elements[f.name];
       if (!el) return;
+      if (f.type === 'photo' && f.pdf) {
+        var pb = dlgForm.querySelector('[data-photo="' + f.name + '"]');
+        out[f.name] = { data: el.value, pdf: pb.dataset.pdf || '', file: pb._file || null, fname: pb.dataset.fname || '' };
+        return;
+      }
       if (f.type === 'file') out[f.name] = f.multiple ? Array.prototype.slice.call(el.files || []) : (el.files && el.files[0] ? el.files[0] : null);
       else out[f.name] = f.type === 'checkbox' ? el.checked : (typeof el.value === 'string' ? el.value.trim() : el.value);
     });
@@ -1515,7 +1605,11 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
   // Krížik vpravo hore robí to isté ako Zrušiť/Zavrieť.
   document.getElementById('dlg-x').addEventListener('click', function () { dlgCancel.click(); });
   // Pri odomykaní profilu sa dialóg nedá zavrieť bez odomknutia (ESC).
-  dlg.addEventListener('cancel', function (e) { if (mustUnlock) e.preventDefault(); });
+  dlg.addEventListener('cancel', function (e) {
+    if (mustUnlock) { e.preventDefault(); return; }
+    // ESC / gesto Späť v prehliadači: pri neuložených zmenách sa najprv opýta.
+    if (formDirty()) { e.preventDefault(); leaveForm(); }
+  });
   // Formulár otvorený zo sprievodcu: po uložení aj zrušení sa vráti do sprievodcu (onbReturn dostane, či sa uložilo).
   var onbReturn = null, onbSaved = false;
   dlg.addEventListener('close', function () {
@@ -1648,6 +1742,7 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
         // Ťuknutie mimo tlačidiel presunie na liek na karte Lieky.
         return '<div class="' + cls + '" data-act="goto-med" data-id="' + esc(d.medId) + '" role="button" tabindex="0" title="' + esc(t('tabMeds')) + '">' +
           '<div class="time">' + d.time + '</div>' +
+          (med && med.photo ? '<img class="dose-thumb" src="' + esc(med.photo) + '" alt="">' : '') +
           '<div class="info"><div class="name">' + esc(d.name) + '</div><div class="muted">' + sub + '</div></div>' +
           '<div class="dose-btns">' +
           '<button class="check' + (d.taken ? ' on' : '') + (justTaken === d.key + '|' + tod ? ' fresh' : '') + '" data-act="toggle-dose" data-key="' + esc(d.key) + '" data-date="' + tod + '" data-mode="taken" aria-pressed="' + d.taken + '" aria-label="' + esc(t('markTaken', { name: d.name, time: d.time })) + '">' + (d.taken ? CHECK_SVG : '') + '</button>' +
@@ -1762,7 +1857,8 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
         usage = '<div class="muted" style="margin-top:6px">' + t('adherenceLabel') + ' ' +
           (adh.percent === null ? t('adherenceNone') : '<strong>' + adh.percent + ' %</strong> · ' + t('adherenceDetail', { taken: adh.taken, skipped: adh.skipped, missed: adh.missed })) + '</div>';
       }
-      return '<section class="card" id="med-' + esc(m.id) + '"><div class="row"><div><h3>' + esc(m.name) + '</h3><div class="muted">' + esc(m.dose || t('noDose')) + '</div></div>' + badge + '</div>' +
+      var thumb = m.photo ? '<button type="button" class="med-thumb" data-act="med-photo" data-id="' + esc(m.id) + '" aria-label="' + esc(t('fMedPhoto')) + '"><img src="' + esc(m.photo) + '" alt=""></button>' : '';
+      return '<section class="card" id="med-' + esc(m.id) + '"><div class="row"><div class="med-head">' + thumb + '<div><h3>' + esc(m.name) + '</h3><div class="muted">' + esc(m.dose || t('noDose')) + '</div></div></div>' + badge + '</div>' +
         '<div class="muted" style="margin-top:8px">' + (prn ? '' : t('timeLabel') + ' ') + esc(medScheduleText(m)) + '</div>' +
         '<div class="muted">' + t('fromLabel') + ' ' + (m.startDate ? fmtDate(m.startDate) : t('notSpecified')) + (m.endDate ? ' · ' + t('toLabel') + ' ' + fmtDate(m.endDate) : ' · ' + t('noEnd')) + '</div>' +
         stock + usage +
@@ -2200,6 +2296,7 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
       var v = findBy(state.visits, x.visitId);
       return '<section class="card"><div class="info"><strong>' + esc(x.name) + '</strong><div class="muted">' + fmtDate(x.date) + (v ? ' · ' + esc(visitLabel(v)) : '') + ' · ' + Math.round((x.size || 0) / 1024) + ' kB</div></div>' +
         '<div class="form-actions" style="margin-top:8px"><button class="btn small primary" data-act="open-att" data-id="' + esc(x.id) + '">' + t('attOpen') + '</button>' +
+        '<button class="btn small" data-act="edit-att" data-id="' + esc(x.id) + '">' + t('edit') + '</button>' +
         '<button class="btn small danger" data-act="del-att" data-id="' + esc(x.id) + '">' + t('remove') + '</button></div></section>';
     }).join('');
   }
@@ -2254,6 +2351,7 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
       openForm(isEdit ? t('formMedEdit') : t('formMedNew'), [
         { name: 'name', label: t('fMedName'), required: true, placeholder: t('phMed') },
         { name: 'dose', label: t('fDose'), placeholder: t('phDose') },
+        { name: 'photo', label: t('fMedPhoto'), type: 'photo' },
         { name: 'repeat', label: t('fRepeat'), type: 'select', options: repOpts },
         { name: 'weekdays', label: t('fWeekdays'), type: 'days' },
         { name: 'everyDays', label: t('fEveryDays'), type: 'number', min: 2, max: 90, step: 1 },
@@ -2266,12 +2364,12 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
         { name: 'notes', label: t('fNotes'), type: 'textarea' }
       ], isEdit ? {
         name: m.name, dose: m.dose, repeat: m.repeat || 'daily', weekdays: (m.weekdays || [HC.weekdayIdx(today())]).slice(), everyDays: m.everyDays || 2,
-        times: (m.times || []).slice(), stock: m.stock, startDate: m.startDate, endDate: m.endDate, paused: m.active === false, remindersOff: !!m.remindersOff, notes: m.notes
+        times: (m.times || []).slice(), stock: m.stock, startDate: m.startDate, endDate: m.endDate, paused: m.active === false, remindersOff: !!m.remindersOff, notes: m.notes, photo: m.photo || ''
       } : { startDate: today(), repeat: 'daily', weekdays: [HC.weekdayIdx(today())], everyDays: 2 },
       function (v) {
         var r = v.repeat || 'daily';
         var obj = {
-          name: v.name, dose: v.dose, notes: v.notes,
+          name: v.name, dose: v.dose, notes: v.notes, photo: v.photo || null,
           repeat: r,
           weekdays: r === 'weekdays' ? v.weekdays : null,
           everyDays: r === 'interval' ? (v.everyDays === '' ? NaN : Number(v.everyDays)) : null,
@@ -2635,28 +2733,45 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
         return null;
       });
     },
-    attachment: function (preVisit) {
+    // a: existujúca príloha (úprava), orig: jej obrázok ako data URL (PDF nemá náhľad).
+    attachment: function (preVisit, a, orig) {
+      var isEdit = !!a;
+      orig = orig || '';
       var visitOptions = [{ value: '', label: t('noVisit') }].concat(sortBy(state.visits, 'date', true).map(function (v) {
         return { value: v.id, label: visitLabel(v) };
       }));
-      openForm(t('attTitle'), [
-        { name: 'file', label: t('fAttFile'), type: 'file', accept: 'image/*,application/pdf', required: true },
+      openForm(isEdit ? t('attEditTitle') : t('attTitle'), [
+        { name: 'file', label: t('fAttFile'), type: 'photo', pdf: true, maxPx: 2000, pdfName: isEdit && !orig ? a.name : '' },
         { name: 'name', label: t('fAttName') },
         { name: 'visitId', label: t('fQVisit'), type: 'select', options: visitOptions }
-      ], { visitId: preVisit || '' }, function (v) {
-        if (!v.file) return t('errAttFile');
-        var err = HC.validateFile(v.file.type, v.file.size);
-        if (err) return err;
-        var id = HC.newId();
-        return v.file.arrayBuffer().then(function (buf) {
-          return saveAttachmentFile(id, v.file.type, buf);
-        }).then(function () {
-          commit(function () {
-            state.attachments.push({ id: id, name: v.name || v.file.name, mime: v.file.type, size: v.file.size, date: today(), visitId: v.visitId || null });
-          });
-          toast(t('attSaved'));
-          return null;
-        }, function () { return t('errAttStore'); });
+      ], isEdit ? { file: orig, name: a.name, visitId: a.visitId || '' } : { visitId: preVisit || '' }, function (v) {
+        var p = v.file;
+        if (!p.data && !p.pdf) return t('errAttFile');
+        // Čo sa uloží: nové PDF, nový/orezaný obrázok, alebo pri úprave pôvodný súbor bez zmeny.
+        var src = p.file ? p.file.arrayBuffer().then(function (buf) { return { mime: p.file.type || 'application/pdf', buf: buf }; })
+          : p.data && p.data !== orig ? fetch(p.data).then(function (r) { return r.arrayBuffer(); }).then(function (buf) { return { mime: 'image/jpeg', buf: buf }; })
+          : Promise.resolve(null);
+        return src.then(function (nf) {
+          if (nf) {
+            var err = HC.validateFile(nf.mime, nf.buf.byteLength);
+            if (err) return err;
+          }
+          var id = isEdit ? a.id : HC.newId();
+          var fname = p.fname ? (nf && nf.mime === 'image/jpeg' ? p.fname.replace(/\.[^.]+$/, '') + '.jpg' : p.fname) : t('attPhotoName', { date: fmtDate(today()) }) + '.jpg';
+          return (nf ? saveAttachmentFile(id, nf.mime, nf.buf) : Promise.resolve()).then(function () {
+            commit(function () {
+              if (isEdit) {
+                a.name = v.name || (nf ? fname : a.name);
+                a.visitId = v.visitId || null;
+                if (nf) { a.mime = nf.mime; a.size = nf.buf.byteLength; }
+              } else {
+                state.attachments.push({ id: id, name: v.name || fname, mime: nf.mime, size: nf.buf.byteLength, date: today(), visitId: v.visitId || null });
+              }
+            });
+            toast(t('attSaved'));
+            return null;
+          }, function () { return t('errAttStore'); });
+        });
       });
     },
     ice: function () {
@@ -3152,8 +3267,143 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
     }
   }
 
+  // Zmenší obrázok na max. veľkosť strany a vráti JPEG ako data URL.
+  function shrinkImage(file, max) {
+    return new Promise(function (resolve, reject) {
+      var url = URL.createObjectURL(file), img = new Image();
+      img.onload = function () {
+        var k = Math.min(1, max / Math.max(img.naturalWidth, img.naturalHeight));
+        var c = document.createElement('canvas');
+        c.width = Math.max(1, Math.round(img.naturalWidth * k));
+        c.height = Math.max(1, Math.round(img.naturalHeight * k));
+        var ctx = c.getContext('2d');
+        ctx.fillStyle = '#fff';
+        ctx.fillRect(0, 0, c.width, c.height);
+        ctx.drawImage(img, 0, 0, c.width, c.height);
+        URL.revokeObjectURL(url);
+        resolve(c.toDataURL('image/jpeg', 0.8));
+      };
+      img.onerror = function () { URL.revokeObjectURL(url); reject(new Error(t('photoErr'))); };
+      img.src = url;
+    });
+  }
+  function photoPicked(inp) {
+    var box = inp.closest('[data-photo]'), file = inp.files && inp.files[0];
+    if (!box || !file) return;
+    // Fotoaparát dáva dlhé technické mená (napr. 1733412345678.jpg) – vtedy sa použije „Fotka <dátum>“.
+    var fn = file.name || '';
+    box.dataset.fname = inp.hasAttribute('capture') || fn.replace(/\.[^.]+$/, '').length > 40 ? '' : fn;
+    if (file.type === 'application/pdf') {
+      inp.value = '';
+      setPhoto(box, '');
+      box._file = file;
+      box.dataset.pdf = file.name;
+      box.querySelector('.photo-prev').innerHTML = pdfPrev(file.name, file.size);
+      box.querySelector('[data-photo-clear]').hidden = false;
+      return;
+    }
+    shrinkImage(file, Math.max(1600, Number(box.dataset.max) || 800)).then(function (data) {
+      inp.value = '';
+      startCrop(box, data);
+    }).catch(showError);
+  }
+  function pdfPrev(name, size) {
+    return '<div class="pdf-prev">' + icon('clip') + '<span>' + esc(name) + (size ? ' · ' + Math.round(size / 1024) + ' kB' : '') + '</span></div>';
+  }
+  function setPhoto(box, data) {
+    dlgForm.elements[box.dataset.photo].value = data || '';
+    box._file = null;
+    delete box.dataset.pdf;
+    box.querySelector('.photo-prev').innerHTML = data ? '<img src="' + esc(data) + '" alt="">' : '';
+    box.querySelector('[data-photo-clear]').hidden = !data;
+    box.querySelector('[data-photo-crop]').hidden = !data;
+  }
+  // Orezanie: rámik sa dá posúvať a za rohy meniť (súradnice ako podiel veľkosti obrázka).
+  function startCrop(box, src) {
+    var ed = box.querySelector('.photo-crop');
+    ed.innerHTML = '<p class="muted small-note">' + esc(t('cropHint')) + '</p>' +
+      '<div class="crop-stage"><img src="' + esc(src) + '" alt="" draggable="false"><div class="crop-box">' +
+      ['nw', 'ne', 'sw', 'se'].map(function (h) { return '<i data-h="' + h + '"></i>'; }).join('') + '</div></div>' +
+      '<div class="photo-btns"><button type="button" class="btn small primary" data-crop-ok>' + icon('check') + ' ' + esc(t('cropApply')) + '</button>' +
+      '<button type="button" class="btn small" data-crop-cancel>' + esc(t('cropCancel')) + '</button></div>';
+    ed.hidden = false;
+    box.querySelector('.photo-main').hidden = true;
+    var r = { x: 0, y: 0, w: 1, h: 1 }, stage = ed.querySelector('.crop-stage'), cb = ed.querySelector('.crop-box');
+    ed._crop = r;
+    function place() {
+      cb.style.left = r.x * 100 + '%'; cb.style.top = r.y * 100 + '%';
+      cb.style.width = r.w * 100 + '%'; cb.style.height = r.h * 100 + '%';
+    }
+    function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
+    var mode = null, sx, sy, W, H, o;
+    stage.addEventListener('pointerdown', function (e) {
+      var h = e.target.closest('[data-h]');
+      mode = h ? h.dataset.h : (e.target.closest('.crop-box') ? 'move' : null);
+      if (!mode) return;
+      e.preventDefault();
+      var rc = stage.getBoundingClientRect();
+      W = rc.width; H = rc.height; sx = e.clientX; sy = e.clientY; o = { x: r.x, y: r.y, w: r.w, h: r.h };
+      stage.setPointerCapture(e.pointerId);
+    });
+    stage.addEventListener('pointermove', function (e) {
+      if (!mode) return;
+      var dx = (e.clientX - sx) / W, dy = (e.clientY - sy) / H, m = 0.08;
+      if (mode === 'move') {
+        r.x = clamp(o.x + dx, 0, 1 - o.w); r.y = clamp(o.y + dy, 0, 1 - o.h);
+      } else {
+        var x1 = o.x, y1 = o.y, x2 = o.x + o.w, y2 = o.y + o.h;
+        if (mode.indexOf('w') >= 0) x1 = clamp(o.x + dx, 0, x2 - m);
+        if (mode.indexOf('e') >= 0) x2 = clamp(o.x + o.w + dx, x1 + m, 1);
+        if (mode.indexOf('n') >= 0) y1 = clamp(o.y + dy, 0, y2 - m);
+        if (mode.indexOf('s') >= 0) y2 = clamp(o.y + o.h + dy, y1 + m, 1);
+        r.x = x1; r.y = y1; r.w = x2 - x1; r.h = y2 - y1;
+      }
+      place();
+    });
+    function end() { mode = null; }
+    stage.addEventListener('pointerup', end);
+    stage.addEventListener('pointercancel', end);
+    place();
+  }
+  function endCrop(box) {
+    var ed = box.querySelector('.photo-crop');
+    ed.hidden = true; ed.innerHTML = '';
+    box.querySelector('.photo-main').hidden = false;
+  }
+  function applyCrop(box) {
+    var ed = box.querySelector('.photo-crop'), r = ed._crop, img = ed.querySelector('img');
+    if (!img.complete || !img.naturalWidth) return;
+    var sw = img.naturalWidth * r.w, sh = img.naturalHeight * r.h, k = Math.min(1, (Number(box.dataset.max) || 800) / Math.max(sw, sh));
+    var c = document.createElement('canvas');
+    c.width = Math.max(1, Math.round(sw * k)); c.height = Math.max(1, Math.round(sh * k));
+    var ctx = c.getContext('2d');
+    ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, c.width, c.height);
+    ctx.drawImage(img, img.naturalWidth * r.x, img.naturalHeight * r.y, sw, sh, 0, 0, c.width, c.height);
+    var data = c.toDataURL('image/jpeg', 0.85);
+    endCrop(box);
+    setPhoto(box, data);
+  }
+  dlgFields.addEventListener('click', function (e) {
+    var b = e.target.closest && e.target.closest('[data-photo-clear],[data-photo-crop],[data-crop-ok],[data-crop-cancel]');
+    if (!b) return;
+    var pbox = b.closest('[data-photo]');
+    if (b.hasAttribute('data-photo-clear')) setPhoto(pbox, '');
+    else if (b.hasAttribute('data-photo-crop')) startCrop(pbox, dlgForm.elements[pbox.dataset.photo].value);
+    else if (b.hasAttribute('data-crop-ok')) applyCrop(pbox);
+    else endCrop(pbox);
+  });
+  // Fotka lieku vo veľkom.
+  function openMedPhoto(m) {
+    if (!m || !m.photo) return;
+    document.getElementById('dlg-title').textContent = m.name;
+    dlgFields.innerHTML = '<img src="' + esc(m.photo) + '" alt="' + esc(m.name) + '" style="max-width:100%;border-radius:12px;display:block;margin:0 auto">';
+    dlgErr.hidden = true;
+    setDlgMode(false);
+    if (!dlg.open) dlg.showModal();
+  }
   function onDataChange(e) {
     var target = e.target;
+    if (target.hasAttribute && target.hasAttribute('data-photo-pick')) { photoPicked(target); return; }
     if (target.id === 'd-prof') { switchProfile(target.value); return; }
     if (target.id === 'd-lang') {
       var inOnb = !!dlgFields.querySelector('[data-onb]');
@@ -3452,6 +3702,19 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
     if (e.target.id === 'search-q' && e.key === 'Enter') { e.preventDefault(); var first = dlgFields.querySelector('[data-sr]'); if (first) first.click(); }
   });
 
+  // Úprava prílohy: obrázok sa načíta do poľa (dá sa orezať alebo nahradiť), PDF sa len zobrazí menom.
+  function editAttachment(id) {
+    var a = findBy(state.attachments, id);
+    if (!a) return;
+    if (String(a.mime).indexOf('image/') !== 0) { forms.attachment(null, a, ''); return; }
+    attachmentBytes(id).then(function (buf) {
+      return new Promise(function (resolve) {
+        var fr = new FileReader();
+        fr.onload = function () { resolve(fr.result); };
+        fr.readAsDataURL(new Blob([buf], { type: a.mime }));
+      });
+    }).then(function (data) { forms.attachment(null, a, data); }).catch(showError);
+  }
   // Príloha: otvorí sa v dialógu (fotka) alebo ako odkaz na stiahnutie (PDF).
   function openAttachment(id) {
     var meta = findBy(state.attachments, id);
@@ -3605,6 +3868,7 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
       case 'show-ice': showIce(); break;
       case 'add-med': forms.med(null); break;
       case 'edit-med': forms.med(findBy(state.meds, id)); break;
+      case 'med-photo': openMedPhoto(findBy(state.meds, id)); break;
       case 'del-med':
         confirmDelete(t('confirmDeleteMed')).then(function (ok) { if (ok) commit(function () { state.meds = removeBy(state.meds, id); }); }); break;
       case 'add-symptom': forms.symptom(null); break;
@@ -3655,6 +3919,7 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
         confirmDelete(t('confirmDeleteContact')).then(function (ok) { if (ok) commit(function () { state.contacts = removeBy(state.contacts, id); }); }); break;
       case 'add-att': forms.attachment(view === 'doctor' && docTab === 'att' && attFilter !== '__none' ? attFilter : ''); break;
       case 'open-att': openAttachment(id); break;
+      case 'edit-att': editAttachment(id); break;
       case 'del-att':
         confirmDelete(t('confirmDeleteAtt')).then(function (ok) {
           if (!ok) return;
@@ -3966,7 +4231,7 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
     if (!AppP) return;
     AppP.addListener('backButton', function () {
       if (cdlg.open) { cdlg.close(); return; }
-      if (dlg.open) { if (!mustUnlock) dlg.close(); return; }
+      if (dlg.open) { if (!mustUnlock) leaveForm(); return; }
       if (view === 'report') { setView('doctor'); return; }
       if (view !== 'today') { setView('today'); return; }
       AppP.exitApp();

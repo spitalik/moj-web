@@ -765,5 +765,19 @@ HCI18N.add('zh', {
   mensesRegNeed: "请至少记录 3 次月经",
   mensesRegNote: "最近几个周期长度相差不超过 7 天即为规律。",
   mensesGridTitle: "经量与症状",
-  mensesGridNote: "点越大经量越多（黄色边框 = 异常多）。数字 = 疼痛或经前症状的数量。"
+  mensesGridNote: "点越大经量越多（黄色边框 = 异常多）。数字 = 疼痛或经前症状的数量。",
+  fMedPhoto: "药品照片",
+  photoTake: "拍照",
+  photoUpload: "上传",
+  photoRemove: "移除",
+  photoErr: "无法加载图片。",
+  photoCrop: "裁剪",
+  cropApply: "使用",
+  cropCancel: "取消",
+  cropHint: "移动框或拖动其角，然后点按“使用”。",
+  attEditTitle: "编辑附件",
+  attPhotoName: "照片 {date}",
+  unsavedAsk: "表单中有未保存的更改。要保存吗？",
+  unsavedSave: "保存",
+  unsavedDiscard: "不保存"
 });

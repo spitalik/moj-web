@@ -765,5 +765,19 @@ HCI18N.add('fr', {
   mensesRegNeed: "enregistrez au moins 3 règles",
   mensesRegNote: "Le cycle est régulier si la durée des derniers cycles varie de 7 jours au plus.",
   mensesGridTitle: "Flux et symptômes",
-  mensesGridNote: "Point plus grand = flux plus abondant (contour jaune = anormalement abondant). Nombre = nombre de douleurs ou de symptômes du SPM."
+  mensesGridNote: "Point plus grand = flux plus abondant (contour jaune = anormalement abondant). Nombre = nombre de douleurs ou de symptômes du SPM.",
+  fMedPhoto: "Photo du médicament",
+  photoTake: "Prendre une photo",
+  photoUpload: "Importer",
+  photoRemove: "Supprimer",
+  photoErr: "Impossible de charger l'image.",
+  photoCrop: "Recadrer",
+  cropApply: "Utiliser",
+  cropCancel: "Annuler",
+  cropHint: "Déplacez le cadre ou faites glisser ses coins, puis appuyez sur Utiliser.",
+  attEditTitle: "Modifier la pièce jointe",
+  attPhotoName: "Photo {date}",
+  unsavedAsk: "Le formulaire contient des modifications non enregistrées. Voulez-vous les enregistrer ?",
+  unsavedSave: "Enregistrer",
+  unsavedDiscard: "Ne pas enregistrer"
 });

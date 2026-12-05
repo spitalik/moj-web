@@ -765,5 +765,19 @@ HCI18N.add('en', {
   mensesRegNeed: "log at least 3 periods",
   mensesRegNote: "A cycle is regular if recent cycle lengths differ by no more than 7 days.",
   mensesGridTitle: "Flow and symptoms",
-  mensesGridNote: "Bigger dot = heavier flow (yellow ring = unusually heavy). Number = count of pains or PMS symptoms for that period."
+  mensesGridNote: "Bigger dot = heavier flow (yellow ring = unusually heavy). Number = count of pains or PMS symptoms for that period.",
+  fMedPhoto: "Medicine photo",
+  photoTake: "Take photo",
+  photoUpload: "Upload",
+  photoRemove: "Remove",
+  photoErr: "The image could not be loaded.",
+  photoCrop: "Crop",
+  cropApply: "Use",
+  cropCancel: "Cancel",
+  cropHint: "Move the frame or drag its corners, then tap Use.",
+  attEditTitle: "Edit attachment",
+  attPhotoName: "Photo {date}",
+  unsavedAsk: "You have unsaved changes in this form. Do you want to save them?",
+  unsavedSave: "Save",
+  unsavedDiscard: "Don't save"
 });

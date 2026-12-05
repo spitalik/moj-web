@@ -765,5 +765,19 @@ HCI18N.add('ko', {
   mensesRegNeed: "생리를 3번 이상 기록하세요",
   mensesRegNote: "최근 주기 길이의 차이가 7일 이내이면 규칙적입니다.",
   mensesGridTitle: "양과 증상",
-  mensesGridNote: "점이 클수록 출혈이 많음(노란 테두리 = 평소보다 많음). 숫자 = 통증 또는 PMS 증상 수."
+  mensesGridNote: "점이 클수록 출혈이 많음(노란 테두리 = 평소보다 많음). 숫자 = 통증 또는 PMS 증상 수.",
+  fMedPhoto: "약 사진",
+  photoTake: "사진 찍기",
+  photoUpload: "업로드",
+  photoRemove: "삭제",
+  photoErr: "이미지를 불러올 수 없습니다.",
+  photoCrop: "자르기",
+  cropApply: "사용",
+  cropCancel: "취소",
+  cropHint: "틀을 옮기거나 모서리를 끈 다음 사용을 누르세요.",
+  attEditTitle: "첨부 파일 편집",
+  attPhotoName: "사진 {date}",
+  unsavedAsk: "양식에 저장되지 않은 변경 사항이 있습니다. 저장하시겠습니까?",
+  unsavedSave: "저장",
+  unsavedDiscard: "저장 안 함"
 });

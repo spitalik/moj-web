@@ -765,5 +765,19 @@ HCI18N.add('sk', {
   mensesRegNeed: "zapíšte aspoň 3 menzes",
   mensesRegNote: "Cyklus je pravidelný, ak sa dĺžka posledných cyklov líši najviac o 7 dní.",
   mensesGridTitle: "Intenzita a príznaky",
-  mensesGridNote: "Väčší bod = silnejšie krvácanie (žltý okraj = nezvyčajne silné). Číslo = počet bolestí alebo PMS príznakov pri danej menzes."
+  mensesGridNote: "Väčší bod = silnejšie krvácanie (žltý okraj = nezvyčajne silné). Číslo = počet bolestí alebo PMS príznakov pri danej menzes.",
+  fMedPhoto: "Fotka lieku",
+  photoTake: "Odfotiť",
+  photoUpload: "Nahrať",
+  photoRemove: "Odstrániť",
+  photoErr: "Obrázok sa nepodarilo načítať.",
+  photoCrop: "Orezať",
+  cropApply: "Použiť",
+  cropCancel: "Zrušiť",
+  cropHint: "Posuňte rámik alebo potiahnite jeho rohy a potom ťuknite na Použiť.",
+  attEditTitle: "Upraviť prílohu",
+  attPhotoName: "Fotka {date}",
+  unsavedAsk: "Vo formulári máte neuložené zmeny. Chcete ich uložiť?",
+  unsavedSave: "Uložiť",
+  unsavedDiscard: "Neukladať"
 });

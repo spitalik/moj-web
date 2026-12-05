@@ -765,5 +765,19 @@ HCI18N.add('de', {
   mensesRegNeed: "mindestens 3 Perioden erfassen",
   mensesRegNote: "Der Zyklus ist regelmäßig, wenn sich die letzten Zykluslängen um höchstens 7 Tage unterscheiden.",
   mensesGridTitle: "Stärke und Beschwerden",
-  mensesGridNote: "Größerer Punkt = stärkere Blutung (gelber Rand = ungewöhnlich stark). Zahl = Anzahl der Schmerzen bzw. PMS-Beschwerden."
+  mensesGridNote: "Größerer Punkt = stärkere Blutung (gelber Rand = ungewöhnlich stark). Zahl = Anzahl der Schmerzen bzw. PMS-Beschwerden.",
+  fMedPhoto: "Foto des Medikaments",
+  photoTake: "Foto aufnehmen",
+  photoUpload: "Hochladen",
+  photoRemove: "Entfernen",
+  photoErr: "Das Bild konnte nicht geladen werden.",
+  photoCrop: "Zuschneiden",
+  cropApply: "Übernehmen",
+  cropCancel: "Abbrechen",
+  cropHint: "Verschieben Sie den Rahmen oder ziehen Sie an den Ecken und tippen Sie dann auf Übernehmen.",
+  attEditTitle: "Anhang bearbeiten",
+  attPhotoName: "Foto {date}",
+  unsavedAsk: "Sie haben ungespeicherte Änderungen im Formular. Möchten Sie sie speichern?",
+  unsavedSave: "Speichern",
+  unsavedDiscard: "Nicht speichern"
 });

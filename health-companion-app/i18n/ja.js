@@ -765,5 +765,19 @@ HCI18N.add('ja', {
   mensesRegNeed: "3回以上記録してください",
   mensesRegNote: "最近の周期の長さの差が7日以内なら規則的です。",
   mensesGridTitle: "量と症状",
-  mensesGridNote: "点が大きいほど出血が多い（黄色の縁＝いつもより多い）。数字＝痛みまたはPMS症状の数。"
+  mensesGridNote: "点が大きいほど出血が多い（黄色の縁＝いつもより多い）。数字＝痛みまたはPMS症状の数。",
+  fMedPhoto: "薬の写真",
+  photoTake: "撮影する",
+  photoUpload: "アップロード",
+  photoRemove: "削除",
+  photoErr: "画像を読み込めませんでした。",
+  photoCrop: "トリミング",
+  cropApply: "使用",
+  cropCancel: "キャンセル",
+  cropHint: "枠を動かすか角をドラッグしてから「使用」をタップします。",
+  attEditTitle: "添付ファイルを編集",
+  attPhotoName: "写真 {date}",
+  unsavedAsk: "フォームに保存されていない変更があります。保存しますか？",
+  unsavedSave: "保存",
+  unsavedDiscard: "保存しない"
 });

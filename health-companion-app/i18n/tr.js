@@ -765,5 +765,19 @@ HCI18N.add('tr', {
   mensesRegNeed: "en az 3 adet kaydedin",
   mensesRegNote: "Son döngülerin uzunluğu en fazla 7 gün farklıysa döngü düzenlidir.",
   mensesGridTitle: "Yoğunluk ve belirtiler",
-  mensesGridNote: "Büyük nokta = daha yoğun kanama (sarı kenar = olağandışı yoğun). Sayı = ağrı veya PMS belirtisi sayısı."
+  mensesGridNote: "Büyük nokta = daha yoğun kanama (sarı kenar = olağandışı yoğun). Sayı = ağrı veya PMS belirtisi sayısı.",
+  fMedPhoto: "İlaç fotoğrafı",
+  photoTake: "Fotoğraf çek",
+  photoUpload: "Yükle",
+  photoRemove: "Kaldır",
+  photoErr: "Görsel yüklenemedi.",
+  photoCrop: "Kırp",
+  cropApply: "Kullan",
+  cropCancel: "İptal",
+  cropHint: "Çerçeveyi taşıyın veya köşelerinden sürükleyin, ardından Kullan’a dokunun.",
+  attEditTitle: "Eki düzenle",
+  attPhotoName: "Fotoğraf {date}",
+  unsavedAsk: "Formda kaydedilmemiş değişiklikler var. Kaydetmek istiyor musunuz?",
+  unsavedSave: "Kaydet",
+  unsavedDiscard: "Kaydetme"
 });

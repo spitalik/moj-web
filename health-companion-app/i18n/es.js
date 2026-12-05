@@ -765,5 +765,19 @@ HCI18N.add('es', {
   mensesRegNeed: "registre al menos 3 menstruaciones",
   mensesRegNote: "El ciclo es regular si la duración de los últimos ciclos varía como máximo 7 días.",
   mensesGridTitle: "Intensidad y síntomas",
-  mensesGridNote: "Punto mayor = sangrado más abundante (borde amarillo = inusualmente abundante). Número = cantidad de dolores o síntomas premenstruales."
+  mensesGridNote: "Punto mayor = sangrado más abundante (borde amarillo = inusualmente abundante). Número = cantidad de dolores o síntomas premenstruales.",
+  fMedPhoto: "Foto del medicamento",
+  photoTake: "Hacer foto",
+  photoUpload: "Subir",
+  photoRemove: "Quitar",
+  photoErr: "No se pudo cargar la imagen.",
+  photoCrop: "Recortar",
+  cropApply: "Usar",
+  cropCancel: "Cancelar",
+  cropHint: "Mueve el marco o arrastra sus esquinas y luego toca Usar.",
+  attEditTitle: "Editar adjunto",
+  attPhotoName: "Foto {date}",
+  unsavedAsk: "Tienes cambios sin guardar en el formulario. ¿Quieres guardarlos?",
+  unsavedSave: "Guardar",
+  unsavedDiscard: "No guardar"
 });

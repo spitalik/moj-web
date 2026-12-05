@@ -765,5 +765,19 @@ HCI18N.add('it', {
   mensesRegNeed: "registra almeno 3 mestruazioni",
   mensesRegNote: "Il ciclo è regolare se la durata degli ultimi cicli varia al massimo di 7 giorni.",
   mensesGridTitle: "Flusso e sintomi",
-  mensesGridNote: "Punto più grande = flusso più abbondante (bordo giallo = insolitamente abbondante). Numero = quantità di dolori o sintomi premestruali."
+  mensesGridNote: "Punto più grande = flusso più abbondante (bordo giallo = insolitamente abbondante). Numero = quantità di dolori o sintomi premestruali.",
+  fMedPhoto: "Foto del farmaco",
+  photoTake: "Scatta foto",
+  photoUpload: "Carica",
+  photoRemove: "Rimuovi",
+  photoErr: "Impossibile caricare l'immagine.",
+  photoCrop: "Ritaglia",
+  cropApply: "Usa",
+  cropCancel: "Annulla",
+  cropHint: "Sposta il riquadro o trascina gli angoli, poi tocca Usa.",
+  attEditTitle: "Modifica allegato",
+  attPhotoName: "Foto {date}",
+  unsavedAsk: "Ci sono modifiche non salvate nel modulo. Vuoi salvarle?",
+  unsavedSave: "Salva",
+  unsavedDiscard: "Non salvare"
 });

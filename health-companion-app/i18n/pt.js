@@ -765,5 +765,19 @@ HCI18N.add('pt', {
   mensesRegNeed: "registe pelo menos 3 menstruações",
   mensesRegNote: "O ciclo é regular se a duração dos últimos ciclos variar no máximo 7 dias.",
   mensesGridTitle: "Intensidade e sintomas",
-  mensesGridNote: "Ponto maior = sangramento mais intenso (contorno amarelo = invulgarmente intenso). Número = quantidade de dores ou sintomas de TPM."
+  mensesGridNote: "Ponto maior = sangramento mais intenso (contorno amarelo = invulgarmente intenso). Número = quantidade de dores ou sintomas de TPM.",
+  fMedPhoto: "Foto do medicamento",
+  photoTake: "Tirar foto",
+  photoUpload: "Carregar",
+  photoRemove: "Remover",
+  photoErr: "Não foi possível carregar a imagem.",
+  photoCrop: "Recortar",
+  cropApply: "Usar",
+  cropCancel: "Cancelar",
+  cropHint: "Mova a moldura ou arraste os cantos e toque em Usar.",
+  attEditTitle: "Editar anexo",
+  attPhotoName: "Foto {date}",
+  unsavedAsk: "Tem alterações não guardadas no formulário. Quer guardá-las?",
+  unsavedSave: "Guardar",
+  unsavedDiscard: "Não guardar"
 });
