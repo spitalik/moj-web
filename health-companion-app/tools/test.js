@@ -30,6 +30,21 @@ test('mensesStats: priemerný cyklus, dĺžka a ďalšia menzes', () => {
   assert.strictEqual(st.regular, true);
 });
 
+test('medHistory: stav dávok a dní, aj dávka mimo aktuálneho rozvrhu', () => {
+  const st = {
+    meds: [{ id: 'm', name: 'A', times: ['08:00', '20:00'], startDate: '2026-03-01' }, { id: 'p', name: 'P', repeat: 'prn', times: [] }],
+    taken: { '2026-03-01': { 'm|08:00': 'taken', 'm|20:00': 'taken' }, '2026-03-02': { 'm|08:00': 'skipped', 'm|12:00': 'taken' }, '2026-03-04': { 'm|08:00': 'taken' } },
+    prnLog: [{ id: 'u1', medId: 'p', date: '2026-03-02', time: '10:00' }, { id: 'u2', medId: 'p', date: '2026-03-02', time: '09:00' }]
+  };
+  const h = HC.medHistory(st, 'm', '2026-02-28', '2026-03-04', '2026-03-04', '12:00');
+  assert.deepStrictEqual(h.map(d => d.date + ':' + d.state), ['2026-03-04:ok', '2026-03-03:bad', '2026-03-02:part', '2026-03-01:ok', '2026-02-28:none']);
+  assert.deepStrictEqual(h[0].doses, [{ time: '08:00', status: 'taken' }, { time: '20:00', status: 'pending' }]);
+  assert.deepStrictEqual(h[2].doses.map(d => d.time + d.status), ['08:00skipped', '12:00taken', '20:00missed']);
+  const p = HC.medHistory(st, 'p', '2026-03-01', '2026-03-02', '2026-03-04', '12:00');
+  assert.deepStrictEqual(p.map(d => d.state), ['prn', 'none']);
+  assert.deepStrictEqual(p[0].prn.map(u => u.time), ['09:00', '10:00']);
+});
+
 test('mensesCycles: dĺžka cyklu a krvácania pre graf', () => {
   const c = HC.mensesCycles([{ start: '2026-01-29', end: '2026-02-02', flow: 'heavy', pains: ['cramps'], unusual: ['heavy'] }, { start: '2026-01-01', end: '2026-01-05' }, { start: '2026-01-15', unusual: ['spotting'] }, { start: '2026-02-28', pms: ['fatigue', 'bloating'] }]);
   assert.deepStrictEqual(c.map(x => [x.start, x.cycle, x.length]), [['2026-01-01', 28, 5], ['2026-01-29', 30, 5], ['2026-02-28', null, null]]);

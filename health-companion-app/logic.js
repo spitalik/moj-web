@@ -535,6 +535,41 @@
     return v !== '' && v != null && isFinite(Number(v));
   }
 
+  // História lieku po dňoch (od toIso dozadu po fromIso). Plánované dávky podľa rozvrhu a k nim aj označené
+  // dávky, ktoré už v rozvrhu nie sú (zmenený čas). Stav dávky: taken, skipped, missed (mala byť, neoznačená)
+  // alebo pending (dnes, ešte nenastala). Stav dňa: ok (všetky splatné užité), part, bad (žiadna užitá),
+  // pending (len budúce), none (žiadna dávka); pri lieku podľa potreby prn (počet užití) alebo none.
+  function medHistory(state, medId, fromIso, toIso, todayIso, nowTime) {
+    var med = null;
+    (state.meds || []).forEach(function (m) { if (m.id === medId) med = m; });
+    var out = [], day = toIso, guard = 0, prefix = medId + '|';
+    while (day && day >= fromIso && guard++ < 400) {
+      var rec = { date: day, doses: [], prn: [], state: 'none' };
+      if (med && isPrn(med)) {
+        rec.prn = prnUses(state, medId, day, day).slice().reverse();
+        if (rec.prn.length) rec.state = 'prn';
+      } else {
+        var marks = (state.taken || {})[day] || {}, seen = {};
+        if (med && medScheduledOn(med, day)) (med.times || []).forEach(function (time) { seen[time] = true; });
+        Object.keys(marks).forEach(function (key) {
+          if (key.indexOf(prefix) === 0 && doseStatus(marks[key])) seen[key.slice(prefix.length)] = true;
+        });
+        Object.keys(seen).sort().forEach(function (time) {
+          var st = doseStatus(marks[prefix + time]);
+          if (!st) st = day < todayIso || (day === todayIso && time <= nowTime) ? 'missed' : 'pending';
+          rec.doses.push({ time: time, status: st });
+        });
+        var due = rec.doses.filter(function (d) { return d.status !== 'pending'; });
+        var tk = due.filter(function (d) { return d.status === 'taken'; }).length;
+        if (due.length) rec.state = tk === due.length ? 'ok' : tk ? 'part' : 'bad';
+        else if (rec.doses.length) rec.state = 'pending';
+      }
+      out.push(rec);
+      day = addDays(day, -1);
+    }
+    return out;
+  }
+
   // Užitia lieku podľa potreby v intervale (najnovšie prvé).
   function prnUses(state, medId, fromIso, toIso) {
     return (state.prnLog || []).filter(function (u) {
@@ -799,7 +834,7 @@
     vaccinationStatus: vaccinationStatus,
     MEASURE_TYPES: MEASURE_TYPES, measurementSeries: measurementSeries, measurementsCSV: measurementsCSV,
     splitContact: splitContact, telHref: telHref, niceTicks: niceTicks,
-    averageSameTime: averageSameTime, pulseSeries: pulseSeries, isPrn: isPrn, medScheduledOn: medScheduledOn, dosesPerDay: dosesPerDay, prnUses: prnUses, weekdayIdx: weekdayIdx, LOW_STOCK_DAYS: LOW_STOCK_DAYS, measureDates: measureDates, chartRange: chartRange,
+    averageSameTime: averageSameTime, pulseSeries: pulseSeries, isPrn: isPrn, medScheduledOn: medScheduledOn, dosesPerDay: dosesPerDay, prnUses: prnUses, medHistory: medHistory, weekdayIdx: weekdayIdx, LOW_STOCK_DAYS: LOW_STOCK_DAYS, measureDates: measureDates, chartRange: chartRange,
     measureStats: measureStats, BP_CLASSES: BP_CLASSES, bpClass: bpClass, bpHighCount: bpHighCount, outsideCount: outsideCount,
     displayUnit: displayUnit, toDisplay: toDisplay, fromDisplay: fromDisplay, bmi: bmi, bmiClass: bmiClass, ageYears: ageYears, measureRemindersFor: measureRemindersFor,
     labStatus: labStatus, labNames: labNames, labSeries: labSeries,

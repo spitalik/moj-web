@@ -779,5 +779,18 @@ HCI18N.add('ko', {
   attPhotoName: "사진 {date}",
   unsavedAsk: "양식에 저장되지 않은 변경 사항이 있습니다. 저장하시겠습니까?",
   unsavedSave: "저장",
-  unsavedDiscard: "저장 안 함"
+  unsavedDiscard: "저장 안 함",
+  histBtn: "기록",
+  histTitle: "기록: {name}",
+  histDays: "{n}일",
+  hist_taken: "복용함",
+  hist_skipped: "건너뜀",
+  hist_missed: "놓침",
+  hist_pending: "예정",
+  histDay_ok: "모두 복용",
+  histDay_part: "일부",
+  histDay_bad: "복용 안 함",
+  histDay_prn: "필요 시 복용",
+  histEmpty: "이 기간에는 복용 기록이 없습니다.",
+  histNote: "표시된 시간은 예정된 복용 시간입니다."
 });

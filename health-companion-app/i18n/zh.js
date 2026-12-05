@@ -779,5 +779,18 @@ HCI18N.add('zh', {
   attPhotoName: "照片 {date}",
   unsavedAsk: "表单中有未保存的更改。要保存吗？",
   unsavedSave: "保存",
-  unsavedDiscard: "不保存"
+  unsavedDiscard: "不保存",
+  histBtn: "历史",
+  histTitle: "历史：{name}",
+  histDays: "{n} 天",
+  hist_taken: "已服用",
+  hist_skipped: "已跳过",
+  hist_missed: "漏服",
+  hist_pending: "待服",
+  histDay_ok: "全部服用",
+  histDay_part: "部分",
+  histDay_bad: "未服用",
+  histDay_prn: "按需服用",
+  histEmpty: "此期间没有剂量。",
+  histNote: "显示的时间为计划服药时间。"
 });

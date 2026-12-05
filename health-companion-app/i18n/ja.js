@@ -779,5 +779,18 @@ HCI18N.add('ja', {
   attPhotoName: "写真 {date}",
   unsavedAsk: "フォームに保存されていない変更があります。保存しますか？",
   unsavedSave: "保存",
-  unsavedDiscard: "保存しない"
+  unsavedDiscard: "保存しない",
+  histBtn: "履歴",
+  histTitle: "履歴: {name}",
+  histDays: "{n}日",
+  hist_taken: "服用済み",
+  hist_skipped: "スキップ",
+  hist_missed: "飲み忘れ",
+  hist_pending: "予定",
+  histDay_ok: "すべて服用",
+  histDay_part: "一部",
+  histDay_bad: "服用なし",
+  histDay_prn: "頓服で服用",
+  histEmpty: "この期間に服用予定はありません。",
+  histNote: "表示の時刻は予定された服用時刻です。"
 });

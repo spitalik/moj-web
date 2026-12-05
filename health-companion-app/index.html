@@ -173,6 +173,31 @@ main[data-tab="checkups"] { --sec: var(--c-checkups); }
 .crop-box i[data-h="sw"] { left: -2px; bottom: -2px; cursor: nesw-resize; }
 .crop-box i[data-h="se"] { right: -2px; bottom: -2px; cursor: nwse-resize; }
 #dlg-title, #view .card .info strong { overflow-wrap: anywhere; }
+.hist-sum { margin: 10px 0 8px; }
+.hist-cal { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; margin: 6px 0; }
+.hist-wd { text-align: center; font-size: 11px; color: var(--muted); font-weight: 600; }
+.hist-day { position: relative; aspect-ratio: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; border-radius: 8px; font-size: 12px; border: 1px solid var(--line); line-height: 1.1; }
+.hist-day small { font-size: 9px; }
+.hist-day.out { border: 0; }
+.hist-day.none { color: var(--muted); }
+.hist-day.ok, .hist-dot.ok { background: var(--ok); color: #10301d; border-color: transparent; }
+.hist-day.part, .hist-dot.part { background: var(--warn); color: #3a2600; border-color: transparent; }
+.hist-day.bad, .hist-dot.bad { background: var(--danger); color: #3a0d08; border-color: transparent; }
+.hist-day.prn, .hist-dot.prn { background: var(--accent); color: var(--bg); border-color: transparent; }
+.hist-day.pending { border-style: dashed; }
+.hist-day.today { outline: 2px solid var(--fg); outline-offset: 1px; }
+.hist-legend { display: flex; flex-wrap: wrap; gap: 12px; font-size: 12px; color: var(--muted); margin: 4px 0 12px; }
+.hist-legend span { display: inline-flex; align-items: center; gap: 5px; }
+.hist-dot { display: inline-block; width: 12px; height: 12px; border-radius: 4px; }
+.hist-list { display: flex; flex-direction: column; }
+.hist-row { display: flex; gap: 10px; padding: 8px 0; border-top: 1px solid var(--line); align-items: baseline; }
+.hist-date { flex: none; width: 74px; font-size: 13px; font-weight: 600; }
+.hist-items { display: flex; flex-wrap: wrap; gap: 6px; }
+.hist-item { font-size: 12px; padding: 2px 8px; border-radius: 999px; border: 1px solid var(--line); }
+.hist-item.taken { border-color: var(--ok); }
+.hist-item.skipped { border-color: var(--warn); }
+.hist-item.missed { border-color: var(--danger); color: var(--danger); }
+.hist-item.pending { color: var(--muted); border-style: dashed; }
 .pdf-prev { display: flex; align-items: center; gap: 8px; padding: 10px 12px; margin: 4px 0 8px; border: 1px solid var(--line); border-radius: 10px; word-break: break-all; }
 .photo-btns { display: flex; flex-wrap: wrap; gap: 8px; }
 .photo-btns label.btn { display: inline-flex; flex-direction: row; align-items: center; gap: 6px; cursor: pointer; }
@@ -1866,6 +1891,7 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
         (m.notes ? '<p style="margin-top:6px">' + esc(m.notes) + '</p>' : '') +
         '<div class="form-actions" style="margin-top:10px">' +
         (prn && active ? '<button class="btn small primary" data-act="prn-take" data-id="' + esc(m.id) + '">' + esc(t('prnTakeNow')) + '</button>' : '') +
+        '<button class="btn small" data-act="med-history" data-id="' + esc(m.id) + '">' + icon('timer') + ' ' + esc(t('histBtn')) + '</button>' +
         editDelBtns('med', m.id) + '</div></section>';
     }).join('');
     return html;
@@ -3392,6 +3418,61 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
     else if (b.hasAttribute('data-crop-ok')) applyCrop(pbox);
     else endCrop(pbox);
   });
+  // História užívania lieku: kalendár po dňoch a zoznam dávok za 7 / 30 / 90 dní.
+  var histMed = null;
+  function openMedHistory(medId, days) {
+    var m = findBy(state.meds, medId);
+    if (!m) return;
+    histMed = { id: medId, days: days };
+    var tod = today(), now = nowTime(), prn = HC.isPrn(m);
+    var from = HC.addDays(tod, -(days - 1));
+    var hist = HC.medHistory(state, medId, from, tod, tod, now);
+    var h = '<div class="stack inline subtabs">' + [7, 30, 90].map(function (n) {
+      return '<button type="button" class="chip' + (n === days ? ' on' : '') + '" data-hist-range="' + n + '">' + esc(t('histDays', { n: n })) + '</button>';
+    }).join('') + '</div>';
+    // Súhrn za obdobie
+    if (prn) {
+      var uses = hist.reduce(function (a, d) { return a + d.prn.length; }, 0);
+      h += '<p class="hist-sum">' + esc(t('prnUsesN', { n: uses })) + '</p>';
+    } else {
+      var c = HC.adherence(state, from, tod, tod, now, medId);
+      h += '<p class="hist-sum">' + (c.percent === null ? esc(t('adherenceNone')) : '<strong>' + c.percent + ' %</strong> · ' + esc(t('adherenceDetail', { taken: c.taken, skipped: c.skipped, missed: c.missed }))) + '</p>';
+    }
+    // Kalendár: týždne od pondelka, dni mimo obdobia prázdne.
+    var byDate = {};
+    hist.forEach(function (d) { byDate[d.date] = d; });
+    var start = HC.addDays(from, -HC.weekdayIdx(from)), end = HC.addDays(tod, 6 - HC.weekdayIdx(tod));
+    var cells = [0, 1, 2, 3, 4, 5, 6].map(function (i) { return '<span class="hist-wd">' + esc(dayName(i, 'narrow')) + '</span>'; }).join('');
+    for (var d = start, g = 0; d <= end && g < 120; d = HC.addDays(d, 1), g++) {
+      var r = byDate[d];
+      if (!r) { cells += '<span class="hist-day out"></span>'; continue; }
+      var tip = fmtDate(d) + (r.state === 'prn' ? ' · ' + r.prn.length + '×' : r.doses.length ? ' · ' + r.doses.map(function (x) { return x.time + ' ' + t('hist_' + x.status); }).join(', ') : '');
+      cells += '<span class="hist-day ' + r.state + (d === tod ? ' today' : '') + '" title="' + esc(tip) + '">' + Number(d.slice(8)) +
+        (r.state === 'prn' && r.prn.length > 1 ? '<small>' + r.prn.length + '×</small>' : '') + '</span>';
+    }
+    h += '<div class="hist-cal">' + cells + '</div>';
+    h += '<div class="hist-legend">' + (prn ? ['prn'] : ['ok', 'part', 'bad']).map(function (k) {
+      return '<span><i class="hist-dot ' + k + '"></i>' + esc(t('histDay_' + k)) + '</span>';
+    }).join('') + '</div>';
+    // Zoznam dávok po dňoch (najnovšie prvé), len dni s dávkou.
+    var list = hist.filter(function (r) { return r.doses.length || r.prn.length; });
+    if (!list.length) h += '<p class="muted">' + esc(t('histEmpty')) + '</p>';
+    else h += '<div class="hist-list">' + list.map(function (r) {
+      var items = prn ? r.prn.map(function (u) { return '<span class="hist-item taken">' + esc(u.time) + ' · ' + esc(t('hist_taken')) + '</span>'; })
+        : r.doses.map(function (x) { return '<span class="hist-item ' + x.status + '">' + esc(x.time) + ' · ' + esc(t('hist_' + x.status)) + '</span>'; });
+      return '<div class="hist-row"><div class="hist-date">' + esc(dayName(HC.weekdayIdx(r.date), 'short')) + ' ' + esc(fmtShortDate(r.date)) + '</div><div class="hist-items">' + items.join('') + '</div></div>';
+    }).join('') + '</div>';
+    if (!prn) h += '<p class="muted small-note">' + esc(t('histNote')) + '</p>';
+    document.getElementById('dlg-title').textContent = t('histTitle', { name: m.name });
+    dlgFields.innerHTML = h;
+    dlgErr.hidden = true;
+    setDlgMode(false);
+    if (!dlg.open) dlg.showModal();
+  }
+  dlgFields.addEventListener('click', function (e) {
+    var b = e.target.closest && e.target.closest('[data-hist-range]');
+    if (b && histMed) openMedHistory(histMed.id, Number(b.dataset.histRange));
+  });
   // Fotka lieku vo veľkom.
   function openMedPhoto(m) {
     if (!m || !m.photo) return;
@@ -3869,6 +3950,7 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
       case 'add-med': forms.med(null); break;
       case 'edit-med': forms.med(findBy(state.meds, id)); break;
       case 'med-photo': openMedPhoto(findBy(state.meds, id)); break;
+      case 'med-history': openMedHistory(id, 30); break;
       case 'del-med':
         confirmDelete(t('confirmDeleteMed')).then(function (ok) { if (ok) commit(function () { state.meds = removeBy(state.meds, id); }); }); break;
       case 'add-symptom': forms.symptom(null); break;

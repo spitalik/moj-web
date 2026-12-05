@@ -779,5 +779,18 @@ HCI18N.add('sk', {
   attPhotoName: "Fotka {date}",
   unsavedAsk: "Vo formulári máte neuložené zmeny. Chcete ich uložiť?",
   unsavedSave: "Uložiť",
-  unsavedDiscard: "Neukladať"
+  unsavedDiscard: "Neukladať",
+  histBtn: "História",
+  histTitle: "História: {name}",
+  histDays: "{n} dní",
+  hist_taken: "užité",
+  hist_skipped: "vynechané",
+  hist_missed: "nesplnené",
+  hist_pending: "čaká",
+  histDay_ok: "všetko užité",
+  histDay_part: "čiastočne",
+  histDay_bad: "nič neužité",
+  histDay_prn: "užité podľa potreby",
+  histEmpty: "V tomto období nie sú žiadne dávky.",
+  histNote: "Čas pri dávke je plánovaný čas užitia."
 });

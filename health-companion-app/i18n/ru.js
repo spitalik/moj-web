@@ -779,5 +779,18 @@ HCI18N.add('ru', {
   attPhotoName: "Фото {date}",
   unsavedAsk: "В форме есть несохранённые изменения. Сохранить их?",
   unsavedSave: "Сохранить",
-  unsavedDiscard: "Не сохранять"
+  unsavedDiscard: "Не сохранять",
+  histBtn: "История",
+  histTitle: "История: {name}",
+  histDays: "{n} дн.",
+  hist_taken: "принято",
+  hist_skipped: "пропущено",
+  hist_missed: "не принято",
+  hist_pending: "ожидается",
+  histDay_ok: "всё принято",
+  histDay_part: "частично",
+  histDay_bad: "ничего не принято",
+  histDay_prn: "принято по необходимости",
+  histEmpty: "За этот период нет доз.",
+  histNote: "Указано запланированное время приёма."
 });

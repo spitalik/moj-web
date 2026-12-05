@@ -779,5 +779,18 @@ HCI18N.add('de', {
   attPhotoName: "Foto {date}",
   unsavedAsk: "Sie haben ungespeicherte Änderungen im Formular. Möchten Sie sie speichern?",
   unsavedSave: "Speichern",
-  unsavedDiscard: "Nicht speichern"
+  unsavedDiscard: "Nicht speichern",
+  histBtn: "Verlauf",
+  histTitle: "Verlauf: {name}",
+  histDays: "{n} Tage",
+  hist_taken: "genommen",
+  hist_skipped: "ausgelassen",
+  hist_missed: "versäumt",
+  hist_pending: "ausstehend",
+  histDay_ok: "alles genommen",
+  histDay_part: "teilweise",
+  histDay_bad: "nichts genommen",
+  histDay_prn: "bei Bedarf genommen",
+  histEmpty: "In diesem Zeitraum gibt es keine Dosen.",
+  histNote: "Die angezeigte Zeit ist die geplante Einnahmezeit."
 });

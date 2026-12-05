@@ -779,5 +779,18 @@ HCI18N.add('it', {
   attPhotoName: "Foto {date}",
   unsavedAsk: "Ci sono modifiche non salvate nel modulo. Vuoi salvarle?",
   unsavedSave: "Salva",
-  unsavedDiscard: "Non salvare"
+  unsavedDiscard: "Non salvare",
+  histBtn: "Cronologia",
+  histTitle: "Cronologia: {name}",
+  histDays: "{n} giorni",
+  hist_taken: "presa",
+  hist_skipped: "saltata",
+  hist_missed: "mancata",
+  hist_pending: "in attesa",
+  histDay_ok: "tutto preso",
+  histDay_part: "in parte",
+  histDay_bad: "niente preso",
+  histDay_prn: "preso al bisogno",
+  histEmpty: "Nessuna dose in questo periodo.",
+  histNote: "L'ora indicata è l'ora prevista della dose."
 });

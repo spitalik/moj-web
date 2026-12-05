@@ -779,5 +779,18 @@ HCI18N.add('tr', {
   attPhotoName: "Fotoğraf {date}",
   unsavedAsk: "Formda kaydedilmemiş değişiklikler var. Kaydetmek istiyor musunuz?",
   unsavedSave: "Kaydet",
-  unsavedDiscard: "Kaydetme"
+  unsavedDiscard: "Kaydetme",
+  histBtn: "Geçmiş",
+  histTitle: "Geçmiş: {name}",
+  histDays: "{n} gün",
+  hist_taken: "alındı",
+  hist_skipped: "atlandı",
+  hist_missed: "kaçırıldı",
+  hist_pending: "bekliyor",
+  histDay_ok: "hepsi alındı",
+  histDay_part: "kısmen",
+  histDay_bad: "hiç alınmadı",
+  histDay_prn: "gerektiğinde alındı",
+  histEmpty: "Bu dönemde doz yok.",
+  histNote: "Gösterilen saat planlanan doz saatidir."
 });
