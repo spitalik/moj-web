@@ -614,14 +614,14 @@
   }
 
   // Pripomienky návštevy: deň vopred o remDay (predvolene 18:00, '' = vypnuté) a remBefore minút pred časom
-  // návštevy (predvolene 120, 0 = vypnuté; bez času návštevy v jej deň o 7:30). remAlarm = tá druhá zvoní ako budík.
+  // návštevy (predvolene 120, 0 = vypnuté; bez času návštevy v jej deň o 7:30). remAlarm = obe zvonia ako budík.
   var VISIT_REM_DAY = '18:00', VISIT_REM_BEFORE = 120, VISIT_REM_NOTIME = '07:30';
   var VISIT_REM_OPTIONS = [0, 15, 30, 60, 120, 180, 240, 360];
   function visitRemindersOn(v, day) {
     var out = [];
     if (!v || !parseISO(v.date)) return out;
     var remDay = v.remDay == null ? VISIT_REM_DAY : v.remDay;
-    if (remDay && isValidTime(remDay) && v.date === addDays(day, 1)) out.push({ key: 'visit1|' + v.id, time: remDay, kind: 'day', alarm: false });
+    if (remDay && isValidTime(remDay) && v.date === addDays(day, 1)) out.push({ key: 'visit1|' + v.id, time: remDay, kind: 'day', alarm: !!v.remAlarm });
     var mins = v.remBefore == null || v.remBefore === '' ? VISIT_REM_BEFORE : +v.remBefore;
     if (!(mins > 0)) return out;
     if (v.time && isValidTime(v.time)) {

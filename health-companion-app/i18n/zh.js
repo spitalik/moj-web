@@ -851,7 +851,7 @@ HCI18N.add('zh', {
   aboutContact: "联系作者：",
   fRemDay: "前一天提醒时间",
   fRemBefore: "就诊前提醒",
-  fRemAlarm: "就诊前提醒以闹钟方式（大声、全屏）",
+  fRemAlarm: "提醒以闹钟方式（大声、全屏）",
   remAlarmAppOnly: "就诊闹钟仅在 Android 应用中可用。这里仍为普通提醒。",
   remVisitNote: "时间留空 = 前一天不提醒。没有时间的就诊在当天 7:30 提醒。",
   remOff: "关闭",

@@ -851,7 +851,7 @@ HCI18N.add('tr', {
   aboutContact: "Geliştirici iletişim:",
   fRemDay: "Bir gün önce şu saatte hatırlat",
   fRemBefore: "Randevudan önce hatırlat",
-  fRemAlarm: "Randevu öncesi hatırlatma alarm olarak (yüksek sesle, tam ekran)",
+  fRemAlarm: "Hatırlatmalar alarm olarak (yüksek sesle, tam ekran)",
   remAlarmAppOnly: "Randevu alarmı Android uygulamasında çalışır. Burada normal hatırlatma olarak kalır.",
   remVisitNote: "Boş saat = bir gün önce hatırlatma yok. Saati olmayan randevu kendi gününde 7:30’da hatırlatılır.",
   remOff: "Kapalı",

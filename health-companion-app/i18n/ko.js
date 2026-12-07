@@ -851,7 +851,7 @@ HCI18N.add('ko', {
   aboutContact: "제작자 연락처:",
   fRemDay: "전날 알림 시각",
   fRemBefore: "진료 전 알림",
-  fRemAlarm: "진료 전 알림을 알람으로(큰 소리, 전체 화면)",
+  fRemAlarm: "알림을 알람으로(큰 소리, 전체 화면)",
   remAlarmAppOnly: "진료 알람은 Android 앱에서 작동합니다. 여기서는 일반 알림으로 남습니다.",
   remVisitNote: "시각을 비우면 전날 알림이 없습니다. 시각이 없는 진료는 당일 7:30에 알려 드립니다.",
   remOff: "끔",

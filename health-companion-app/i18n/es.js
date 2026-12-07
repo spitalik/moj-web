@@ -851,7 +851,7 @@ HCI18N.add('es', {
   aboutContact: "Contacto del autor:",
   fRemDay: "Recordar el día antes a las",
   fRemBefore: "Recordar antes de la cita",
-  fRemAlarm: "Recordatorio antes de la cita como alarma (suena fuerte, pantalla completa)",
+  fRemAlarm: "Recordatorios como alarma (suena fuerte, pantalla completa)",
   remAlarmAppOnly: "La alarma de la cita funciona en la app para Android. Aquí queda un recordatorio normal.",
   remVisitNote: "Hora vacía = sin recordatorio el día antes. Una cita sin hora se recuerda ese día a las 7:30.",
   remOff: "Desactivado",

@@ -43,6 +43,7 @@ test('visitRemindersOn: deň vopred, pred časom, bez času, cez polnoc', () => 
   assert.deepStrictEqual(f({ date: '2026-12-08', time: '10:00' }, '2026-12-08'), ['before@08:00']);
   assert.deepStrictEqual(f({ date: '2026-12-08', time: '10:00', remDay: '', remBefore: 30, remAlarm: true }, '2026-12-08'), ['before@09:30!']);
   assert.deepStrictEqual(f({ date: '2026-12-08', time: '10:00', remDay: '20:15', remBefore: 0 }, '2026-12-07'), ['day@20:15']);
+  assert.deepStrictEqual(f({ date: '2026-12-08', time: '10:00', remDay: '20:15', remAlarm: true }, '2026-12-07'), ['day@20:15!']);
   assert.deepStrictEqual(f({ date: '2026-12-08' }, '2026-12-08'), ['today@07:30']);
   assert.deepStrictEqual(f({ date: '2026-12-08', time: '01:00' }, '2026-12-07'), ['day@18:00', 'before@23:00']);
   assert.deepStrictEqual(f({ date: '2026-12-08', time: '01:00' }, '2026-12-08'), []);

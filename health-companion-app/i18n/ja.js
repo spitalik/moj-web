@@ -851,7 +851,7 @@ HCI18N.add('ja', {
   aboutContact: "作者への連絡先：",
   fRemDay: "前日に通知する時刻",
   fRemBefore: "受診前に通知",
-  fRemAlarm: "受診前の通知をアラームにする（大音量・全画面）",
+  fRemAlarm: "通知をアラームにする（大音量・全画面）",
   remAlarmAppOnly: "受診のアラームはAndroidアプリで使えます。ここでは通常の通知になります。",
   remVisitNote: "時刻が空欄 = 前日の通知なし。時刻のない受診は当日7:30に通知します。",
   remOff: "オフ",

@@ -851,7 +851,7 @@ HCI18N.add('en', {
   aboutContact: "Contact the author:",
   fRemDay: "Remind the day before at",
   fRemBefore: "Remind before the visit",
-  fRemAlarm: "Reminder before the visit as an alarm (rings loudly, full screen)",
+  fRemAlarm: "Reminders as an alarm (rings loudly, full screen)",
   remAlarmAppOnly: "The visit alarm works in the Android app. Here it stays a regular reminder.",
   remVisitNote: "Empty time = no reminder the day before. A visit without a time is reminded on its day at 7:30.",
   remOff: "Off",

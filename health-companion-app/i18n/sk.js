@@ -851,7 +851,7 @@ HCI18N.add('sk', {
   aboutContact: "Kontakt na autora:",
   fRemDay: "Pripomenúť deň vopred o",
   fRemBefore: "Pripomenúť pred návštevou",
-  fRemAlarm: "Pripomienka pred návštevou ako budík (zvoní nahlas cez celú obrazovku)",
+  fRemAlarm: "Pripomienky ako budík (zvoní nahlas cez celú obrazovku)",
   remAlarmAppOnly: "Budík k návšteve funguje v aplikácii pre Android. Tu zostane obyčajná pripomienka.",
   remVisitNote: "Prázdny čas = bez pripomienky deň vopred. Návšteva bez času sa pripomenie v jej deň o 7:30.",
   remOff: "Vypnuté",

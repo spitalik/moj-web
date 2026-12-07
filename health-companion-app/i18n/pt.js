@@ -851,7 +851,7 @@ HCI18N.add('pt', {
   aboutContact: "Contacto do autor:",
   fRemDay: "Lembrar na véspera às",
   fRemBefore: "Lembrar antes da consulta",
-  fRemAlarm: "Lembrete antes da consulta como alarme (toca alto, ecrã inteiro)",
+  fRemAlarm: "Lembretes como alarme (toca alto, ecrã inteiro)",
   remAlarmAppOnly: "O alarme da consulta funciona na app para Android. Aqui fica um lembrete normal.",
   remVisitNote: "Hora vazia = sem lembrete na véspera. Uma consulta sem hora é lembrada no próprio dia às 7:30.",
   remOff: "Desligado",

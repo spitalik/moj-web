@@ -851,7 +851,7 @@ HCI18N.add('it', {
   aboutContact: "Contatto dell’autore:",
   fRemDay: "Ricorda il giorno prima alle",
   fRemBefore: "Ricorda prima della visita",
-  fRemAlarm: "Promemoria prima della visita come sveglia (suona forte, a schermo intero)",
+  fRemAlarm: "Promemoria come sveglia (suona forte, a schermo intero)",
   remAlarmAppOnly: "La sveglia della visita funziona nell’app Android. Qui resta un promemoria normale.",
   remVisitNote: "Ora vuota = nessun promemoria il giorno prima. Una visita senza ora viene ricordata il giorno stesso alle 7:30.",
   remOff: "Disattivato",

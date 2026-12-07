@@ -1175,7 +1175,7 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
     var parts = [];
     if (day) parts.push(t('remCardDay', { time: day }));
     if (mins > 0) parts.push(v.time ? t('remCardBefore', { d: remDurLabel(mins) }) : t('remCardToday', { time: '07:30' }));
-    var alarm = mins > 0 && v.remAlarm && HCAlarm;
+    var alarm = parts.length && v.remAlarm && HCAlarm;
     return '<div class="muted small alarm-line">' + icon(alarm ? 'alarm' : 'bell') + ' ' + esc(parts.length ? parts.join(' · ') + (alarm ? ' · ' + t('remCardAlarm') : '') : t('remCardNone')) + '</div>';
   }
   function nextVisitCreated(v) { return !!(v.nextVisitId && findBy(state.visits, v.nextVisitId)); }
@@ -2592,7 +2592,7 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
           date: v.date, time: v.time || '', contactId: c ? c.id : null,
           doctor: c ? c.name : v0.doctor, specialty: c ? (c.specialty || '') : v0.specialty,
           reason: v.reason, diagnosis: v.diagnosis, prescriptions: v.prescriptions, nextVisit: v.nextVisit || null, nextVisitTime: v.nextVisit ? (v.nextVisitTime || '') : '', notes: v.notes,
-          remDay: v.remDay || '', remBefore: +v.remBefore || 0, remAlarm: !!v.remAlarm && +v.remBefore > 0
+          remDay: v.remDay || '', remBefore: +v.remBefore || 0, remAlarm: !!v.remAlarm && (+v.remBefore > 0 || !!v.remDay)
         };
         var err = HC.validateVisit(obj);
         if (err) return err;
@@ -4377,7 +4377,7 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
         var body = r.kind === 'today' ? t('remVisitToday', { name: name })
           : v.date !== day ? t('remVisitTomorrow', { name: name }) + (v.time ? ' (' + v.time + ')' : '')
           : t('remVisitSoon', { name: name, time: v.time });
-        out.push({ key: r.key, time: r.time, title: t('remVisitTitle'), body: body, view: 'doctor', visitId: v.id, alarm: r.alarm, showTime: v.time || r.time });
+        out.push({ key: r.key, time: r.time, title: t('remVisitTitle'), body: body, view: 'doctor', visitId: v.id, alarm: r.alarm, showTime: r.kind === 'day' ? r.time : (v.time || r.time) });
       });
     });
     function due(k, name, date) {

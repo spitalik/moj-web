@@ -851,7 +851,7 @@ HCI18N.add('fr', {
   aboutContact: "Contacter l’auteur :",
   fRemDay: "Rappeler la veille à",
   fRemBefore: "Rappeler avant le rendez-vous",
-  fRemAlarm: "Rappel avant le rendez-vous en alarme (sonne fort, plein écran)",
+  fRemAlarm: "Rappels en alarme (sonne fort, plein écran)",
   remAlarmAppOnly: "L’alarme de rendez-vous fonctionne dans l’app Android. Ici, cela reste un rappel normal.",
   remVisitNote: "Heure vide = pas de rappel la veille. Un rendez-vous sans heure est rappelé le jour même à 7 h 30.",
   remOff: "Désactivé",

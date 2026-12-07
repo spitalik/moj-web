@@ -851,7 +851,7 @@ HCI18N.add('de', {
   aboutContact: "Kontakt zum Autor:",
   fRemDay: "Am Vortag erinnern um",
   fRemBefore: "Vor dem Termin erinnern",
-  fRemAlarm: "Erinnerung vor dem Termin als Wecker (laut, Vollbild)",
+  fRemAlarm: "Erinnerungen als Wecker (laut, Vollbild)",
   remAlarmAppOnly: "Der Termin-Wecker funktioniert in der Android-App. Hier bleibt es eine normale Erinnerung.",
   remVisitNote: "Leere Uhrzeit = keine Erinnerung am Vortag. Ein Termin ohne Uhrzeit wird am Tag selbst um 7:30 erinnert.",
   remOff: "Aus",
