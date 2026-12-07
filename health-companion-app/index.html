@@ -363,6 +363,11 @@ textarea { min-height: 70px; resize: vertical; }
 .pre { white-space: pre-wrap; word-break: break-word; background: var(--card-2); border-radius: 12px; padding: 12px; font-size: 14px; }
 .banner { background: var(--card-2); border-left: 4px solid var(--warn); border-radius: 14px; padding: 12px 14px; }
 .disclaimer { font-size: 12px; color: var(--muted); }
+.legal-list { margin: 4px 0 10px; padding-left: 20px; font-size: 13px; line-height: 1.45; color: var(--muted); }
+.legal-list li { margin-bottom: 6px; }
+.legal-details { font-size: 12px; color: var(--muted); margin-top: 6px; }
+.legal-details summary { cursor: pointer; text-decoration: underline; text-underline-offset: 2px; }
+.legal-details .legal-list { font-size: 12px; margin-top: 8px; }
 .toast {
   position: fixed; left: 50%; bottom: calc(92px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%);
   background: var(--card-2); border: 1px solid var(--line); border-radius: 12px; padding: 10px 14px; font-weight: 600;
@@ -2980,12 +2985,20 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
       '<p class="muted">' + t('appDesc') + '</p>' +
       '<h3>' + icon('shield') + ' ' + t('aboutPrivacyTitle') + '</h3><p>' + t('aboutPrivacy') + '</p>' +
       '<h3>' + icon('medical') + ' ' + t('aboutMedicalTitle') + '</h3><p class="disclaimer">' + t('disclaimer') + '</p>' +
+      '<h3 id="about-legal">' + icon('alert') + ' ' + t('legalTitle') + '</h3>' + legalList() +
       '<h3>' + t('aboutLicensesTitle') + '</h3><p class="muted">' + t('aboutLicenses') + '</p>' +
       '<button type="button" class="btn small" id="about-lic">' + t('licensesFullBtn') + '</button>';
     dlgErr.hidden = true;
     setDlgMode(false);
     if (!dlg.open) dlg.showModal();
     document.getElementById('about-lic').addEventListener('click', openLicenses);
+  }
+  // Právne upozornenie (obmedzenie zodpovednosti autora): v okne O aplikácii a v úvodnom sprievodcovi.
+  var LEGAL_N = 8;
+  function legalList() {
+    var li = '';
+    for (var i = 1; i <= LEGAL_N; i++) li += '<li>' + esc(t('legal' + i)) + '</li>';
+    return '<ol class="legal-list">' + li + '</ol>';
   }
   // Úplné texty licencií komponentov tretích strán (súbor THIRD-PARTY-NOTICES.txt v appke).
   function openLicenses() {
@@ -3016,7 +3029,8 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
         '<div class="swatches">' + PALETTE_KEYS.map(function (k) {
           return '<button type="button" data-pal="' + k + '" aria-label="' + PALETTES[k].label + '" title="' + PALETTES[k].label + '" aria-pressed="' + (k === curPal) + '" style="background:' + PALETTES[k].swatch + '"></button>';
         }).join('') + '</div>' +
-        '<p class="disclaimer">' + t('disclaimer') + '</p>';
+        '<p class="disclaimer">' + t('disclaimer') + '</p>' +
+        '<details class="legal-details"><summary>' + esc(t('legalAgree')) + '</summary>' + legalList() + '</details>';
     } else if (step === 1) {
       var iceDone = hasICE();
       body = '<div class="onb-step"><div class="onb-ico">' + icon('medical') + '</div><h3>' + t('iceFillTitle') + '</h3><p class="muted">' + t('onbIce') + '</p></div>' +

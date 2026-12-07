@@ -821,5 +821,15 @@ HCI18N.add('de', {
   alarmTestSet: "Der Wecker klingelt in {n} s. Sie können das Telefon sperren.",
   alarmTestName: "Weckertest",
   photoRotate: "Drehen",
-  photoSaved: "Foto gespeichert."
+  photoSaved: "Foto gespeichert.",
+  legalTitle: "Rechtlicher Hinweis",
+  legal1: "Spitalik Health ist nur ein Hilfsmittel zur Dokumentation und Erinnerung. Es ist kein Medizinprodukt und liefert keine Diagnose, keinen ärztlichen Rat und keine Behandlungsempfehlung.",
+  legal2: "Die App ersetzt weder Arzt noch Apotheker noch die verordnete Behandlung. Über Einnahme, Dosierung, Auslassen oder Änderung eines Medikaments entscheidet Ihr Arzt oder Apotheker. Bei plötzlichen oder ernsten Beschwerden rufen Sie die örtliche Notrufnummer an.",
+  legal3: "Für die Einnahme der Medikamente, ihre Dosierung sowie die Richtigkeit und Vollständigkeit der eingegebenen Daten ist der Nutzer verantwortlich. Der Autor haftet nicht für eine nicht, verspätet, mehrfach oder falsch erfolgte Einnahme eines Medikaments oder deren Folgen.",
+  legal4: "Die Zustellung von Benachrichtigungen und das Auslösen des Weckers hängen auch von Telefon- und Betriebssystemeinstellungen, erteilten Berechtigungen, Energiesparmodus, Nicht stören, Lautstärke und Gerätezustand ab (leerer Akku, ausgeschaltetes Telefon, Update, Neustart). Eine Erinnerung kann daher verspätet oder gar nicht kommen; verlassen Sie sich nicht als einzige Erinnerung darauf.",
+  legal5: "Berechnungen und Übersichten (Medikamentenvorrat, Therapietreue, Messdurchschnitte, Menstruationszyklus, Vorsorgetermine) sind nur Richtwerte und entsprechen möglicherweise nicht der Wirklichkeit.",
+  legal6: "Die Daten werden nur auf diesem Gerät gespeichert. Für Sicherungen und Schutz (Passwort, Displaysperre) ist der Nutzer verantwortlich. Der Autor haftet nicht für Datenverlust, z. B. nach Verlust des Telefons, Deinstallation der App oder vergessenem Passwort.",
+  legal7: "Die App wird „wie besehen“ ohne jegliche Gewährleistung bereitgestellt. Soweit gesetzlich zulässig, haftet der Autor nicht für direkte oder indirekte Schäden aus ihrer Nutzung oder der Unmöglichkeit, sie zu nutzen.",
+  legal8: "Mit der Nutzung der App bestätigen Sie, diesen Hinweis gelesen zu haben und ihm zuzustimmen.",
+  legalAgree: "Mit der Nutzung der App stimmen Sie dem rechtlichen Hinweis zu."
 });

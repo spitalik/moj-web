@@ -821,5 +821,15 @@ HCI18N.add('fr', {
   alarmTestSet: "L’alarme sonnera dans {n} s. Vous pouvez verrouiller le téléphone.",
   alarmTestName: "Test d’alarme",
   photoRotate: "Pivoter",
-  photoSaved: "Photo enregistrée."
+  photoSaved: "Photo enregistrée.",
+  legalTitle: "Mentions légales",
+  legal1: "Spitalik Health n’est qu’un outil d’aide au suivi et aux rappels. Ce n’est pas un dispositif médical et il ne fournit ni diagnostic, ni conseil médical, ni recommandation de traitement.",
+  legal2: "L’app ne remplace ni le médecin, ni le pharmacien, ni le traitement prescrit. Les décisions de prise, de dosage, d’omission ou de modification d’un médicament relèvent de votre médecin ou pharmacien. En cas de troubles soudains ou graves, appelez le numéro d’urgence local.",
+  legal3: "L’utilisateur est responsable de la prise des médicaments, de leur dosage ainsi que de l’exactitude et de l’exhaustivité des données saisies. L’auteur décline toute responsabilité en cas de médicament non pris, pris en retard, plusieurs fois ou de manière incorrecte, ainsi que pour leurs conséquences.",
+  legal4: "La réception des notifications et le déclenchement de l’alarme dépendent aussi des réglages du téléphone et du système, des autorisations accordées, de l’économie de batterie, du mode Ne pas déranger, du volume et de l’état de l’appareil (batterie vide, téléphone éteint, mise à jour, redémarrage). Un rappel peut donc arriver en retard ou ne pas arriver ; ne vous y fiez pas comme seul rappel.",
+  legal5: "Les calculs et synthèses (stocks, observance, moyennes des mesures, cycle menstruel, dates de contrôles) sont purement indicatifs et peuvent ne pas refléter la réalité.",
+  legal6: "Les données sont enregistrées uniquement sur cet appareil. L’utilisateur est responsable des sauvegardes et de leur protection (mot de passe, verrouillage). L’auteur n’est pas responsable de la perte de données, p. ex. après la perte du téléphone, la désinstallation de l’app ou l’oubli du mot de passe.",
+  legal7: "L’app est fournie « en l’état », sans aucune garantie. Dans la mesure permise par la loi, l’auteur n’est pas responsable des dommages directs ou indirects résultant de son utilisation ou de l’impossibilité de l’utiliser.",
+  legal8: "En utilisant l’app, vous confirmez avoir lu ces mentions et les accepter.",
+  legalAgree: "En utilisant l’app, vous acceptez les mentions légales."
 });

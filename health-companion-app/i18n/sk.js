@@ -821,5 +821,15 @@ HCI18N.add('sk', {
   alarmTestSet: "Budík zazvoní o {n} s. Môžete zamknúť telefón.",
   alarmTestName: "Skúška budíka",
   photoRotate: "Otočiť",
-  photoSaved: "Fotka uložená."
+  photoSaved: "Fotka uložená.",
+  legalTitle: "Právne upozornenie",
+  legal1: "Spitalik Health je iba pomocný evidenčný a pripomienkový nástroj. Nie je zdravotníckou pomôckou a neposkytuje lekársku diagnózu, radu ani odporúčanie liečby.",
+  legal2: "Aplikácia nenahrádza lekára, lekárnika ani predpísanú liečbu. O užívaní, dávkovaní, vynechaní alebo zmene lieku rozhoduje lekár alebo lekárnik. Pri náhlych alebo vážnych ťažkostiach volajte miestne tiesňové číslo.",
+  legal3: "Za užívanie liekov, ich dávkovanie a za správnosť a úplnosť zadaných údajov zodpovedá používateľ. Autor aplikácie nenesie zodpovednosť za neužitie, oneskorené, opakované ani nesprávne užitie lieku, ani za ich následky.",
+  legal4: "Doručenie notifikácie a spustenie budíka závisí aj od nastavení telefónu a operačného systému, udelených povolení, úspory batérie, režimu Nerušiť, hlasitosti a stavu zariadenia (vybitá batéria, vypnutý telefón, aktualizácia, reštart). Pripomienka preto nemusí prísť načas ani vôbec; nespoliehajte sa na ňu ako na jediný spôsob pripomenutia.",
+  legal5: "Výpočty a prehľady (zásoby liekov, dodržiavanie liečby, priemery meraní, menštruačný cyklus, termíny prehliadok) sú len orientačné a nemusia zodpovedať skutočnosti.",
+  legal6: "Údaje sa ukladajú iba v tomto zariadení. Za ich zálohovanie a ochranu (heslo, zámok telefónu) zodpovedá používateľ. Autor nezodpovedá za stratu údajov, napríklad po strate telefónu, odinštalovaní aplikácie alebo zabudnutí hesla.",
+  legal7: "Aplikácia sa poskytuje „tak, ako je“, bez akýchkoľvek záruk. V rozsahu, ktorý dovoľujú právne predpisy, autor nezodpovedá za priamu ani nepriamu škodu vzniknutú jej používaním alebo nemožnosťou ju používať.",
+  legal8: "Používaním aplikácie potvrdzujete, že ste toto upozornenie prečítali a súhlasíte s ním.",
+  legalAgree: "Používaním aplikácie súhlasíte s právnym upozornením."
 });

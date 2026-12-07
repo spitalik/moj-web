@@ -821,5 +821,15 @@ HCI18N.add('en', {
   alarmTestSet: "The alarm will ring in {n} s. You can lock your phone.",
   alarmTestName: "Alarm test",
   photoRotate: "Rotate",
-  photoSaved: "Photo saved."
+  photoSaved: "Photo saved.",
+  legalTitle: "Legal notice",
+  legal1: "Spitalik Health is only an auxiliary record-keeping and reminder tool. It is not a medical device and does not provide medical diagnosis, advice or treatment recommendations.",
+  legal2: "The app does not replace a doctor, a pharmacist or prescribed treatment. Decisions about taking, dosing, skipping or changing a medication are made by your doctor or pharmacist. For sudden or serious problems, call your local emergency number.",
+  legal3: "The user is responsible for taking medications, their dosage and the accuracy and completeness of the data entered. The author of the app accepts no liability for a medication not being taken, or taken late, repeatedly or incorrectly, nor for the consequences.",
+  legal4: "Delivery of notifications and triggering of alarms also depend on phone and operating system settings, granted permissions, battery saving, Do Not Disturb, volume and device state (flat battery, phone switched off, update, restart). A reminder may therefore arrive late or not at all; do not rely on it as your only reminder.",
+  legal5: "Calculations and overviews (medication supplies, adherence, measurement averages, menstrual cycle, check-up dates) are indicative only and may not reflect reality.",
+  legal6: "Data is stored only on this device. The user is responsible for backups and protection (password, phone lock). The author is not liable for data loss, e.g. after losing the phone, uninstalling the app or forgetting the password.",
+  legal7: "The app is provided “as is”, without any warranty. To the extent permitted by law, the author is not liable for any direct or indirect damage arising from its use or inability to use it.",
+  legal8: "By using the app you confirm that you have read and agree with this notice.",
+  legalAgree: "By using the app you agree to the legal notice."
 });

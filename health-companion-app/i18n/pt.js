@@ -821,5 +821,15 @@ HCI18N.add('pt', {
   alarmTestSet: "O alarme toca dentro de {n} s. Pode bloquear o telemóvel.",
   alarmTestName: "Teste de alarme",
   photoRotate: "Rodar",
-  photoSaved: "Foto guardada."
+  photoSaved: "Foto guardada.",
+  legalTitle: "Aviso legal",
+  legal1: "O Spitalik Health é apenas uma ferramenta auxiliar de registo e lembretes. Não é um dispositivo médico e não fornece diagnóstico, aconselhamento médico nem recomendações de tratamento.",
+  legal2: "A app não substitui o médico, o farmacêutico nem o tratamento prescrito. As decisões sobre tomar, dosear, omitir ou alterar um medicamento são do médico ou farmacêutico. Em caso de problemas súbitos ou graves, ligue para o número de emergência local.",
+  legal3: "O utilizador é responsável pela toma dos medicamentos, pela dosagem e pela exatidão e integridade dos dados introduzidos. O autor não se responsabiliza pela não toma, toma tardia, repetida ou incorreta de um medicamento, nem pelas suas consequências.",
+  legal4: "A entrega de notificações e o toque do alarme dependem também das definições do telemóvel e do sistema operativo, das permissões concedidas, da poupança de bateria, do modo Não incomodar, do volume e do estado do dispositivo (bateria descarregada, telemóvel desligado, atualização, reinício). Por isso um lembrete pode chegar tarde ou não chegar; não confie nele como único lembrete.",
+  legal5: "Os cálculos e resumos (stock de medicamentos, adesão, médias das medições, ciclo menstrual, datas de consultas) são apenas indicativos e podem não corresponder à realidade.",
+  legal6: "Os dados são guardados apenas neste dispositivo. O utilizador é responsável pelas cópias de segurança e pela proteção (palavra-passe, bloqueio do telemóvel). O autor não se responsabiliza pela perda de dados, p. ex. após perder o telemóvel, desinstalar a app ou esquecer a palavra-passe.",
+  legal7: "A app é fornecida «tal como está», sem qualquer garantia. Na medida permitida por lei, o autor não é responsável por danos diretos ou indiretos resultantes do seu uso ou da impossibilidade de a usar.",
+  legal8: "Ao usar a app confirma que leu este aviso e concorda com ele.",
+  legalAgree: "Ao usar a app aceita o aviso legal."
 });

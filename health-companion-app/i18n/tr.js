@@ -821,5 +821,15 @@ HCI18N.add('tr', {
   alarmTestSet: "Alarm {n} sn sonra çalacak. Telefonu kilitleyebilirsiniz.",
   alarmTestName: "Alarm denemesi",
   photoRotate: "Döndür",
-  photoSaved: "Fotoğraf kaydedildi."
+  photoSaved: "Fotoğraf kaydedildi.",
+  legalTitle: "Yasal uyarı",
+  legal1: "Spitalik Health yalnızca yardımcı bir kayıt ve hatırlatma aracıdır. Tıbbi cihaz değildir; tanı, tıbbi tavsiye veya tedavi önerisi sunmaz.",
+  legal2: "Uygulama doktorun, eczacının veya reçeteli tedavinin yerini tutmaz. İlacın alınması, dozu, atlanması veya değiştirilmesi kararını doktorunuz ya da eczacınız verir. Ani veya ciddi sorunlarda yerel acil durum numarasını arayın.",
+  legal3: "İlaçların alınmasından, dozundan ve girilen verilerin doğruluğu ile eksiksizliğinden kullanıcı sorumludur. Uygulamanın yazarı, bir ilacın alınmamasından, geç, tekrar veya yanlış alınmasından ve bunların sonuçlarından sorumlu değildir.",
+  legal4: "Bildirimlerin iletilmesi ve alarmın çalması; telefon ve işletim sistemi ayarlarına, verilen izinlere, pil tasarrufuna, Rahatsız Etmeyin moduna, ses düzeyine ve cihazın durumuna (biten pil, kapalı telefon, güncelleme, yeniden başlatma) da bağlıdır. Bu nedenle hatırlatıcı geç gelebilir veya hiç gelmeyebilir; tek hatırlatıcınız olarak ona güvenmeyin.",
+  legal5: "Hesaplamalar ve özetler (ilaç stoku, tedaviye uyum, ölçüm ortalamaları, adet döngüsü, kontrol tarihleri) yalnızca yol göstericidir ve gerçeği yansıtmayabilir.",
+  legal6: "Veriler yalnızca bu cihazda saklanır. Yedekleme ve korumadan (şifre, ekran kilidi) kullanıcı sorumludur. Yazar, örneğin telefonun kaybı, uygulamanın kaldırılması veya şifrenin unutulması sonrasında oluşan veri kaybından sorumlu değildir.",
+  legal7: "Uygulama hiçbir garanti olmaksızın “olduğu gibi” sunulur. Yasaların izin verdiği ölçüde yazar, kullanımından veya kullanılamamasından doğan doğrudan ya da dolaylı zararlardan sorumlu değildir.",
+  legal8: "Uygulamayı kullanarak bu uyarıyı okuduğunuzu ve kabul ettiğinizi onaylarsınız.",
+  legalAgree: "Uygulamayı kullanarak yasal uyarıyı kabul edersiniz."
 });

@@ -821,5 +821,15 @@ HCI18N.add('it', {
   alarmTestSet: "La sveglia suonerà tra {n} s. Puoi bloccare il telefono.",
   alarmTestName: "Prova sveglia",
   photoRotate: "Ruota",
-  photoSaved: "Foto salvata."
+  photoSaved: "Foto salvata.",
+  legalTitle: "Note legali",
+  legal1: "Spitalik Health è solo uno strumento ausiliario di registrazione e promemoria. Non è un dispositivo medico e non fornisce diagnosi, consigli medici né raccomandazioni terapeutiche.",
+  legal2: "L’app non sostituisce il medico, il farmacista né la terapia prescritta. Le decisioni su assunzione, dosaggio, omissione o modifica di un farmaco spettano al medico o al farmacista. In caso di disturbi improvvisi o gravi, chiama il numero di emergenza locale.",
+  legal3: "L’utente è responsabile dell’assunzione dei farmaci, del dosaggio e della correttezza e completezza dei dati inseriti. L’autore non risponde della mancata, tardiva, ripetuta o errata assunzione di un farmaco né delle sue conseguenze.",
+  legal4: "La consegna delle notifiche e l’attivazione della sveglia dipendono anche dalle impostazioni del telefono e del sistema operativo, dai permessi concessi, dal risparmio energetico, dalla modalità Non disturbare, dal volume e dallo stato del dispositivo (batteria scarica, telefono spento, aggiornamento, riavvio). Un promemoria può quindi arrivare in ritardo o non arrivare; non affidarti ad esso come unico promemoria.",
+  legal5: "Calcoli e riepiloghi (scorte, aderenza, medie delle misurazioni, ciclo mestruale, date dei controlli) sono solo indicativi e possono non corrispondere alla realtà.",
+  legal6: "I dati sono salvati solo su questo dispositivo. L’utente è responsabile dei backup e della protezione (password, blocco del telefono). L’autore non risponde della perdita di dati, ad es. dopo la perdita del telefono, la disinstallazione dell’app o l’oblio della password.",
+  legal7: "L’app è fornita «così com’è», senza alcuna garanzia. Nei limiti consentiti dalla legge, l’autore non risponde di danni diretti o indiretti derivanti dal suo uso o dall’impossibilità di usarla.",
+  legal8: "Usando l’app confermi di aver letto queste note e di accettarle.",
+  legalAgree: "Usando l’app accetti le note legali."
 });
