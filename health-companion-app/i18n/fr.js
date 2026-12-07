@@ -847,7 +847,7 @@ HCI18N.add('fr', {
   privH5: "Quand les données quittent l’appareil",
   privP5: "Seulement à votre initiative : en enregistrant une sauvegarde (dossier Documents/SpitalikHealth ou téléchargement), en exportant un CSV, en imprimant ou partageant le résumé pour le médecin, en téléchargeant une pièce jointe, en ouvrant l’adresse d’un médecin dans les cartes (l’adresse est transmise à l’app ou au service de cartes) ou en appelant un numéro. Vous décidez où et à qui vous les envoyez. La sauvegarde d’un profil sans mot de passe n’est pas chiffrée.",
   privH6: "Sauvegarde du système Android",
-  privP6: "Selon les réglages du téléphone, Android peut sauvegarder automatiquement les données des apps dans votre compte Google. Cette sauvegarde est gérée par Google, non par l’app, et peut être désactivée dans les réglages du téléphone.",
+  privP6: "La sauvegarde automatique Android dans votre compte Google et le transfert de données lors d’un changement de téléphone sont désactivés pour cette app, afin que les données de santé ne quittent pas l’appareil. Pour passer à un nouveau téléphone, utilisez votre propre sauvegarde depuis l’app.",
   privH7: "Rappels sur l’écran de verrouillage",
   privP7: "Le texte des rappels et de l’alarme (nom du médicament, dose, nom du profil) s’affiche dans la barre de notifications et peut être visible sur l’écran de verrouillage. Vous pouvez modifier cet affichage dans les réglages du téléphone.",
   privH8: "Autorisations de l’app",
@@ -855,5 +855,8 @@ HCI18N.add('fr', {
   privH9: "Version web",
   privP9: "La version web est chargée depuis un serveur comme tout site ; comme tout site, le serveur peut enregistrer des données techniques telles que votre adresse IP. Vos données de santé restent toutefois uniquement dans le navigateur de cet appareil et sont supprimées lorsque vous effacez ses données.",
   privH10: "Suppression des données et modifications",
-  privP10: "Vous supprimez les données en supprimant le profil dans l’app, en effaçant les données de l’app ou en la désinstallant. Sans sauvegarde, elles ne pourront pas être récupérées. Cette politique peut évoluer avec une nouvelle version de l’app ; la version en vigueur est toujours ici."
+  privP10: "Vous supprimez les données en supprimant le profil dans l’app, en effaçant les données de l’app ou en la désinstallant. Sans sauvegarde, elles ne pourront pas être récupérées. Cette politique peut évoluer avec une nouvelle version de l’app ; la version en vigueur est toujours ici.",
+  privH11: "Contact",
+  privP11: "Envoyez vos questions sur la confidentialité ou l’app à l’auteur à {email}. L’auteur n’a pas accès à vos données ; ne les joignez donc pas à votre message.",
+  aboutContact: "Contacter l’auteur :"
 });

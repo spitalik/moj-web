@@ -847,7 +847,7 @@ HCI18N.add('tr', {
   privH5: "Veriler cihazdan ne zaman çıkar",
   privP5: "Yalnızca siz yaptığınızda: yedek kaydettiğinizde (Belgeler/SpitalikHealth klasörü veya indirme), CSV dışa aktardığınızda, doktor özetini yazdırdığınızda veya paylaştığınızda, bir eki indirdiğinizde, doktor adresini haritalarda açtığınızda (adres harita uygulamasına veya hizmetine iletilir) ya da bir numarayı aradığınızda. Nereye ve kime göndereceğinize siz karar verirsiniz. Şifresiz bir profilin yedeği şifrelenmez.",
   privH6: "Android sistem yedeklemesi",
-  privP6: "Telefon ayarlarına bağlı olarak Android uygulama verilerini Google hesabınıza otomatik yedekleyebilir. Bu yedeklemeyi uygulama değil Google yönetir ve telefon ayarlarından kapatılabilir.",
+  privP6: "Sağlık verilerinin cihazdan çıkmaması için bu uygulamada Google hesabına otomatik Android yedeklemesi ve telefon değişiminde veri aktarımı kapalıdır. Yeni bir telefona geçmek için uygulamadaki kendi yedeğinizi kullanın.",
   privH7: "Kilit ekranındaki hatırlatıcılar",
   privP7: "Hatırlatıcı ve alarm metni (ilaç adı, doz, profil adı) bildirim çubuğunda görünür ve kilit ekranında da görülebilir. Bildirim içeriğinin gösterimini telefon ayarlarından değiştirebilirsiniz.",
   privH8: "Uygulama izinleri",
@@ -855,5 +855,8 @@ HCI18N.add('tr', {
   privH9: "Web sürümü",
   privP9: "Web sürümü her web sitesi gibi bir sunucudan yüklenir; her site gibi sunucu IP adresi gibi teknik verileri kaydedebilir. Ancak sağlık verileriniz yalnızca bu cihazın tarayıcısında saklanır ve tarayıcı verileri silindiğinde kaldırılır.",
   privH10: "Verilerin silinmesi ve değişiklikler",
-  privP10: "Verileri uygulamada profili silerek, uygulama verilerini temizleyerek veya uygulamayı kaldırarak silebilirsiniz. Yedek yoksa geri getirilemezler. Bu politika uygulamanın yeni sürümüyle değişebilir; güncel metin her zaman buradadır."
+  privP10: "Verileri uygulamada profili silerek, uygulama verilerini temizleyerek veya uygulamayı kaldırarak silebilirsiniz. Yedek yoksa geri getirilemezler. Bu politika uygulamanın yeni sürümüyle değişebilir; güncel metin her zaman buradadır.",
+  privH11: "İletişim",
+  privP11: "Gizlilik veya uygulama hakkındaki sorularınızı geliştiriciye {email} adresinden gönderin. Geliştiricinin verilerinize erişimi yoktur; lütfen bunları mesaja eklemeyin.",
+  aboutContact: "Geliştirici iletişim:"
 });

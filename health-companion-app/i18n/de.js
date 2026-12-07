@@ -847,7 +847,7 @@ HCI18N.add('de', {
   privH5: "Wann Daten das Gerät verlassen",
   privP5: "Nur wenn Sie es selbst tun: beim Speichern einer Sicherung (Ordner Dokumente/SpitalikHealth oder Download), beim CSV-Export, beim Drucken oder Teilen der Arztübersicht, beim Herunterladen eines Anhangs, beim Öffnen einer Arztadresse in Karten (die Adresse wird an die Karten-App bzw. den Dienst übergeben) oder beim Anrufen einer Nummer. Wohin und an wen, entscheiden Sie. Die Sicherung eines Profils ohne Passwort ist nicht verschlüsselt.",
   privH6: "Android-Systemsicherung",
-  privP6: "Je nach Telefoneinstellungen kann Android App-Daten automatisch in Ihrem Google-Konto sichern. Diese Sicherung erfolgt durch Google, nicht durch die App, und lässt sich in den Telefoneinstellungen ausschalten.",
+  privP6: "Die automatische Android-Sicherung in Ihr Google-Konto und die Datenübertragung beim Telefonwechsel sind für diese App ausgeschaltet, damit Gesundheitsdaten das Gerät nicht verlassen. Für ein neues Telefon nutzen Sie Ihre eigene Sicherung aus der App.",
   privH7: "Erinnerungen auf dem Sperrbildschirm",
   privP7: "Der Text von Erinnerungen und Wecker (Medikamentenname, Dosis, Profilname) erscheint in der Benachrichtigungsleiste und kann auf dem Sperrbildschirm sichtbar sein. Die Anzeige können Sie in den Telefoneinstellungen ändern.",
   privH8: "App-Berechtigungen",
@@ -855,5 +855,8 @@ HCI18N.add('de', {
   privH9: "Webversion",
   privP9: "Die Webversion wird wie jede Website von einem Server geladen; wie jede Website kann der Server technische Daten wie Ihre IP-Adresse protokollieren. Ihre Gesundheitsdaten werden jedoch nur im Browser dieses Geräts gespeichert und beim Löschen der Browserdaten entfernt.",
   privH10: "Löschen von Daten und Änderungen",
-  privP10: "Sie löschen Daten, indem Sie das Profil in der App löschen, die App-Daten löschen oder die App deinstallieren. Ohne Sicherung sind sie danach nicht wiederherstellbar. Diese Erklärung kann sich mit einer neuen App-Version ändern; die aktuelle Fassung finden Sie immer hier."
+  privP10: "Sie löschen Daten, indem Sie das Profil in der App löschen, die App-Daten löschen oder die App deinstallieren. Ohne Sicherung sind sie danach nicht wiederherstellbar. Diese Erklärung kann sich mit einer neuen App-Version ändern; die aktuelle Fassung finden Sie immer hier.",
+  privH11: "Kontakt",
+  privP11: "Fragen zum Datenschutz oder zur App senden Sie an den Autor unter {email}. Der Autor hat keinen Zugriff auf Ihre Daten; fügen Sie sie der Nachricht daher bitte nicht bei.",
+  aboutContact: "Kontakt zum Autor:"
 });

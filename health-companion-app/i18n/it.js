@@ -847,7 +847,7 @@ HCI18N.add('it', {
   privH5: "Quando i dati lasciano il dispositivo",
   privP5: "Solo quando lo fai tu: salvando un backup (cartella Documenti/SpitalikHealth o download), esportando un CSV, stampando o condividendo il riepilogo per il medico, scaricando un allegato, aprendo l’indirizzo di un medico nelle mappe (l’indirizzo viene passato all’app o al servizio di mappe) o chiamando un numero. Decidi tu dove e a chi inviarli. Il backup di un profilo senza password non è cifrato.",
   privH6: "Backup di sistema Android",
-  privP6: "In base alle impostazioni del telefono, Android può eseguire automaticamente il backup dei dati delle app nel tuo account Google. Questo backup è gestito da Google, non dall’app, e puoi disattivarlo nelle impostazioni del telefono.",
+  privP6: "Il backup automatico di Android nel tuo account Google e il trasferimento dei dati al cambio di telefono sono disattivati per questa app, così i dati sanitari non lasciano il dispositivo. Per passare a un nuovo telefono usa il tuo backup dall’app.",
   privH7: "Promemoria sulla schermata di blocco",
   privP7: "Il testo dei promemoria e della sveglia (nome del farmaco, dose, nome del profilo) compare nella barra delle notifiche e può essere visibile sulla schermata di blocco. Puoi modificarne la visualizzazione nelle impostazioni del telefono.",
   privH8: "Autorizzazioni dell’app",
@@ -855,5 +855,8 @@ HCI18N.add('it', {
   privH9: "Versione web",
   privP9: "La versione web viene caricata da un server come qualsiasi sito; come ogni sito, il server può registrare dati tecnici come l’indirizzo IP. I tuoi dati sanitari restano però solo nel browser di questo dispositivo e vengono rimossi cancellando i dati del browser.",
   privH10: "Cancellazione dei dati e modifiche",
-  privP10: "Puoi cancellare i dati eliminando il profilo nell’app, cancellando i dati dell’app o disinstallandola. Senza backup non saranno recuperabili. Questa informativa può cambiare con una nuova versione dell’app; la versione vigente è sempre qui."
+  privP10: "Puoi cancellare i dati eliminando il profilo nell’app, cancellando i dati dell’app o disinstallandola. Senza backup non saranno recuperabili. Questa informativa può cambiare con una nuova versione dell’app; la versione vigente è sempre qui.",
+  privH11: "Contatti",
+  privP11: "Invia domande sulla privacy o sull’app all’autore a {email}. L’autore non ha accesso ai tuoi dati, quindi non allegarli al messaggio.",
+  aboutContact: "Contatto dell’autore:"
 });

@@ -847,7 +847,7 @@ HCI18N.add('es', {
   privH5: "Cuándo salen los datos del dispositivo",
   privP5: "Solo cuando lo haces tú: al guardar una copia de seguridad (carpeta Documentos/SpitalikHealth o descarga), exportar CSV, imprimir o compartir el resumen para el médico, descargar un adjunto, abrir la dirección de un médico en mapas (la dirección se pasa a la app o servicio de mapas) o llamar a un número. Tú decides adónde y a quién los envías. La copia de un perfil sin contraseña no está cifrada.",
   privH6: "Copia de seguridad de Android",
-  privP6: "Según los ajustes del teléfono, Android puede hacer copia automática de los datos de las apps en tu cuenta de Google. Esa copia la gestiona Google, no la app, y puedes desactivarla en los ajustes del teléfono.",
+  privP6: "La copia automática de Android en tu cuenta de Google y la transferencia de datos al cambiar de teléfono están desactivadas para esta app, para que los datos de salud no salgan del dispositivo. Para pasar a un teléfono nuevo, usa tu propia copia de seguridad de la app.",
   privH7: "Recordatorios en la pantalla de bloqueo",
   privP7: "El texto de los recordatorios y de la alarma (nombre del medicamento, dosis, nombre del perfil) aparece en la barra de notificaciones y puede verse en la pantalla de bloqueo. Puedes cambiar cómo se muestra en los ajustes del teléfono.",
   privH8: "Permisos de la app",
@@ -855,5 +855,8 @@ HCI18N.add('es', {
   privH9: "Versión web",
   privP9: "La versión web se carga desde un servidor como cualquier sitio web; como cualquier web, el servidor puede registrar datos técnicos como tu dirección IP. Sin embargo, tus datos de salud se guardan solo en el navegador de este dispositivo y se eliminan al borrar sus datos.",
   privH10: "Eliminación de datos y cambios",
-  privP10: "Puedes eliminar los datos borrando el perfil en la app, borrando los datos de la app o desinstalándola. Sin copia de seguridad no se podrán recuperar. Esta política puede cambiar con una nueva versión de la app; la versión vigente está siempre aquí."
+  privP10: "Puedes eliminar los datos borrando el perfil en la app, borrando los datos de la app o desinstalándola. Sin copia de seguridad no se podrán recuperar. Esta política puede cambiar con una nueva versión de la app; la versión vigente está siempre aquí.",
+  privH11: "Contacto",
+  privP11: "Envía tus preguntas sobre privacidad o sobre la app al autor a {email}. El autor no tiene acceso a tus datos, así que no los adjuntes al mensaje.",
+  aboutContact: "Contacto del autor:"
 });

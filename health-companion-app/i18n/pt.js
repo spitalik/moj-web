@@ -847,7 +847,7 @@ HCI18N.add('pt', {
   privH5: "Quando os dados saem do dispositivo",
   privP5: "Só quando o faz: ao guardar uma cópia de segurança (pasta Documentos/SpitalikHealth ou transferência), exportar CSV, imprimir ou partilhar o resumo para o médico, transferir um anexo, abrir a morada de um médico nos mapas (a morada é passada à app ou serviço de mapas) ou ligar para um número. É o utilizador que decide para onde e para quem os envia. A cópia de um perfil sem palavra-passe não está cifrada.",
   privH6: "Cópia de segurança do Android",
-  privP6: "Conforme as definições do telemóvel, o Android pode fazer cópia automática dos dados das apps na sua conta Google. Essa cópia é gerida pela Google, não pela app, e pode desativá-la nas definições do telemóvel.",
+  privP6: "A cópia automática do Android na sua conta Google e a transferência de dados ao mudar de telemóvel estão desativadas para esta app, para que os dados de saúde não saiam do dispositivo. Para passar para um telemóvel novo, use a sua própria cópia de segurança da app.",
   privH7: "Lembretes no ecrã de bloqueio",
   privP7: "O texto dos lembretes e do alarme (nome do medicamento, dose, nome do perfil) aparece na barra de notificações e pode ser visível no ecrã de bloqueio. Pode alterar a forma como é mostrado nas definições do telemóvel.",
   privH8: "Permissões da app",
@@ -855,5 +855,8 @@ HCI18N.add('pt', {
   privH9: "Versão web",
   privP9: "A versão web é carregada a partir de um servidor como qualquer site; como qualquer site, o servidor pode registar dados técnicos como o endereço IP. Os seus dados de saúde, porém, ficam apenas no navegador deste dispositivo e são removidos ao limpar os dados do navegador.",
   privH10: "Eliminação de dados e alterações",
-  privP10: "Pode eliminar os dados apagando o perfil na app, limpando os dados da app ou desinstalando-a. Sem cópia de segurança não poderão ser recuperados. Esta política pode mudar com uma nova versão da app; a versão em vigor está sempre aqui."
+  privP10: "Pode eliminar os dados apagando o perfil na app, limpando os dados da app ou desinstalando-a. Sem cópia de segurança não poderão ser recuperados. Esta política pode mudar com uma nova versão da app; a versão em vigor está sempre aqui.",
+  privH11: "Contacto",
+  privP11: "Envie perguntas sobre privacidade ou sobre a app ao autor para {email}. O autor não tem acesso aos seus dados, por isso não os anexe à mensagem.",
+  aboutContact: "Contacto do autor:"
 });

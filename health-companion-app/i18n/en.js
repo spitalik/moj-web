@@ -847,7 +847,7 @@ HCI18N.add('en', {
   privH5: "When data leaves the device",
   privP5: "Only when you do it yourself: saving a backup (Documents/SpitalikHealth folder or download), exporting CSV, printing or sharing the doctor summary, downloading an attachment, opening a doctor’s address in maps (the address is passed to the maps app or service) or calling a number. You decide where and to whom you send it. A backup of a profile without a password is not encrypted.",
   privH6: "Android system backup",
-  privP6: "Depending on your phone settings, Android may automatically back up app data to your Google account. This backup is handled by Google, not by the app, and you can turn it off in the phone settings.",
+  privP6: "Automatic Android backup to your Google account and data transfer when switching phones are turned off for this app, so health data does not leave the device. To move to a new phone, use your own backup from the app.",
   privH7: "Reminders on the lock screen",
   privP7: "The text of reminders and alarms (medication name, dose, profile name) is shown in the notification bar and may be visible on the lock screen. You can change how notification content is shown in the phone settings.",
   privH8: "App permissions",
@@ -855,5 +855,8 @@ HCI18N.add('en', {
   privH9: "Web version",
   privP9: "The web version is loaded from a server like any website; like any website, the server may log technical data such as your IP address. Your health data, however, is stored only in this device’s browser and is removed when you clear the browser data.",
   privH10: "Deleting data and policy changes",
-  privP10: "You can delete data by deleting the profile in the app, clearing the app data or uninstalling the app. Without a backup it cannot then be recovered. This policy may change with a new version of the app; the current version is always here."
+  privP10: "You can delete data by deleting the profile in the app, clearing the app data or uninstalling the app. Without a backup it cannot then be recovered. This policy may change with a new version of the app; the current version is always here.",
+  privH11: "Contact",
+  privP11: "Send questions about privacy or the app to the author at {email}. The author has no access to your data, so please do not attach it to your message.",
+  aboutContact: "Contact the author:"
 });

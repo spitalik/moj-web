@@ -847,7 +847,7 @@ HCI18N.add('sk', {
   privH5: "Kedy údaje opustia zariadenie",
   privP5: "Len keď to sami urobíte: uložením zálohy (priečinok Dokumenty/SpitalikHealth alebo stiahnutie), exportom CSV, tlačou alebo zdieľaním prehľadu pre lekára, stiahnutím prílohy, otvorením adresy lekára v mapách (adresa sa odovzdá aplikácii alebo službe máp) či zavolaním na číslo. O tom, kam a komu ich odovzdáte, rozhodujete vy. Záloha profilu bez hesla nie je zašifrovaná.",
   privH6: "Zálohovanie systémom Android",
-  privP6: "Podľa nastavení telefónu môže Android automaticky zálohovať údaje aplikácií do vášho účtu Google. Toto zálohovanie zabezpečuje Google, nie aplikácia, a môžete ho vypnúť v nastaveniach telefónu.",
+  privP6: "Automatické zálohovanie systémom Android do účtu Google aj prenos údajov pri výmene telefónu sú pre túto aplikáciu vypnuté, aby zdravotné údaje neopustili zariadenie. Na nový telefón preneste údaje vlastnou zálohou z aplikácie.",
   privH7: "Pripomienky na zamknutej obrazovke",
   privP7: "Text pripomienok a budíka (názov lieku, dávka, meno profilu) sa zobrazuje v lište notifikácií a môže byť viditeľný aj na zamknutej obrazovke. Zobrazenie obsahu notifikácií upravíte v nastaveniach telefónu.",
   privH8: "Povolenia aplikácie",
@@ -855,5 +855,8 @@ HCI18N.add('sk', {
   privH9: "Webová verzia",
   privP9: "Webová verzia sa načítava zo servera ako bežná webová stránka; server môže ako každý web zaznamenať technické údaje, napríklad IP adresu. Vaše zdravotné údaje sa však ukladajú len v prehliadači tohto zariadenia a vymazaním údajov prehliadača sa odstránia.",
   privH10: "Vymazanie údajov a zmeny zásad",
-  privP10: "Údaje vymažete zmazaním profilu v aplikácii, vymazaním údajov aplikácie alebo jej odinštalovaním. Bez zálohy ich potom nemožno obnoviť. Zásady sa môžu zmeniť s novou verziou aplikácie; aktuálne znenie je vždy tu."
+  privP10: "Údaje vymažete zmazaním profilu v aplikácii, vymazaním údajov aplikácie alebo jej odinštalovaním. Bez zálohy ich potom nemožno obnoviť. Zásady sa môžu zmeniť s novou verziou aplikácie; aktuálne znenie je vždy tu.",
+  privH11: "Kontakt",
+  privP11: "Otázky k ochrane súkromia alebo k aplikácii posielajte autorovi na {email}. Autor nemá prístup k vašim údajom, preto ich do správy neprikladajte.",
+  aboutContact: "Kontakt na autora:"
 });

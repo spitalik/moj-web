@@ -2985,6 +2985,7 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
     dlgFields.innerHTML =
       '<div class="row"><strong>' + t('appName') + '</strong><span class="muted about-ver">' + esc(t('aboutVersion', { v: APP_VERSION })) + '</span></div>' +
       '<p class="muted">' + t('appDesc') + '</p>' +
+      '<p class="muted about-contact">' + esc(t('aboutContact')) + ' ' + mailLink() + '</p>' +
       '<h3>' + icon('shield') + ' ' + t('aboutPrivacyTitle') + '</h3><p>' + t('aboutPrivacy') + '</p>' +
       '<button type="button" class="btn small" id="about-priv">' + icon('shield') + ' ' + t('privBtn') + '</button>' +
       '<h3>' + icon('medical') + ' ' + t('aboutMedicalTitle') + '</h3><p class="disclaimer">' + t('disclaimer') + '</p>' +
@@ -2998,10 +2999,12 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
     document.getElementById('about-priv').addEventListener('click', openPrivacy);
   }
   // Zásady ochrany súkromia: čo appka ukladá, kde, kedy údaje opustia zariadenie, povolenia, vymazanie.
-  var PRIV_N = 10;
+  var PRIV_N = 11;
+  var AUTHOR_EMAIL = 'stefan.spitalik@gmail.com';
+  function mailLink() { return '<a href="mailto:' + AUTHOR_EMAIL + '">' + AUTHOR_EMAIL + '</a>'; }
   function openPrivacy() {
     var html = '<p class="muted">' + esc(t('privIntro')) + '</p>';
-    for (var i = 1; i <= PRIV_N; i++) html += '<h3>' + esc(t('privH' + i)) + '</h3><p class="priv-p">' + esc(t('privP' + i)) + '</p>';
+    for (var i = 1; i <= PRIV_N; i++) html += '<h3>' + esc(t('privH' + i)) + '</h3><p class="priv-p">' + esc(t('privP' + i, { email: '\u0000' })).replace('\u0000', mailLink()) + '</p>';
     html += '<p class="muted small-note">' + esc(t('privUpdated', { date: fmtDate(PRIV_DATE) })) + '</p>' +
       '<button type="button" class="btn small" id="priv-back">' + icon('back') + ' ' + t('aboutTitle') + '</button>';
     document.getElementById('dlg-title').textContent = t('privTitle');
