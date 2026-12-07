@@ -447,17 +447,7 @@
     return { n: v.length, main: agg(v), second: agg(v2) };
   }
 
-  // Kategória tlaku podľa ESC (ambulantné hranice). Rozhoduje vyššia z kategórií horného a dolného tlaku.
-  var BP_CLASSES = ['optimal', 'normal', 'highNormal', 'h1', 'h2', 'h3'];
-  function bpClass(sys, dia) {
-    sys = Number(sys); dia = Number(dia);
-    if (!isFinite(sys) || !isFinite(dia)) return null;
-    function lvl(v, limits) { var i = 0; while (i < limits.length && v >= limits[i]) i++; return i; }
-    var a = lvl(sys, [120, 130, 140, 160, 180]), b = lvl(dia, [80, 85, 90, 100, 110]);
-    return BP_CLASSES[Math.max(a, b)];
-  }
-
-  // Počet meraní tlaku od hranice vyššie (doma podľa ESC 135/85).
+  // Počet meraní tlaku od cieľovej hodnoty používateľa vyššie (stačí horný alebo dolný).
   function bpHighCount(points, sysLimit, diaLimit) {
     return (points || []).filter(function (p) { return Number(p.value) >= sysLimit || (p.value2 != null && Number(p.value2) >= diaLimit); }).length;
   }
@@ -496,12 +486,6 @@
     return Math.round(w / (h * h) * 10) / 10;
   }
 
-  // Kategória BMI podľa WHO pre dospelých: <18,5 podváha, <25 norma, <30 nadváha, inak obezita.
-  function bmiClass(b) {
-    b = Number(b);
-    if (!(b > 0)) return null;
-    return b < 18.5 ? 'under' : b < 25 ? 'normal' : b < 30 ? 'over' : 'obese';
-  }
   // Vek v celých rokoch k danému dňu; dátum narodenia v budúcnosti alebo neplatný → null.
   function ageYears(birthIso, todayIso) {
     var b = parseISO(birthIso), d = parseISO(todayIso);
@@ -885,8 +869,8 @@
     MEASURE_TYPES: MEASURE_TYPES, measurementSeries: measurementSeries, measurementsCSV: measurementsCSV,
     splitContact: splitContact, telHref: telHref, niceTicks: niceTicks,
     averageSameTime: averageSameTime, pulseSeries: pulseSeries, isPrn: isPrn, medScheduledOn: medScheduledOn, dosesPerDay: dosesPerDay, prnUses: prnUses, medHistory: medHistory, visitHistory: visitHistory, weekdayIdx: weekdayIdx, LOW_STOCK_DAYS: LOW_STOCK_DAYS, measureDates: measureDates, chartRange: chartRange,
-    measureStats: measureStats, BP_CLASSES: BP_CLASSES, bpClass: bpClass, bpHighCount: bpHighCount, outsideCount: outsideCount,
-    displayUnit: displayUnit, toDisplay: toDisplay, fromDisplay: fromDisplay, bmi: bmi, bmiClass: bmiClass, ageYears: ageYears, measureRemindersFor: measureRemindersFor,
+    measureStats: measureStats, bpHighCount: bpHighCount, outsideCount: outsideCount,
+    displayUnit: displayUnit, toDisplay: toDisplay, fromDisplay: fromDisplay, bmi: bmi, ageYears: ageYears, measureRemindersFor: measureRemindersFor,
     labStatus: labStatus, labNames: labNames, labSeries: labSeries,
     validateMed: validateMed, validateSymptom: validateSymptom, validateVisit: validateVisit, visitRemindersOn: visitRemindersOn, VISIT_REM_OPTIONS: VISIT_REM_OPTIONS, VISIT_REM_DAY: VISIT_REM_DAY, VISIT_REM_BEFORE: VISIT_REM_BEFORE, validateCheckup: validateCheckup,
     validateMeasurement: validateMeasurement, validateLab: validateLab, validateVaccination: validateVaccination,

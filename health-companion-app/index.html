@@ -434,11 +434,6 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
 .kpi-row .badge { margin-left: 8px; vertical-align: 6px; }
 .basics-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; margin-top: 8px; }
 .small-note { font-size: 12px; margin-top: 6px; }
-.bp-pill { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; font-weight: 600; color: var(--muted); }
-.bp-pill::before { content: ""; width: 9px; height: 9px; border-radius: 50%; background: currentColor; }
-.bp-optimal, .bp-normal { color: var(--ok); }
-.bp-highNormal { color: var(--warn); }
-.bp-h1, .bp-h2, .bp-h3 { color: var(--danger); }
 .pulse-line { font-size: 22px; font-weight: 700; }
 .swatches { display: flex; gap: 10px; flex-wrap: wrap; margin-top: -4px; }
 .swatches button { width: 34px; height: 34px; border-radius: 50%; border: 2px solid var(--line); padding: 0; cursor: pointer; }
@@ -1270,11 +1265,6 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
       (ty.two && m.pulse != null && m.pulse !== '' ? ' · ' + t('fPulse') + NB + fmtNum(m.pulse) : '') +
       (bmi ? ' · ' + t('bmiLabel') + NB + fmtNum(bmi) : '');
   }
-  // Kategória tlaku (ESC) ako farebný štítok.
-  function bpPill(sys, dia) {
-    var c = HC.bpClass(sys, dia);
-    return c ? '<span class="bp-pill bp-' + c + '">' + esc(t('bp_' + c)) + '</span>' : '';
-  }
   // Riadok štatistiky pod grafom: priemer, min, max, počet a počet mimo hraníc.
   function statsHtml(type, pts) {
     var st = HC.measureStats(pts);
@@ -1282,13 +1272,16 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
     var two = type === 'bp' && st.second;
     var whole = type === 'bp' || type === 'pulse' || type === 'resp'; // tlak, tep a dych v celých číslach
     function f(k) { return (whole ? fmtNum(Math.round(st.main[k])) : dispVal(type, st.main[k])) + (two ? '/' + fmtNum(Math.round(st.second[k])) : ''); }
-    var parts = [t('statAvg') + ' <strong>' + esc(f('avg')) + '</strong>' + (two ? ' ' + bpPill(st.main.avg, st.second.avg) : ''),
+    var parts = [t('statAvg') + ' <strong>' + esc(f('avg')) + '</strong>',
       t('statMin') + ' ' + esc(f('min')), t('statMax') + ' ' + esc(f('max')), esc(t('statCount', { n: st.n }))];
-    if (type === 'bp') parts.push(esc(t('statHigh', { n: HC.bpHighCount(pts, 135, 85) })));
-    if (type === 'resp') parts.push(esc(t('statOutPulse', { min: IDEAL_RESP.min, max: IDEAL_RESP.max, n: HC.outsideCount(pts, IDEAL_RESP.min, IDEAL_RESP.max) })));
-    if (type === 'pulse') parts.push(esc(t('statOutPulse', { min: pulseRange().min, max: pulseRange().max, n: HC.outsideCount(pts, pulseRange().min, pulseRange().max) })));
-    if (type === 'glucose' && tgt('gluMin') != null && tgt('gluMax') != null) {
-      parts.push(esc(t('statOutPulse', { min: dispVal('glucose', tgt('gluMin')), max: dispVal('glucose', tgt('gluMax')), n: HC.outsideCount(pts, tgt('gluMin'), tgt('gluMax')) })));
+    // Appka merania nehodnotí podľa noriem: počíta len merania mimo cieľových hodnôt, ktoré zadal používateľ.
+    if (type === 'bp' && (tgt('bpSys') != null || tgt('bpDia') != null)) {
+      parts.push(esc(t('statHigh', { v: (tgt('bpSys') != null ? fmtNum(tgt('bpSys')) : '–') + '/' + (tgt('bpDia') != null ? fmtNum(tgt('bpDia')) : '–'),
+        n: HC.bpHighCount(pts, tgt('bpSys') != null ? tgt('bpSys') : Infinity, tgt('bpDia') != null ? tgt('bpDia') : Infinity) })));
+    }
+    var rk = { pulse: ['pulseMin', 'pulseMax'], resp: ['respMin', 'respMax'], glucose: ['gluMin', 'gluMax'] }[type];
+    if (rk && tgt(rk[0]) != null && tgt(rk[1]) != null) {
+      parts.push(esc(t('statOutPulse', { min: dispVal(type, tgt(rk[0])), max: dispVal(type, tgt(rk[1])), n: HC.outsideCount(pts, tgt(rk[0]), tgt(rk[1])) })));
     }
     var bmi = type === 'weight' ? HC.bmi(st.main.avg, state.settings.heightCm) : null;
     if (bmi) parts.push(t('bmiLabel') + ' ' + fmtNum(bmi));
@@ -1303,23 +1296,18 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
   }
 
   // Čiarový graf. series = [{ points: [{ x: 'YYYY-MM-DD', y: číslo }], color: 'var(--accent)' }]
-  // Ideálne hodnoty tlaku (mmHg), zobrazia sa v grafe krvného tlaku.
-  var IDEAL_BP = { sys: 120, dia: 80 };
-  // Ideálny rozsah tepu v kľude (úder/min).
-  var IDEAL_PULSE = { min: 60, max: 100 };
-  // Dychová frekvencia dospelého v pokoji (dychy/min).
-  var IDEAL_RESP = { min: 12, max: 20 };
-  // Vlastné cieľové hodnoty (Merania → ⋯ → Cieľové hodnoty), uložené v základných jednotkách. Prázdne = predvolené.
+  // Vlastné cieľové hodnoty (Merania → ⋯ → Cieľové hodnoty), uložené v základných jednotkách. Prázdne = žiadne.
+  // Appka nemá vlastné normy (MDR): čiary v grafe a počty mimo rozsahu sú len z hodnôt, ktoré zadal používateľ.
   function tgt(k) { var v = (state.settings.targets || {})[k]; return v == null || v === '' || !isFinite(Number(v)) ? null : Number(v); }
-  function bpTarget() { return { sys: tgt('bpSys') || IDEAL_BP['sys'], dia: tgt('bpDia') || IDEAL_BP['dia'] }; }
-  function pulseRange() { return { min: tgt('pulseMin') || IDEAL_PULSE['min'], max: tgt('pulseMax') || IDEAL_PULSE['max'] }; }
-  // Čiary cieľa v grafe hmotnosti a glykémie (v zobrazovaných jednotkách).
-  function targetRefs(type) {
+  // Čiary cieľových hodnôt v grafe (v zobrazovaných jednotkách). colors = vlastné farby pre tlačený súhrn.
+  function targetRefs(type, colors) {
     var refs = [];
-    function add(k, color) { var v = tgt(k); if (v != null) { var d = Number(HC.toDisplay(type, v, units())); refs.push({ y: d, color: color, label: fmtNum(Math.round(d * 10) / 10) }); } }
+    function add(k, color) { var v = tgt(k); if (v != null) { var d = Number(HC.toDisplay(type === 'bp' ? 'bp' : type, v, units())); refs.push({ y: d, color: color, label: fmtNum(Math.round(d * 10) / 10) }); } }
     if (type === 'weight') add('weight', 'var(--ok)');
     if (type === 'glucose') { add('gluMax', 'var(--ok)'); add('gluMin', 'var(--ok)'); }
-    if (type === 'resp') { refs.push({ y: IDEAL_RESP.max, color: 'var(--ok)', label: String(IDEAL_RESP.max) }); refs.push({ y: IDEAL_RESP.min, color: 'var(--ok)', label: String(IDEAL_RESP.min) }); }
+    if (type === 'resp') { add('respMax', 'var(--ok)'); add('respMin', 'var(--ok)'); }
+    if (type === 'pulse') { add('pulseMax', 'var(--ok)'); add('pulseMin', 'var(--ok)'); }
+    if (type === 'bp') { add('bpSys', colors ? colors[0] : 'var(--accent)'); add('bpDia', colors ? colors[1] : 'var(--danger)'); }
     return refs.length ? refs : null;
   }
   // refs (nepovinné): vodorovné prerušované čiary, napr. ideálne hodnoty [{y, color, label}].
@@ -2055,8 +2043,7 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
   function bmiKpi(noLabel) {
     var w = latestWeight(), b = w ? HC.bmi(w.value, state.settings.heightCm) : null;
     if (!b) return '';
-    var c = HC.bmiClass(b), cls = c === 'normal' ? 'ok' : c === 'obese' ? 'danger' : 'warn';
-    return '<div>' + (noLabel ? '' : '<div class="kpi-l">' + t('bmiLabel') + '</div>') + '<div class="big-val">' + fmtNum(b) + '<span class="badge ' + cls + '">' + esc(t('bmi_' + c)) + '</span></div>' +
+    return '<div>' + (noLabel ? '' : '<div class="kpi-l">' + t('bmiLabel') + '</div>') + '<div class="big-val">' + fmtNum(b) + '</div>' +
       '<div class="muted small-note">' + esc(t('bmiFromWeight', { w: fmtNum(w.value), date: fmtDate(w.date) })) + '</div></div>';
   }
   // Záložka Hmotnosť a BMI: aktuálne BMI, jeho priebeh a hranice WHO.
@@ -2068,7 +2055,7 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
     var pts = series.map(function (p) { return { x: p.date, t: p.time, y: HC.bmi(p.value, h) }; });
     return html + '<div class="kpi-row">' + bmiKpi(true) + '</div>' + rangeOnly +
       lineChart([{ color: 'var(--accent)', points: pts }], from, to, [
-        { y: 18.5, color: 'var(--warn)', label: fmtNum(18.5) }, { y: 25, color: 'var(--ok)', label: '25' }, { y: 30, color: 'var(--danger)', label: '30' }
+        { y: 18.5, color: 'var(--muted)', label: fmtNum(18.5) }, { y: 25, color: 'var(--muted)', label: '25' }, { y: 30, color: 'var(--muted)', label: '30' }
       ]) + '<p class="muted small-note">' + esc(t('bmiNote', { h: h })) + '</p></section>';
   }
   // Záložka Základné údaje: dátum narodenia (vek) a výška (BMI).
@@ -2125,10 +2112,7 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
     }
     var ty = HC.MEASURE_TYPES[measureType];
     var unit = HC.displayUnit(measureType, units());
-    var pulseIdeal = [
-      { y: pulseRange().max, color: 'var(--ok)', label: String(pulseRange().max) },
-      { y: pulseRange().min, color: 'var(--ok)', label: String(pulseRange().min) }
-    ];
+    var pulseIdeal = targetRefs('pulse');
     if (measureType === 'pulse') {
       // Tep: samostatné merania aj pulz zapísaný pri krvnom tlaku.
       var praw = HC.pulseSeries(state.measurements, from, to);
@@ -2141,10 +2125,7 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
       var chartSeries = [{ color: 'var(--accent)', points: toPts(series, measureType) }];
       if (ty.two) chartSeries.push({ color: 'var(--danger)', points: series.map(function (p) { return { x: p.date, t: p.time, y: p.value2 }; }) });
       html += '<section class="card"><h2>' + esc(measureLabel(measureType)) + ' (' + unit + ')</h2>' + rangeP +
-        lineChart(chartSeries, from, to, ty.two ? [
-          { y: bpTarget().sys, color: 'var(--accent)', label: String(bpTarget().sys) },
-          { y: bpTarget().dia, color: 'var(--danger)', label: String(bpTarget().dia) }
-        ] : targetRefs(measureType)) +
+        lineChart(chartSeries, from, to, targetRefs(measureType)) +
         (ty.two ? '<div class="chart-legend"><span style="color:var(--accent)">' + t('fValueSys') + '</span><span style="color:var(--danger)">' + t('fValue2') + '</span></div>' : '') +
         statsHtml(measureType, raw) +
         (ty.two ? '<p class="muted small-note">' + t('bpClassNote') + '</p>' : '') +
@@ -2168,7 +2149,6 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
       var fromBp = measureType === 'pulse' && m.type === 'bp';
       var main = fromBp ? fmtNum(m.pulse) + ' ' + HC.MEASURE_TYPES.pulse.unit : measureText(m);
       return '<section class="card"><div class="row"><div><strong class="' + (i ? '' : 'big-val') + '">' + esc(main) + '</strong>' +
-        (m.type === 'bp' && !fromBp ? '<div>' + bpPill(m.value, m.value2) + '</div>' : '') +
         (fromBp ? '<div class="muted">' + esc(t('pulseWithBp', { bp: fmtNum(m.value) + '/' + fmtNum(m.value2) + ' mmHg' })) + '</div>' : '') +
         '<div class="muted">' + fmtDate(m.date) + (m.time ? ' · ' + esc(m.time) : '') + (m.notes ? ' · ' + esc(m.notes) : '') + '</div></div>' +
         '<div class="stack inline"><button class="btn small" data-act="edit-measure" data-id="' + esc(m.id) + '">' + t('edit') + '</button>' +
@@ -2268,7 +2248,7 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
       var list = HC.labSeries(state.labs, name);
       var last = list[list.length - 1];
       var st = HC.labStatus(last);
-      var stBadge = st === 'low' ? '<span class="badge warn">' + t('labLow') + '</span>' : st === 'high' ? '<span class="badge danger">' + t('labHigh') + '</span>' : st === 'ok' ? '<span class="badge ok">' + t('labOk') + '</span>' : '';
+      var stBadge = st === 'low' ? '<span class="badge warn">' + t('labLow') + '</span>' : st === 'high' ? '<span class="badge warn">' + t('labHigh') + '</span>' : st === 'ok' ? '<span class="badge ok">' + t('labOk') + '</span>' : '';
       var chart = list.length > 1 ? '<h3 style="margin-top:8px">' + t('trendTitle') + '</h3>' + lineChart([{ color: 'var(--accent)', points: list.map(function (l) { return { x: l.date, y: Number(l.value) }; }) }], list[0].date, tod) : '';
       return '<section class="card"><div class="row"><div><h3>' + esc(name) + '</h3><div class="muted">' + t('latestWord') + ': ' + esc(fmtNum(last.value)) + ' ' + esc(last.unit || '') + ' · ' + fmtDate(last.date) + '</div></div>' + stBadge + '</div>' +
         chart +
@@ -2727,14 +2707,16 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
         return null;
       });
     },
-    // Cieľové hodnoty meraní (napr. podľa lekára); prázdne pole = predvolená hodnota.
+    // Cieľové hodnoty meraní (napr. podľa lekára); prázdne pole = bez cieľa.
     targets: function () {
       var g = state.settings.targets || {}, u = units();
       var F = [
-        ['bpSys', 'bp', t('tBpSys') + ' (mmHg)', String(IDEAL_BP['sys'])],
-        ['bpDia', 'bp', t('tBpDia') + ' (mmHg)', String(IDEAL_BP['dia'])],
-        ['pulseMin', 'pulse', t('tPulseMin') + ' (/min)', String(IDEAL_PULSE['min'])],
-        ['pulseMax', 'pulse', t('tPulseMax') + ' (/min)', String(IDEAL_PULSE['max'])],
+        ['bpSys', 'bp', t('tBpSys') + ' (mmHg)', ''],
+        ['bpDia', 'bp', t('tBpDia') + ' (mmHg)', ''],
+        ['pulseMin', 'pulse', t('tPulseMin') + ' (/min)', ''],
+        ['pulseMax', 'pulse', t('tPulseMax') + ' (/min)', ''],
+        ['respMin', 'resp', t('tRespMin') + ' (/min)', ''],
+        ['respMax', 'resp', t('tRespMax') + ' (/min)', ''],
         ['weight', 'weight', t('tWeight') + ' (' + HC.displayUnit('weight', u) + ')', ''],
         ['gluMin', 'glucose', t('tGluMin') + ' (' + HC.displayUnit('glucose', u) + ')', ''],
         ['gluMax', 'glucose', t('tGluMax') + ' (' + HC.displayUnit('glucose', u) + ')', '']
@@ -2754,6 +2736,7 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
         }
         if ((out.bpSys != null && out.bpDia != null && out.bpDia >= out.bpSys) ||
             (out.pulseMin != null && out.pulseMax != null && out.pulseMin >= out.pulseMax) ||
+            (out.respMin != null && out.respMax != null && out.respMin >= out.respMax) ||
             (out.gluMin != null && out.gluMax != null && out.gluMin >= out.gluMax)) return t('errTargetOrder');
         commit(function () { state.settings.targets = out; });
         toast(t('targetsSaved'));
@@ -3847,7 +3830,7 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
       var two = k === 'bp' && st.second;
       var whole = k === 'bp' || k === 'pulse' || k === 'resp';
       function f(x) { return (whole ? String(Math.round(st.main[x])) : dispVal(k, st.main[x])) + (two ? '/' + Math.round(st.second[x]) : ''); }
-      return '<tr><td>' + esc(measureLabel(k)) + ' (' + esc(HC.displayUnit(k, units())) + ')</td><td>' + esc(f('avg')) + (two ? ' – ' + esc(t('bp_' + HC.bpClass(st.main.avg, st.second.avg))) : '') + '</td><td>' + esc(f('min')) + '</td><td>' + esc(f('max')) + '</td><td>' + st.n + '</td></tr>';
+      return '<tr><td>' + esc(measureLabel(k)) + ' (' + esc(HC.displayUnit(k, units())) + ')</td><td>' + esc(f('avg')) + '</td><td>' + esc(f('min')) + '</td><td>' + esc(f('max')) + '</td><td>' + st.n + '</td></tr>';
     }).join('');
     if (sumRows) {
       h += '<h3>' + t('rptMeasureSummary') + '</h3><table><tr><th>' + t('fMType') + '</th><th>' + t('statAvg') + '</th><th>' + t('statMin') + '</th><th>' + t('statMax') + '</th><th>n</th></tr>' + sumRows + '</table>';
@@ -3856,10 +3839,7 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
         h += '<h3>' + esc(measureLabel('bp')) + ' (mmHg)</h3>' + lineChart([
           { color: '#1f5fbf', points: bpS.map(function (p) { return { x: p.date, t: p.time, y: p.value }; }) },
           { color: '#b3261e', points: bpS.map(function (p) { return { x: p.date, t: p.time, y: p.value2 }; }) }
-        ], from, tod, [
-          { y: bpTarget().sys, color: '#1f5fbf', label: String(bpTarget().sys) },
-          { y: bpTarget().dia, color: '#b3261e', label: String(bpTarget().dia) }
-        ]) + '<p class="muted">' + t('bpClassNote') + '</p>';
+        ], from, tod, targetRefs('bp', ['#1f5fbf', '#b3261e'])) + '<p class="muted">' + t('bpClassNote') + '</p>';
       }
     }
     h += ms.length ? '<table><tr><th>' + t('thDate') + '</th><th>' + t('fMType') + '</th><th>' + t('thValue') + '</th><th>' + t('fTime') + '</th></tr>' +

@@ -259,8 +259,6 @@ test('vek z dátumu narodenia a kategória BMI', () => {
   assert.strictEqual(HC.ageYears('2030-01-01', '2026-12-04'), null);
   assert.strictEqual(HC.ageYears('', '2026-12-04'), null);
   assert.strictEqual(HC.bmi(80, 180), 24.7);
-  assert.deepStrictEqual([17, 18.5, 24.9, 25, 29.9, 30].map(HC.bmiClass), ['under', 'normal', 'normal', 'over', 'over', 'obese']);
-  assert.strictEqual(HC.bmiClass(null), null);
 });
 
 test('všetkých 12 jazykov má rovnaké kľúče ako slovenčina', () => {
@@ -447,13 +445,8 @@ test('štatistika meraní a kategória tlaku', () => {
   assert.deepStrictEqual(st.main, { avg: 130, min: 120, max: 140 });
   assert.deepStrictEqual(st.second, { avg: 85, min: 80, max: 90 });
   assert.strictEqual(HC.measureStats([]).main, null);
-  assert.strictEqual(HC.bpClass(115, 75), 'optimal');
-  assert.strictEqual(HC.bpClass(125, 75), 'normal');
-  assert.strictEqual(HC.bpClass(118, 87), 'highNormal');
-  assert.strictEqual(HC.bpClass(145, 80), 'h1');
-  assert.strictEqual(HC.bpClass(150, 105), 'h2');
-  assert.strictEqual(HC.bpClass(185, 70), 'h3');
   assert.strictEqual(HC.bpHighCount([{ value: 136, value2: 70 }, { value: 120, value2: 85 }, { value: 120, value2: 80 }], 135, 85), 2);
+  assert.strictEqual(HC.bpHighCount([{ value: 136, value2: 70 }, { value: 120, value2: 95 }], Infinity, 90), 1);
   assert.strictEqual(HC.outsideCount([{ value: 55 }, { value: 70 }, { value: 101 }], 60, 100), 2);
 });
 
