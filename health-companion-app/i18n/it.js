@@ -814,5 +814,10 @@ HCI18N.add('it', {
   alarmStop: "Spegni",
   alarmPermExact: "Per suonare all’ora esatta, consenti all’app di impostare sveglie e promemoria.",
   alarmPermFull: "Per mostrare la sveglia a schermo intero anche con il telefono bloccato, consentilo nelle impostazioni.",
-  alarmPermBtn: "Apri impostazioni"
+  alarmPermBtn: "Apri impostazioni",
+  alarmPermMiui: "Il telefono Xiaomi blocca la schermata della sveglia. Nelle impostazioni, in Altre autorizzazioni, attiva «Mostra finestre pop-up in background» e «Mostra nella schermata di blocco».",
+  alarmPermFix: "La sveglia non si vedrà – consenti",
+  alarmTest: "Prova sveglia",
+  alarmTestSet: "La sveglia suonerà tra {n} s. Puoi bloccare il telefono.",
+  alarmTestName: "Prova sveglia"
 });

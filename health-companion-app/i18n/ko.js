@@ -814,5 +814,10 @@ HCI18N.add('ko', {
   alarmStop: "끄기",
   alarmPermExact: "정확한 시간에 울리려면 앱에 알람 및 리마인더를 허용하세요.",
   alarmPermFull: "잠긴 휴대폰에서도 알람을 전체 화면으로 표시하려면 설정에서 허용하세요.",
-  alarmPermBtn: "설정 열기"
+  alarmPermBtn: "설정 열기",
+  alarmPermMiui: "Xiaomi 휴대폰이 알람 화면을 차단합니다. 설정의 기타 권한에서 \"백그라운드에서 팝업 창 표시\"와 \"잠금 화면에 표시\"를 켜세요.",
+  alarmPermFix: "알람이 표시되지 않음 – 허용",
+  alarmTest: "알람 테스트",
+  alarmTestSet: "{n}초 후 알람이 울립니다. 휴대폰을 잠가도 됩니다.",
+  alarmTestName: "알람 테스트"
 });

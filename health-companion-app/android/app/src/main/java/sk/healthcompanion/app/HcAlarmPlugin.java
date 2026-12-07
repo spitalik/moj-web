@@ -1,6 +1,10 @@
 package sk.healthcompanion.app;
 
+import android.app.AppOpsManager;
 import android.app.NotificationManager;
+import android.content.Context;
+import android.os.Process;
+import java.lang.reflect.Method;
 import android.content.Intent;
 import android.net.Uri;
 import android.os.Build;
@@ -62,6 +66,21 @@ public class HcAlarmPlugin extends Plugin {
         }
     }
 
+    /** Skúšobný budík: zazvoní raz o pár sekúnd, ostatné naplánované budíky nemení. */
+    @PluginMethod
+    public void test(PluginCall call) {
+        try {
+            JSObject a = call.getObject("alarm", new JSObject());
+            int sec = Math.max(3, call.getInt("seconds", 10));
+            a.put("id", 7400);
+            a.put("at", System.currentTimeMillis() + sec * 1000L);
+            AlarmStore.schedule(getContext(), a);
+            call.resolve(status());
+        } catch (Exception e) {
+            call.reject("alarm test failed", e);
+        }
+    }
+
     /** Akcie z budíka (Užité), ktoré sa ešte nezapísali do appky. */
     @PluginMethod
     public void takeActions(PluginCall call) {
@@ -80,7 +99,25 @@ public class HcAlarmPlugin extends Plugin {
             full = nm.canUseFullScreenIntent();
         }
         r.put("fullScreen", full);
+        // Xiaomi (MIUI/HyperOS): vlastné povolenia „Vyskakovacie okná na pozadí“ (10021) a „Na uzamknutej obrazovke“ (10020).
+        boolean xiaomi = "xiaomi".equalsIgnoreCase(Build.MANUFACTURER) || "redmi".equalsIgnoreCase(Build.BRAND) || "poco".equalsIgnoreCase(Build.BRAND);
+        r.put("miui", xiaomi);
+        if (xiaomi) {
+            r.put("miuiBg", miuiOpAllowed(10021));
+            r.put("miuiLock", miuiOpAllowed(10020));
+        }
         return r;
+    }
+
+    private boolean miuiOpAllowed(int op) {
+        try {
+            AppOpsManager ops = (AppOpsManager) getContext().getSystemService(Context.APP_OPS_SERVICE);
+            Method m = AppOpsManager.class.getMethod("checkOpNoThrow", int.class, int.class, String.class);
+            int mode = (Integer) m.invoke(ops, op, Process.myUid(), getContext().getPackageName());
+            return mode == AppOpsManager.MODE_ALLOWED;
+        } catch (Exception e) {
+            return true; // nedá sa zistiť: radšej neotravovať
+        }
     }
 
     @PluginMethod
@@ -92,7 +129,12 @@ public class HcAlarmPlugin extends Plugin {
         String what = call.getString("what", "exact");
         Uri pkg = Uri.parse("package:" + getContext().getPackageName());
         Intent i;
-        if ("fullScreen".equals(what) && Build.VERSION.SDK_INT >= 34) i = new Intent(Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT, pkg);
+        if ("miui".equals(what)) {
+            i = new Intent("miui.intent.action.APP_PERM_EDITOR");
+            i.setClassName("com.miui.securitycenter", "com.miui.permcenter.permissions.PermissionsEditorActivity");
+            i.putExtra("extra_pkgname", getContext().getPackageName());
+        }
+        else if ("fullScreen".equals(what) && Build.VERSION.SDK_INT >= 34) i = new Intent(Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT, pkg);
         else if ("exact".equals(what) && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) i = new Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, pkg);
         else i = new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, pkg);
         i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);

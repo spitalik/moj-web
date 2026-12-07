@@ -814,5 +814,10 @@ HCI18N.add('en', {
   alarmStop: "Stop",
   alarmPermExact: "To ring exactly on time, allow the app to set alarms and reminders.",
   alarmPermFull: "To show the alarm full screen even on a locked phone, allow it in settings.",
-  alarmPermBtn: "Open settings"
+  alarmPermBtn: "Open settings",
+  alarmPermMiui: "Your Xiaomi phone blocks the alarm screen. In settings, under Other permissions, turn on “Display pop-up windows while running in the background” and “Show on Lock screen”.",
+  alarmPermFix: "Alarm won’t show – allow",
+  alarmTest: "Test alarm",
+  alarmTestSet: "The alarm will ring in {n} s. You can lock your phone.",
+  alarmTestName: "Alarm test"
 });

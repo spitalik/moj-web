@@ -96,7 +96,9 @@ public class AlarmService extends Service {
                 .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
                 .setOngoing(true)
                 .setAutoCancel(false)
-                .setSilent(true)
+                .setOnlyAlertOnce(true)
+                // Nie setSilent: tichá notifikácia nevyskočí a systém nespustí obrazovku budíka.
+                // Zvuk aj vibrácie púšťa služba, kanál je bez zvuku.
                 .setFullScreenIntent(fullPi, true)
                 .setContentIntent(fullPi)
                 .addAction(0, a.optString("lTaken", "Taken"), actionPi(AlarmReceiver.ACTION_TAKEN, json, 11))

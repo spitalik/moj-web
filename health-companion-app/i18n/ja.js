@@ -814,5 +814,10 @@ HCI18N.add('ja', {
   alarmStop: "停止",
   alarmPermExact: "正確な時刻に鳴らすには、アプリにアラームとリマインダーを許可してください。",
   alarmPermFull: "ロック中でも全画面でアラームを表示するには、設定で許可してください。",
-  alarmPermBtn: "設定を開く"
+  alarmPermBtn: "設定を開く",
+  alarmPermMiui: "Xiaomiのスマートフォンがアラーム画面をブロックしています。設定の「その他の権限」で「バックグラウンドでポップアップを表示」と「ロック画面に表示」をオンにしてください。",
+  alarmPermFix: "アラームが表示されません – 許可",
+  alarmTest: "アラームをテスト",
+  alarmTestSet: "{n}秒後にアラームが鳴ります。スマートフォンをロックしても構いません。",
+  alarmTestName: "アラームのテスト"
 });

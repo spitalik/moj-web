@@ -814,5 +814,10 @@ HCI18N.add('pt', {
   alarmStop: "Desligar",
   alarmPermExact: "Para tocar à hora exata, permita que a app defina alarmes e lembretes.",
   alarmPermFull: "Para mostrar o alarme em ecrã inteiro mesmo com o telemóvel bloqueado, permita-o nas definições.",
-  alarmPermBtn: "Abrir definições"
+  alarmPermBtn: "Abrir definições",
+  alarmPermMiui: "O seu telemóvel Xiaomi bloqueia o ecrã do alarme. Nas definições, em Outras permissões, ative «Mostrar janelas pop-up em segundo plano» e «Mostrar no ecrã de bloqueio».",
+  alarmPermFix: "O alarme não aparece – permitir",
+  alarmTest: "Testar alarme",
+  alarmTestSet: "O alarme toca dentro de {n} s. Pode bloquear o telemóvel.",
+  alarmTestName: "Teste de alarme"
 });

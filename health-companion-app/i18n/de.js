@@ -814,5 +814,10 @@ HCI18N.add('de', {
   alarmStop: "Ausschalten",
   alarmPermExact: "Damit der Wecker pünktlich klingelt, erlauben Sie der App Wecker und Erinnerungen.",
   alarmPermFull: "Damit der Wecker auch bei gesperrtem Telefon im Vollbild erscheint, erlauben Sie es in den Einstellungen.",
-  alarmPermBtn: "Einstellungen öffnen"
+  alarmPermBtn: "Einstellungen öffnen",
+  alarmPermMiui: "Ihr Xiaomi-Telefon blockiert den Weckerbildschirm. Aktivieren Sie in den Einstellungen unter Weitere Berechtigungen „Pop-up-Fenster im Hintergrund anzeigen“ und „Auf Sperrbildschirm anzeigen“.",
+  alarmPermFix: "Wecker wird nicht angezeigt – erlauben",
+  alarmTest: "Wecker testen",
+  alarmTestSet: "Der Wecker klingelt in {n} s. Sie können das Telefon sperren.",
+  alarmTestName: "Weckertest"
 });

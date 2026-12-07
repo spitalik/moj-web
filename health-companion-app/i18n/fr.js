@@ -814,5 +814,10 @@ HCI18N.add('fr', {
   alarmStop: "Arrêter",
   alarmPermExact: "Pour sonner à l’heure exacte, autorisez l’app à définir des alarmes et rappels.",
   alarmPermFull: "Pour afficher l’alarme en plein écran même téléphone verrouillé, autorisez-le dans les paramètres.",
-  alarmPermBtn: "Ouvrir les paramètres"
+  alarmPermBtn: "Ouvrir les paramètres",
+  alarmPermMiui: "Votre téléphone Xiaomi bloque l’écran d’alarme. Dans les paramètres, sous Autres autorisations, activez « Afficher les fenêtres pop-up en arrière-plan » et « Afficher sur l’écran de verrouillage ».",
+  alarmPermFix: "L’alarme ne s’affichera pas – autoriser",
+  alarmTest: "Tester l’alarme",
+  alarmTestSet: "L’alarme sonnera dans {n} s. Vous pouvez verrouiller le téléphone.",
+  alarmTestName: "Test d’alarme"
 });

@@ -276,6 +276,10 @@ label { display: flex; flex-direction: column; gap: 4px; font-size: 13px; color:
 .time-row .alarm-t .ico, .alarm-hint .ico, .alarm-line .ico { width: 18px; height: 18px; }
 .alarm-hint { display: flex; gap: 6px; align-items: flex-start; margin: 2px 0 0; font-size: 12.5px; }
 .alarm-hint .ico { flex: none; margin-top: 1px; }
+.alarm-test { align-self: flex-start; display: inline-flex; align-items: center; gap: 6px; margin-top: 2px; }
+.alarm-test .ico { width: 16px; height: 16px; }
+.alarm-perm { margin-top: 6px; color: var(--warn, #c77700); border-color: currentColor; display: inline-flex; align-items: center; gap: 6px; }
+.alarm-perm .ico { width: 16px; height: 16px; }
 .alarm-line { display: flex; align-items: center; gap: 6px; margin-top: 4px; }
 .dose-alarm { display: block; line-height: 0; margin-top: 2px; color: var(--accent); }
 .dose-alarm .ico { width: 15px; height: 15px; }
@@ -1344,7 +1348,8 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
         return '<fieldset class="times-field" name="' + f.name + '"' + (al ? ' data-alarm' : '') + '><legend>' + esc(f.label) + '</legend><div class="times-list">' +
           list.map(function (x) { x = String(x).trim(); return timeRow(x, al ? al.indexOf(x) >= 0 : null); }).join('') + '</div>' +
           '<button type="button" class="btn small add-time" data-add-time>' + icon('plus') + ' ' + esc(t('addTime')) + '</button>' +
-          (al ? '<p class="muted small alarm-hint">' + icon('alarm') + ' ' + esc(t(HCAlarm ? 'alarmHint' : 'alarmAppOnly')) + '</p>' : '') + '</fieldset>';
+          (al ? '<p class="muted small alarm-hint">' + icon('alarm') + ' ' + esc(t(HCAlarm ? 'alarmHint' : 'alarmAppOnly')) + '</p>' +
+            (HCAlarm ? '<button type="button" class="btn small alarm-test" data-alarm-test>' + icon('bell') + ' ' + esc(t('alarmTest')) + '</button>' : '') : '') + '</fieldset>';
       }
       else if (f.type === 'week') return weekField(f, v);
       else if (f.type === 'days') {
@@ -1920,7 +1925,8 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
         '<div class="muted">' + t('fromLabel') + ' ' + (m.startDate ? fmtDate(m.startDate) : t('notSpecified')) + (m.endDate ? ' · ' + t('toLabel') + ' ' + fmtDate(m.endDate) : ' · ' + t('noEnd')) + '</div>' +
         stock + usage +
         (m.remindersOff && !prn ? '<div class="muted" style="margin-top:4px">' + t('remindersOffBadge') + '</div>' : '') +
-        (!prn && !m.remindersOff && (m.alarms || []).length ? '<div class="muted alarm-line">' + icon('alarm') + ' ' + esc(t('alarmAt', { times: m.alarms.join(', ') })) + '</div>' : '') +
+        (!prn && !m.remindersOff && (m.alarms || []).length ? '<div class="muted alarm-line">' + icon('alarm') + ' ' + esc(t('alarmAt', { times: m.alarms.join(', ') })) + '</div>' +
+          (alarmPerm ? '<button type="button" class="btn small alarm-perm" data-act="alarm-perm">' + icon('alert') + ' ' + esc(t('alarmPermFix')) + '</button>' : '') : '') +
         (m.notes ? '<p style="margin-top:6px">' + esc(m.notes) + '</p>' : '') +
         '<div class="form-actions" style="margin-top:10px">' +
         (prn && active ? '<button class="btn small primary" data-act="prn-take" data-id="' + esc(m.id) + '">' + esc(t('prnTakeNow')) + '</button>' : '') +
@@ -3266,6 +3272,7 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
       tr.classList.add('off');
       return;
     }
+    if (e.target.closest && e.target.closest('[data-alarm-test]')) { testAlarm(); return; }
     var alT = e.target.closest && e.target.closest('[data-alarm-t]');
     if (alT) {
       var onA = alT.getAttribute('aria-pressed') !== 'true';
@@ -4028,6 +4035,7 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
         var curStatus = HC.doseStatus((state.taken[date] && state.taken[date][key]) || null);
         setDose(date, key, curStatus === mode ? null : mode);
         break;
+      case 'alarm-perm': checkAlarmPerms(); break;
       case 'prn-take': m = findBy(state.meds, id); if (m) takePrn(m); break;
       case 'prn-del':
         var pu = findBy(state.prnLog, id);
@@ -4314,16 +4322,57 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
     return nativeChain;
   }
   // Po uložení lieku s budíkom: ak systém nedovolí budík cez celú obrazovku alebo presný čas, ponúkne nastavenia.
+  // Skúšobný budík o ALARM_TEST_SEC sekúnd s názvom lieku z formulára; potom sa ponúkne chýbajúce povolenie.
+  var ALARM_TEST_SEC = 10;
+  function testAlarm() {
+    if (!HCAlarm) return;
+    var nm = dlgForm.elements.name ? dlgForm.elements.name.value.trim() : '';
+    var ds = dlgForm.elements.dose ? dlgForm.elements.dose.value.trim() : '';
+    HCAlarm.test({ seconds: ALARM_TEST_SEC, alarm: {
+      pid: '', time: HC.addMinutes(nowTime(), 0), title: t('reminderTitle'),
+      body: (nm || t('alarmTestName')) + (ds ? ' – ' + ds : ''),
+      snoozeMin: 1, lTaken: t('notifTaken'), lSnooze: t('notifSnooze', { n: 1 }), lDismiss: t('alarmStop'),
+      extra: { kind: 'test' }
+    } }).then(function (st) {
+      toast(t('alarmTestSet', { n: ALARM_TEST_SEC }));
+      var w = missingAlarmPerm(st);
+      if (w) setTimeout(checkAlarmPerms, (ALARM_TEST_SEC + 8) * 1000);
+    }).catch(showError);
+  }
+  // Prvé chýbajúce povolenie budíka: 'exact', 'fullScreen', 'miui' (Xiaomi: okná na pozadí a zamknutá obrazovka) alebo null.
+  var alarmPerm = null, alarmPermReturn = false;
+  function missingAlarmPerm(st) {
+    if (!st) return null;
+    if (!st.exact) return 'exact';
+    if (!st.fullScreen) return 'fullScreen';
+    if (st.miui && (st.miuiBg === false || st.miuiLock === false)) return 'miui';
+    return null;
+  }
+  function refreshAlarmPerm() {
+    if (!HCAlarm) return;
+    HCAlarm.status().then(function (st) {
+      var w = missingAlarmPerm(st);
+      if (w !== alarmPerm) { alarmPerm = w; if (view === 'meds') render(); }
+    }).catch(function () {});
+  }
   function checkAlarmPerms() {
     if (!HCAlarm) return;
     HCAlarm.status().then(function (st) {
-      var what = !st.exact ? 'exact' : !st.fullScreen ? 'fullScreen' : null;
+      var what = missingAlarmPerm(st);
+      if (what !== alarmPerm) { alarmPerm = what; if (view === 'meds') render(); }
       if (!what) return;
-      confirmDelete(t(what === 'exact' ? 'alarmPermExact' : 'alarmPermFull'), t('alarmPermBtn')).then(function (ok) {
-        if (ok) HCAlarm.openSettings({ what: what }).catch(function () {});
+      var msg = { exact: 'alarmPermExact', fullScreen: 'alarmPermFull', miui: 'alarmPermMiui' }[what];
+      confirmDelete(t(msg), t('alarmPermBtn')).then(function (ok) {
+        if (!ok) return;
+        alarmPermReturn = true; // po návrate z nastavení sa ponúkne ďalšie chýbajúce povolenie
+        HCAlarm.openSettings({ what: what }).catch(function () {});
       });
     }).catch(function () {});
   }
+  document.addEventListener('visibilitychange', function () {
+    if (document.hidden || !HCAlarm) return;
+    if (alarmPermReturn) { alarmPermReturn = false; setTimeout(checkAlarmPerms, 400); }
+  });
   function scheduleNativeNow() {
     return reminderSources().then(function (src) {
       var now = new Date(), tod = today(), list = [];
@@ -4382,6 +4431,7 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
         }
       });
       if (HCAlarm) HCAlarm.set({ alarms: alarms, keep: Object.keys(src.keep), done: doneAlarms }).catch(function () {});
+      if (HCAlarm && alarms.length) refreshAlarmPerm();
       list.sort(function (a, b) { return a.schedule.at - b.schedule.at; });
       var truncated = list.length > NATIVE_MAX - 1;
       list = list.slice(0, NATIVE_MAX - 1);

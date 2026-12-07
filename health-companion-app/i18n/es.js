@@ -814,5 +814,10 @@ HCI18N.add('es', {
   alarmStop: "Apagar",
   alarmPermExact: "Para que suene a la hora exacta, permite a la app configurar alarmas y recordatorios.",
   alarmPermFull: "Para mostrar la alarma a pantalla completa incluso con el teléfono bloqueado, permítelo en los ajustes.",
-  alarmPermBtn: "Abrir ajustes"
+  alarmPermBtn: "Abrir ajustes",
+  alarmPermMiui: "Tu teléfono Xiaomi bloquea la pantalla de alarma. En ajustes, en Otros permisos, activa «Mostrar ventanas emergentes en segundo plano» y «Mostrar en pantalla de bloqueo».",
+  alarmPermFix: "La alarma no se mostrará – permitir",
+  alarmTest: "Probar alarma",
+  alarmTestSet: "La alarma sonará en {n} s. Puedes bloquear el teléfono.",
+  alarmTestName: "Prueba de alarma"
 });

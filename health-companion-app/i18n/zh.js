@@ -814,5 +814,10 @@ HCI18N.add('zh', {
   alarmStop: "关闭",
   alarmPermExact: "要准时响铃，请允许应用设置闹钟和提醒。",
   alarmPermFull: "要在锁屏时也全屏显示闹钟，请在设置中允许。",
-  alarmPermBtn: "打开设置"
+  alarmPermBtn: "打开设置",
+  alarmPermMiui: "小米手机阻止了闹钟界面。请在设置的“其他权限”中开启“后台弹出界面”和“锁屏显示”。",
+  alarmPermFix: "闹钟无法显示 – 去允许",
+  alarmTest: "测试闹钟",
+  alarmTestSet: "闹钟将在 {n} 秒后响起。您可以锁定手机。",
+  alarmTestName: "闹钟测试"
 });

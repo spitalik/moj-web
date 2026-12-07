@@ -40,7 +40,8 @@ public class AlarmActivity extends Activity {
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         shown = new WeakReference<>(this);
         json = getIntent().getStringExtra("alarm");
-        if (json == null || AlarmService.current == null) { finish(); return; }
+        // Priamo otvorená obrazovka môže predbehnúť štart služby, preto sa pri nej nečaká na AlarmService.current.
+        if (json == null || (AlarmService.current == null && !getIntent().getBooleanExtra("direct", false))) { finish(); return; }
         build();
     }
 

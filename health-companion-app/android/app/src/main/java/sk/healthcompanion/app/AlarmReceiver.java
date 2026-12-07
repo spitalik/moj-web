@@ -23,6 +23,12 @@ public class AlarmReceiver extends BroadcastReceiver {
             try { AlarmStore.remove(c, new JSONObject(json).optInt("id")); } catch (Exception ignored) {}
             Intent s = new Intent(c, AlarmService.class).putExtra("alarm", json);
             ContextCompat.startForegroundService(c, s);
+            // Budík zo setAlarmClock smie otvoriť obrazovku aj z pozadia; notifikácia cez celú obrazovku je záloha.
+            try {
+                Intent a = new Intent(c, AlarmActivity.class).putExtra("alarm", json).putExtra("direct", true)
+                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_NO_USER_ACTION);
+                c.startActivity(a);
+            } catch (Exception ignored) {}
             return;
         }
         handle(c, act, json);

@@ -814,5 +814,10 @@ HCI18N.add('tr', {
   alarmStop: "Kapat",
   alarmPermExact: "Alarmın tam zamanında çalması için uygulamaya alarm ve hatırlatıcı izni verin.",
   alarmPermFull: "Alarmın kilitli telefonda da tam ekran görünmesi için ayarlardan izin verin.",
-  alarmPermBtn: "Ayarları aç"
+  alarmPermBtn: "Ayarları aç",
+  alarmPermMiui: "Xiaomi telefonunuz alarm ekranını engelliyor. Ayarlarda Diğer izinler bölümünde “Arka planda açılır pencereleri göster” ve “Kilit ekranında göster” seçeneklerini açın.",
+  alarmPermFix: "Alarm görünmeyecek – izin ver",
+  alarmTest: "Alarmı dene",
+  alarmTestSet: "Alarm {n} sn sonra çalacak. Telefonu kilitleyebilirsiniz.",
+  alarmTestName: "Alarm denemesi"
 });

@@ -814,5 +814,10 @@ HCI18N.add('sk', {
   alarmStop: "Vypnúť",
   alarmPermExact: "Aby budík zvonil presne načas, povoľte aplikácii budíky a pripomienky.",
   alarmPermFull: "Aby sa budík zobrazil cez celú obrazovku aj na zamknutom telefóne, povoľte to v nastaveniach.",
-  alarmPermBtn: "Otvoriť nastavenia"
+  alarmPermBtn: "Otvoriť nastavenia",
+  alarmPermMiui: "Telefón Xiaomi blokuje zobrazenie budíka. V nastaveniach v časti Ostatné povolenia zapnite „Zobrazovať vyskakovacie okná pri behu na pozadí“ a „Zobraziť na uzamknutej obrazovke“.",
+  alarmPermFix: "Budík sa nezobrazí – povoliť",
+  alarmTest: "Vyskúšať budík",
+  alarmTestSet: "Budík zazvoní o {n} s. Môžete zamknúť telefón.",
+  alarmTestName: "Skúška budíka"
 });
