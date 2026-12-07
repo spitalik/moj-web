@@ -792,5 +792,19 @@ HCI18N.add('zh', {
   histDay_bad: "未服用",
   histDay_prn: "按需服用",
   histEmpty: "此期间没有剂量。",
-  histNote: "显示的时间为计划服药时间。"
+  histNote: "显示的时间为计划服药时间。",
+  vhistRange_1: "1 年",
+  vhistRange_3: "3 年",
+  vhistRange_all: "全部",
+  vhistCount: "就诊",
+  vhistLast: "上次",
+  vhistNext: "下次",
+  vhistRecommended: "建议",
+  vhistGap: "平均间隔",
+  vhistGapMonths: "{n} 个月",
+  vhistLegendOne: "1 次就诊",
+  vhistLegendMore: "多次就诊",
+  vhistPlanned: "已计划",
+  vhistEmpty: "此期间没有就诊。",
+  vhistNoText: "无原因和诊断"
 });

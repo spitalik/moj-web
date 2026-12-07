@@ -30,6 +30,23 @@ test('mensesStats: priemerný cyklus, dĺžka a ďalšia menzes', () => {
   assert.strictEqual(st.regular, true);
 });
 
+test('visitHistory: posledná, najbližšia, odstup a mesiace', () => {
+  const v = [
+    { id: 'a', date: '2026-01-10', nextVisit: '2026-09-01' }, { id: 'b', date: '2026-04-10', time: '09:00' },
+    { id: 'c', date: '2026-07-09' }, { id: 'd', date: '2026-08-20' }, { id: 'e', date: '2026-01-20' }
+  ];
+  const h = HC.visitHistory(v, '2026-08-01');
+  assert.deepStrictEqual(h.list.map(x => x.id), ['d', 'c', 'b', 'e', 'a']);
+  assert.strictEqual(h.past, 4); assert.strictEqual(h.planned, 1);
+  assert.strictEqual(h.last, '2026-07-09');
+  assert.strictEqual(h.next, '2026-08-20'); assert.strictEqual(h.nextKind, 'planned');
+  assert.strictEqual(h.avgGap, 60); // (10 + 80 + 90) / 3
+  assert.deepStrictEqual(h.months, { '2026-08': 1, '2026-07': 1, '2026-04': 1, '2026-01': 2 });
+  const r = HC.visitHistory(v.filter(x => x.id !== 'd'), '2026-08-01');
+  assert.strictEqual(r.next, '2026-09-01'); assert.strictEqual(r.nextKind, 'recommended');
+  assert.strictEqual(HC.visitHistory([], '2026-08-01').avgGap, null);
+});
+
 test('medHistory: stav dávok a dní, aj dávka mimo aktuálneho rozvrhu', () => {
   const st = {
     meds: [{ id: 'm', name: 'A', times: ['08:00', '20:00'], startDate: '2026-03-01' }, { id: 'p', name: 'P', repeat: 'prn', times: [] }],

@@ -792,5 +792,19 @@ HCI18N.add('it', {
   histDay_bad: "niente preso",
   histDay_prn: "preso al bisogno",
   histEmpty: "Nessuna dose in questo periodo.",
-  histNote: "L'ora indicata è l'ora prevista della dose."
+  histNote: "L'ora indicata è l'ora prevista della dose.",
+  vhistRange_1: "1 anno",
+  vhistRange_3: "3 anni",
+  vhistRange_all: "Tutto",
+  vhistCount: "Visite",
+  vhistLast: "Ultima",
+  vhistNext: "Prossima",
+  vhistRecommended: "consigliata",
+  vhistGap: "Intervallo medio",
+  vhistGapMonths: "{n} mesi",
+  vhistLegendOne: "1 visita",
+  vhistLegendMore: "più visite",
+  vhistPlanned: "pianificata",
+  vhistEmpty: "Nessuna visita in questo periodo.",
+  vhistNoText: "senza motivo né diagnosi"
 });

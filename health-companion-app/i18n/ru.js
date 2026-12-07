@@ -792,5 +792,19 @@ HCI18N.add('ru', {
   histDay_bad: "ничего не принято",
   histDay_prn: "принято по необходимости",
   histEmpty: "За этот период нет доз.",
-  histNote: "Указано запланированное время приёма."
+  histNote: "Указано запланированное время приёма.",
+  vhistRange_1: "1 год",
+  vhistRange_3: "3 года",
+  vhistRange_all: "Все",
+  vhistCount: "Визиты",
+  vhistLast: "Последний",
+  vhistNext: "Ближайший",
+  vhistRecommended: "рекомендован",
+  vhistGap: "Средний интервал",
+  vhistGapMonths: "{n} мес.",
+  vhistLegendOne: "1 визит",
+  vhistLegendMore: "несколько визитов",
+  vhistPlanned: "запланирован",
+  vhistEmpty: "За этот период нет визитов.",
+  vhistNoText: "без причины и диагноза"
 });

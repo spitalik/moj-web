@@ -792,5 +792,19 @@ HCI18N.add('ja', {
   histDay_bad: "服用なし",
   histDay_prn: "頓服で服用",
   histEmpty: "この期間に服用予定はありません。",
-  histNote: "表示の時刻は予定された服用時刻です。"
+  histNote: "表示の時刻は予定された服用時刻です。",
+  vhistRange_1: "1年",
+  vhistRange_3: "3年",
+  vhistRange_all: "すべて",
+  vhistCount: "受診",
+  vhistLast: "前回",
+  vhistNext: "次回",
+  vhistRecommended: "推奨",
+  vhistGap: "平均間隔",
+  vhistGapMonths: "{n}か月",
+  vhistLegendOne: "1回",
+  vhistLegendMore: "複数回",
+  vhistPlanned: "予定",
+  vhistEmpty: "この期間に受診はありません。",
+  vhistNoText: "理由・診断なし"
 });

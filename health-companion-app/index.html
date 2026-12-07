@@ -198,6 +198,19 @@ main[data-tab="checkups"] { --sec: var(--c-checkups); }
 .hist-item.skipped { border-color: var(--warn); }
 .hist-item.missed { border-color: var(--danger); color: var(--danger); }
 .hist-item.pending { color: var(--muted); border-style: dashed; }
+.vh-grid { display: grid; grid-template-columns: 38px repeat(12, 1fr); gap: 3px; margin: 14px 0 6px; align-items: center; }
+.vh-mh { text-align: center; font-size: 11px; color: var(--muted); font-weight: 600; }
+.vh-y { font-size: 12px; font-weight: 600; color: var(--muted); }
+.vh-m { aspect-ratio: 1; display: flex; align-items: center; justify-content: center; border-radius: 6px; border: 1px solid var(--line); font-size: 11px; font-weight: 700; }
+.vh-m.out { border-color: transparent; opacity: .35; }
+.vh-m.n1, .hist-dot.vh1 { background: color-mix(in srgb, var(--accent) 55%, transparent); border-color: transparent; }
+.vh-m.n2, .hist-dot.vh2 { background: var(--accent); color: var(--bg); border-color: transparent; }
+.vh-m.plan, .hist-dot.vhp { border: 2px dashed var(--accent); }
+.vh-m.today { outline: 2px solid var(--fg); outline-offset: 1px; }
+.hist-row.link { cursor: pointer; align-items: center; }
+.vh-info { flex: 1; min-width: 0; font-size: 14px; overflow-wrap: anywhere; }
+.vh-info .muted { font-size: 12px; margin-top: 2px; }
+.vh-info .ico { width: 13px; height: 13px; vertical-align: -2px; }
 .pdf-prev { display: flex; align-items: center; gap: 8px; padding: 10px 12px; margin: 4px 0 8px; border: 1px solid var(--line); border-radius: 10px; word-break: break-all; }
 .photo-btns { display: flex; flex-wrap: wrap; gap: 8px; }
 .photo-btns label.btn { display: inline-flex; flex-direction: row; align-items: center; gap: 6px; cursor: pointer; }
@@ -2307,6 +2320,7 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
         '<div class="form-actions" style="margin-top:10px">' +
           (c.phone ? '<a class="btn small primary" data-act="noop" href="' + esc(HC.telHref(c.phone)) + '">' + icon('phone') + t('callBtn') + '</a>' : '') +
           '<button class="btn small" data-act="doctor-visits" data-id="' + esc(c.id) + '">' + esc(t('docTabVisits')) + ' (' + state.visits.filter(function (v) { return visitContactId(v) === c.id; }).length + ')</button>' +
+          '<button class="btn small" data-act="doctor-history" data-id="' + esc(c.id) + '">' + icon('timer') + ' ' + esc(t('histBtn')) + '</button>' +
           editDelBtns('contact', c.id) + '</div>';
       return '<section class="card" id="contact-' + esc(c.id) + '">' + head + body + '</section>';
     }).join('');
@@ -3473,6 +3487,71 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
     var b = e.target.closest && e.target.closest('[data-hist-range]');
     if (b && histMed) openMedHistory(histMed.id, Number(b.dataset.histRange));
   });
+  // História návštev lekára: súhrn, mesačná mriežka po rokoch a zoznam návštev (ťuknutím detail).
+  var histDoc = null;
+  function openVisitHistory(cid, years) {
+    var c = findBy(state.contacts, cid);
+    if (!c) return;
+    histDoc = { id: cid, years: years };
+    var tod = today();
+    var mine = state.visits.filter(function (v) { return visitContactId(v) === cid; });
+    var from = years ? HC.addDays(tod, -Math.round(365.25 * years)) : '';
+    var hs = HC.visitHistory(mine.filter(function (v) { return !from || v.date >= from; }), tod);
+    var all = HC.visitHistory(mine, tod);
+    var h = '<div class="stack inline subtabs">' + [1, 3, 0].map(function (n) {
+      return '<button type="button" class="chip' + (n === years ? ' on' : '') + '" data-vhist-range="' + n + '">' + esc(t('vhistRange_' + (n || 'all'))) + '</button>';
+    }).join('') + '</div>';
+    function gapText(d) { return d >= 60 ? t('vhistGapMonths', { n: Math.round(d / 30.44) }) : t('mensesDays', { n: d }); }
+    h += '<div class="kpi-row">' +
+      '<div><div class="kpi-l">' + esc(t('vhistCount')) + '</div><div class="big-val">' + hs.past + '</div></div>' +
+      '<div><div class="kpi-l">' + esc(t('vhistLast')) + '</div><div>' + (all.last ? esc(fmtDate(all.last)) : '—') + '</div></div>' +
+      '<div><div class="kpi-l">' + esc(t('vhistNext')) + '</div><div>' + (all.next ? esc(fmtDate(all.next)) + (all.nextKind === 'recommended' ? ' <span class="muted">(' + esc(t('vhistRecommended')) + ')</span>' : '') : '—') + '</div></div>' +
+      (hs.avgGap != null ? '<div><div class="kpi-l">' + esc(t('vhistGap')) + '</div><div>' + esc(gapText(hs.avgGap)) + '</div></div>' : '') +
+      '</div>';
+    // Mesačná mriežka: riadok = rok, stĺpec = mesiac, číslo = počet návštev.
+    var y1 = Number(tod.slice(0, 4)), y0 = from ? Number(from.slice(0, 4)) : y1;
+    hs.list.forEach(function (v) { var y = Number(v.date.slice(0, 4)); if (y < y0) y0 = y; if (y > y1) y1 = y; });
+    if (y1 - y0 > 15) y0 = y1 - 15;
+    var curM = tod.slice(0, 7), fromM = from ? from.slice(0, 7) : '';
+    var grid = '<span></span>' + Array.from({ length: 12 }, function (_, i) {
+      return '<span class="vh-mh">' + esc(new Date(2024, i, 1).toLocaleDateString(I18N.info(I18N.lang()).htmlLang, { month: 'narrow' })) + '</span>';
+    }).join('');
+    for (var y = y1; y >= y0; y--) {
+      grid += '<span class="vh-y">' + y + '</span>';
+      for (var mo = 1; mo <= 12; mo++) {
+        var mk = y + '-' + (mo < 10 ? '0' : '') + mo, n = hs.months[mk] || 0;
+        var outside = (fromM && mk < fromM) || (mk > curM && !n);
+        var dates = hs.list.filter(function (v) { return v.date.slice(0, 7) === mk; }).map(function (v) { return fmtDate(v.date); });
+        grid += '<span class="vh-m' + (outside ? ' out' : '') + (n ? (mk > curM || (mk === curM && dates.length && hs.list.some(function (v) { return v.date.slice(0, 7) === mk && v.date >= tod; })) ? ' plan' : n > 1 ? ' n2' : ' n1') : '') + (mk === curM ? ' today' : '') + '"' +
+          (dates.length ? ' title="' + esc(dates.join(', ')) + '"' : '') + '>' + (n || '') + '</span>';
+      }
+    }
+    h += '<div class="vh-grid">' + grid + '</div>';
+    h += '<div class="hist-legend"><span><i class="hist-dot vh1"></i>' + esc(t('vhistLegendOne')) + '</span><span><i class="hist-dot vh2"></i>' + esc(t('vhistLegendMore')) + '</span><span><i class="hist-dot vhp"></i>' + esc(t('vhistPlanned')) + '</span></div>';
+    // Zoznam návštev
+    if (!hs.list.length) h += '<p class="muted">' + esc(t('vhistEmpty')) + '</p>';
+    else h += '<div class="hist-list">' + hs.list.map(function (v) {
+      var atts = state.attachments.filter(function (a) { return a.visitId === v.id; }).length;
+      var txt = v.diagnosis || v.reason || '';
+      return '<div class="hist-row link" data-vhist-visit="' + esc(v.id) + '" role="button" tabindex="0"><div class="hist-date">' + esc(fmtDate(v.date)) + (v.time ? '<div class="muted">' + esc(v.time) + '</div>' : '') + '</div>' +
+        '<div class="vh-info">' + (v.date >= tod ? '<span class="badge">' + esc(t('vhistPlanned')) + '</span> ' : '') +
+        (txt ? '<span>' + esc(txt) + '</span>' : '<span class="muted">' + esc(t('vhistNoText')) + '</span>') +
+        (v.prescriptions ? '<div class="muted">' + esc(t('prescribedLabel')) + ' ' + esc(v.prescriptions) + '</div>' : '') +
+        (atts ? '<div class="muted">' + icon('clip') + ' ' + atts + '</div>' : '') + '</div>' +
+        '<span class="go">' + icon('chevron') + '</span></div>';
+    }).join('') + '</div>';
+    document.getElementById('dlg-title').textContent = t('histTitle', { name: c.name });
+    dlgFields.innerHTML = h;
+    dlgErr.hidden = true;
+    setDlgMode(false);
+    if (!dlg.open) dlg.showModal();
+  }
+  dlgFields.addEventListener('click', function (e) {
+    var b = e.target.closest && e.target.closest('[data-vhist-range],[data-vhist-visit]');
+    if (!b || !histDoc) return;
+    if (b.dataset.vhistVisit) { dlg.close(); handleAct('open-visit', b.dataset.vhistVisit, b); return; }
+    openVisitHistory(histDoc.id, Number(b.dataset.vhistRange));
+  });
   // Fotka lieku vo veľkom.
   function openMedPhoto(m) {
     if (!m || !m.photo) return;
@@ -4023,6 +4102,7 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
         }); break;
       case 'doc-tab':
         docTab = el.dataset.key; setPref('docTab', docTab); qFilter = ''; attFilter = ''; vFilter = ''; render(); window.scrollTo(0, 0); break;
+      case 'doctor-history': openVisitHistory(id, 3); break;
       case 'doctor-visits':
         docTab = 'visits'; setPref('docTab', docTab); vFilter = id; showAllPast = false; setView('doctor'); break;
       case 'visit-questions':
@@ -4186,7 +4266,7 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
   // Volania sa radia za sebou, aby sa rušenie a plánovanie neprekrývalo.
   var nativeChain = Promise.resolve();
   function scheduleNative() {
-    if (!LN) return Promise.resolve();
+    if (!LN) { clearDoneWeb(); return Promise.resolve(); }
     if (pendingNotif && profile) {
       var pe = pendingNotif, ppid = pe.notification.extra.pid;
       // Akcia pre iný profil sa vybaví hneď; pre aktívny až keď je odomknutý.
@@ -4262,9 +4342,31 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
           ] }] }).catch(function () {});
         }).then(function () { return cancelNative(src.keep); }).then(function () {
           return list.length ? LN.schedule({ notifications: list }) : null;
-        }).then(function () { setPref('remindUntil', until || ''); });
+        }).then(function () { setPref('remindUntil', until || ''); return clearDoneDoses(src, list, tod); });
       });
     }).catch(function () { /* bez oprávnenia sa nič neplánuje */ });
+  }
+  // Zobrazené pripomienky dávok, ktoré sú už označené ako užité alebo vynechané (v appke, inom profile
+  // či z notifikácie), sa zmažú z lišty. Zobrazená notifikácia nemá v systéme vlastné údaje, preto si appka
+  // pamätá, ktoré ID patrí ktorej dávke (pid|dátum|kľúč), a starne to po 3 dňoch.
+  function clearDoneDoses(src, list, tod) {
+    var map = getPref('doseNotif') || {}, from = HC.addDays(tod, -3);
+    list.forEach(function (n) {
+      if (n.extra && n.extra.kind === 'dose') map[n.id] = n.extra.pid + '|' + n.extra.date + '|' + n.extra.key;
+    });
+    Object.keys(map).forEach(function (id) { if (map[id].split('|')[1] < from) delete map[id]; });
+    setPref('doseNotif', map);
+    return LN.getDeliveredNotifications().then(function (r) {
+      var gone = (r.notifications || []).filter(function (n) {
+        var ref = map[n.id];
+        if (!ref) return false;
+        var p = ref.split('|'), date = p[1], key = p.slice(2).join('|');
+        var S = src.list.filter(function (s) { return s.pid === p[0]; })[0];
+        if (!S) return false;
+        return !!HC.doseStatus((S.st.taken[date] && S.st.taken[date][key]) || null);
+      }).map(function (n) { return { id: n.id }; });
+      return gone.length ? LN.removeDeliveredNotifications({ notifications: gone }) : null;
+    }).catch(function () {});
   }
 
   // Ťuknutie na notifikáciu alebo na jej tlačidlo (Užité / Odložiť). Pri zamknutom profile počká na odomknutie.
@@ -4335,6 +4437,20 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
     }
     try { new Notification(title, opts); } catch (e) { /* bez notifikácií */ }
   }
+  // Webová verzia: zatvorí zobrazené pripomienky dávok aktívneho profilu, ktoré sú už užité alebo vynechané.
+  function clearDoneWeb() {
+    if (!profile || !('serviceWorker' in navigator) || !('Notification' in window) || Notification.permission !== 'granted') return;
+    var pid = profile.id, st = state;
+    navigator.serviceWorker.getRegistration().then(function (reg) {
+      return reg ? reg.getNotifications() : [];
+    }).then(function (list) {
+      list.forEach(function (n) {
+        var x = n.data;
+        if (!x || x.kind !== 'dose' || x.pid !== pid) return;
+        if (HC.doseStatus((st.taken[x.date] && st.taken[x.date][x.key]) || null)) n.close();
+      });
+    }).catch(function () {});
+  }
   // Kontroluje dávky od poslednej kontroly (nie len presnú minútu), aby sa tik časovača nedal preskočiť.
   function checkReminders() {
     if (NATIVE) return; // v natívnej appke pripomienky plánuje systém (scheduleNative)
@@ -4344,10 +4460,10 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
     var prev = lastCheckTime;
     lastCheckTime = now;
     if (!('Notification' in window) || Notification.permission !== 'granted') return;
-    function fire(k, title, body) {
+    function fire(k, title, body, data) {
       if (notified[k]) return;
       notified[k] = true;
-      showReminder(title, { body: body, tag: k, icon: 'icons/icon-192.png' });
+      showReminder(title, { body: body, tag: k, icon: 'icons/icon-192.png', data: data || null });
     }
     reminderSources().then(function (src) {
       src.list.forEach(function (S) {
@@ -4362,7 +4478,7 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
         HC.medDosesOn(st.meds, st.taken, tod).forEach(function (dd) {
           if (dd.status || dd.remindersOff) return;
           var rt = HC.reminderTime(dd, st.snoozes, tod);
-          if (rt > prev && rt <= now) fire(pfx + dd.key + '|' + rt, remTitle(S, t('reminderTitle')), dd.name + (dd.dose ? ' – ' + dd.dose : '') + ' (' + rt + ')');
+          if (rt > prev && rt <= now) fire(pfx + dd.key + '|' + rt, remTitle(S, t('reminderTitle')), dd.name + (dd.dose ? ' – ' + dd.dose : '') + ' (' + rt + ')', { kind: 'dose', pid: S.pid, date: tod, key: dd.key });
         });
       });
     }).catch(function () {});

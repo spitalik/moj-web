@@ -792,5 +792,19 @@ HCI18N.add('de', {
   histDay_bad: "nichts genommen",
   histDay_prn: "bei Bedarf genommen",
   histEmpty: "In diesem Zeitraum gibt es keine Dosen.",
-  histNote: "Die angezeigte Zeit ist die geplante Einnahmezeit."
+  histNote: "Die angezeigte Zeit ist die geplante Einnahmezeit.",
+  vhistRange_1: "1 Jahr",
+  vhistRange_3: "3 Jahre",
+  vhistRange_all: "Alle",
+  vhistCount: "Besuche",
+  vhistLast: "Letzter",
+  vhistNext: "Nächster",
+  vhistRecommended: "empfohlen",
+  vhistGap: "Durchschnittlicher Abstand",
+  vhistGapMonths: "{n} Mon.",
+  vhistLegendOne: "1 Besuch",
+  vhistLegendMore: "mehrere Besuche",
+  vhistPlanned: "geplant",
+  vhistEmpty: "In diesem Zeitraum gibt es keine Besuche.",
+  vhistNoText: "ohne Grund und Diagnose"
 });

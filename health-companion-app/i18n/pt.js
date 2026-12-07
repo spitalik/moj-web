@@ -792,5 +792,19 @@ HCI18N.add('pt', {
   histDay_bad: "nada tomado",
   histDay_prn: "tomado quando necessário",
   histEmpty: "Não há doses neste período.",
-  histNote: "A hora indicada é a hora prevista da dose."
+  histNote: "A hora indicada é a hora prevista da dose.",
+  vhistRange_1: "1 ano",
+  vhistRange_3: "3 anos",
+  vhistRange_all: "Tudo",
+  vhistCount: "Consultas",
+  vhistLast: "Última",
+  vhistNext: "Próxima",
+  vhistRecommended: "recomendada",
+  vhistGap: "Intervalo médio",
+  vhistGapMonths: "{n} meses",
+  vhistLegendOne: "1 consulta",
+  vhistLegendMore: "várias consultas",
+  vhistPlanned: "planeada",
+  vhistEmpty: "Não há consultas neste período.",
+  vhistNoText: "sem motivo nem diagnóstico"
 });

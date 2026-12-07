@@ -570,6 +570,36 @@
     return out;
   }
 
+  // História návštev (jedného lekára): zoznam od najnovšej, počet minulých, posledná, najbližšia
+  // (plánovaná návšteva, inak odporúčaný termín z poľa nextVisit), priemerný odstup v dňoch a počty po mesiacoch.
+  function visitHistory(visits, todayIso) {
+    function key(v) { return v.date + ' ' + (v.time || ''); }
+    var all = (visits || []).filter(function (v) { return v && parseISO(v.date); })
+      .sort(function (a, b) { return key(a) < key(b) ? 1 : key(a) > key(b) ? -1 : 0; });
+    var past = all.filter(function (v) { return v.date < todayIso; });
+    var planned = all.filter(function (v) { return v.date >= todayIso; });
+    var next = planned.length ? planned[planned.length - 1].date : null, nextKind = next ? 'planned' : null;
+    if (!next) {
+      all.forEach(function (v) {
+        if (v.nextVisit && parseISO(v.nextVisit) && v.nextVisit >= todayIso && (!next || v.nextVisit < next)) next = v.nextVisit;
+      });
+      if (next) nextKind = 'recommended';
+    }
+    var days = [];
+    past.forEach(function (v) { if (days.indexOf(v.date) < 0) days.push(v.date); });
+    days.sort();
+    var gaps = [];
+    for (var i = 1; i < days.length; i++) gaps.push(daysBetween(days[i - 1], days[i]));
+    var months = {};
+    all.forEach(function (v) { var m = v.date.slice(0, 7); months[m] = (months[m] || 0) + 1; });
+    return {
+      list: all, past: past.length, planned: planned.length, last: past.length ? past[0].date : null,
+      next: next, nextKind: nextKind,
+      avgGap: gaps.length ? Math.round(gaps.reduce(function (a, b) { return a + b; }, 0) / gaps.length) : null,
+      months: months
+    };
+  }
+
   // Užitia lieku podľa potreby v intervale (najnovšie prvé).
   function prnUses(state, medId, fromIso, toIso) {
     return (state.prnLog || []).filter(function (u) {
@@ -834,7 +864,7 @@
     vaccinationStatus: vaccinationStatus,
     MEASURE_TYPES: MEASURE_TYPES, measurementSeries: measurementSeries, measurementsCSV: measurementsCSV,
     splitContact: splitContact, telHref: telHref, niceTicks: niceTicks,
-    averageSameTime: averageSameTime, pulseSeries: pulseSeries, isPrn: isPrn, medScheduledOn: medScheduledOn, dosesPerDay: dosesPerDay, prnUses: prnUses, medHistory: medHistory, weekdayIdx: weekdayIdx, LOW_STOCK_DAYS: LOW_STOCK_DAYS, measureDates: measureDates, chartRange: chartRange,
+    averageSameTime: averageSameTime, pulseSeries: pulseSeries, isPrn: isPrn, medScheduledOn: medScheduledOn, dosesPerDay: dosesPerDay, prnUses: prnUses, medHistory: medHistory, visitHistory: visitHistory, weekdayIdx: weekdayIdx, LOW_STOCK_DAYS: LOW_STOCK_DAYS, measureDates: measureDates, chartRange: chartRange,
     measureStats: measureStats, BP_CLASSES: BP_CLASSES, bpClass: bpClass, bpHighCount: bpHighCount, outsideCount: outsideCount,
     displayUnit: displayUnit, toDisplay: toDisplay, fromDisplay: fromDisplay, bmi: bmi, bmiClass: bmiClass, ageYears: ageYears, measureRemindersFor: measureRemindersFor,
     labStatus: labStatus, labNames: labNames, labSeries: labSeries,

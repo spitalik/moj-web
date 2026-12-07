@@ -792,5 +792,19 @@ HCI18N.add('tr', {
   histDay_bad: "hiç alınmadı",
   histDay_prn: "gerektiğinde alındı",
   histEmpty: "Bu dönemde doz yok.",
-  histNote: "Gösterilen saat planlanan doz saatidir."
+  histNote: "Gösterilen saat planlanan doz saatidir.",
+  vhistRange_1: "1 yıl",
+  vhistRange_3: "3 yıl",
+  vhistRange_all: "Tümü",
+  vhistCount: "Ziyaretler",
+  vhistLast: "Son",
+  vhistNext: "Sonraki",
+  vhistRecommended: "önerilen",
+  vhistGap: "Ortalama aralık",
+  vhistGapMonths: "{n} ay",
+  vhistLegendOne: "1 ziyaret",
+  vhistLegendMore: "birden fazla ziyaret",
+  vhistPlanned: "planlandı",
+  vhistEmpty: "Bu dönemde ziyaret yok.",
+  vhistNoText: "neden veya tanı yok"
 });

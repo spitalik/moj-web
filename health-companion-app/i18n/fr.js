@@ -792,5 +792,19 @@ HCI18N.add('fr', {
   histDay_bad: "rien pris",
   histDay_prn: "pris si besoin",
   histEmpty: "Aucune dose sur cette période.",
-  histNote: "L'heure indiquée est l'heure prévue de la prise."
+  histNote: "L'heure indiquée est l'heure prévue de la prise.",
+  vhistRange_1: "1 an",
+  vhistRange_3: "3 ans",
+  vhistRange_all: "Tout",
+  vhistCount: "Consultations",
+  vhistLast: "Dernière",
+  vhistNext: "Prochaine",
+  vhistRecommended: "recommandée",
+  vhistGap: "Intervalle moyen",
+  vhistGapMonths: "{n} mois",
+  vhistLegendOne: "1 consultation",
+  vhistLegendMore: "plusieurs consultations",
+  vhistPlanned: "prévue",
+  vhistEmpty: "Aucune consultation sur cette période.",
+  vhistNoText: "sans motif ni diagnostic"
 });

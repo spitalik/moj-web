@@ -792,5 +792,19 @@ HCI18N.add('sk', {
   histDay_bad: "nič neužité",
   histDay_prn: "užité podľa potreby",
   histEmpty: "V tomto období nie sú žiadne dávky.",
-  histNote: "Čas pri dávke je plánovaný čas užitia."
+  histNote: "Čas pri dávke je plánovaný čas užitia.",
+  vhistRange_1: "1 rok",
+  vhistRange_3: "3 roky",
+  vhistRange_all: "Všetko",
+  vhistCount: "Návštevy",
+  vhistLast: "Posledná",
+  vhistNext: "Najbližšia",
+  vhistRecommended: "odporúčaná",
+  vhistGap: "Priemerný odstup",
+  vhistGapMonths: "{n} mes.",
+  vhistLegendOne: "1 návšteva",
+  vhistLegendMore: "viac návštev",
+  vhistPlanned: "plánovaná",
+  vhistEmpty: "V tomto období nie sú žiadne návštevy.",
+  vhistNoText: "bez dôvodu a diagnózy"
 });

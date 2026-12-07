@@ -792,5 +792,19 @@ HCI18N.add('ko', {
   histDay_bad: "복용 안 함",
   histDay_prn: "필요 시 복용",
   histEmpty: "이 기간에는 복용 기록이 없습니다.",
-  histNote: "표시된 시간은 예정된 복용 시간입니다."
+  histNote: "표시된 시간은 예정된 복용 시간입니다.",
+  vhistRange_1: "1년",
+  vhistRange_3: "3년",
+  vhistRange_all: "전체",
+  vhistCount: "방문",
+  vhistLast: "최근",
+  vhistNext: "다음",
+  vhistRecommended: "권장",
+  vhistGap: "평균 간격",
+  vhistGapMonths: "{n}개월",
+  vhistLegendOne: "1회 방문",
+  vhistLegendMore: "여러 번 방문",
+  vhistPlanned: "예정",
+  vhistEmpty: "이 기간에는 방문이 없습니다.",
+  vhistNoText: "사유 및 진단 없음"
 });
