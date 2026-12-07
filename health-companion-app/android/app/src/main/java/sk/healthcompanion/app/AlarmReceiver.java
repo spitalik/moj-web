@@ -13,6 +13,8 @@ public class AlarmReceiver extends BroadcastReceiver {
     static final String ACTION_TAKEN = "sk.healthcompanion.app.ALARM_TAKEN";
     static final String ACTION_SNOOZE = "sk.healthcompanion.app.ALARM_SNOOZE";
     static final String ACTION_DISMISS = "sk.healthcompanion.app.ALARM_DISMISS";
+    /** Budík s "open": true (napr. návšteva lekára): prvé tlačidlo otvorí appku na danej položke (cez AlarmActivity). */
+    static final String ACTION_OPEN = "sk.healthcompanion.app.ALARM_OPEN";
 
     @Override
     public void onReceive(Context c, Intent intent) {
@@ -39,10 +41,10 @@ public class AlarmReceiver extends BroadcastReceiver {
         AlarmService.stop(c);
         JSONObject a;
         try { a = new JSONObject(json); } catch (Exception e) { return; }
-        if (ACTION_TAKEN.equals(act)) {
+        if (ACTION_TAKEN.equals(act) || ACTION_OPEN.equals(act)) {
             try {
                 JSONObject q = new JSONObject();
-                q.put("action", "taken");
+                q.put("action", ACTION_OPEN.equals(act) ? "open" : "taken");
                 q.put("extra", a.optJSONObject("extra"));
                 q.put("at", System.currentTimeMillis());
                 AlarmStore.pushAction(c, q);

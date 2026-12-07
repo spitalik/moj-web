@@ -13,7 +13,7 @@ import org.json.JSONObject;
 /**
  * Budíky k liekom: zoznam naplánovaných budíkov (aby sa dali zrušiť a obnoviť po reštarte)
  * a fronta akcií z budíka (Užité), ktoré si appka vyzdvihne pri ďalšom otvorení.
- * Budík (JSON): id, at (ms), pid, time, title, body, snoozeMin, lTaken, lSnooze, lDismiss, extra {kind, date, key, pid}.
+ * Budík (JSON): id, at (ms), pid, time, title, body, snoozeMin, lTaken, lSnooze, lDismiss, open (prvé tlačidlo otvorí appku), extra {kind, date, key, pid | kind visit, visitId}.
  */
 final class AlarmStore {
     static final String PREFS = "hc_alarms";

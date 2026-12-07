@@ -1,6 +1,6 @@
 /* Service worker Spitalik Health: offline režim a inštalovateľnosť.
    Pri zmene súborov zvýš verziu CACHE, inak si používatelia načítajú starú verziu. */
-const CACHE = 'health-companion-223d358e';
+const CACHE = 'health-companion-a0ebd00f';
 const ASSETS = [
   './',
   './index.html',
@@ -40,13 +40,16 @@ self.addEventListener('activate', e => {
   );
 });
 
-// Klik na upozornenie otvorí appku (alebo ju zaostrí, ak už beží).
+// Klik na upozornenie otvorí appku (alebo ju zaostrí, ak už beží) a odovzdá jej, čoho sa upozornenie týka
+// (napr. konkrétna návšteva lekára): otvorenému oknu správou, novému oknu cez #hcn=.
 self.addEventListener('notificationclick', e => {
   e.notification.close();
+  const data = e.notification.data || null;
   e.waitUntil(
     self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(list => {
       const win = list.find(w => 'focus' in w);
-      return win ? win.focus() : self.clients.openWindow('./');
+      if (win) { if (data) win.postMessage({ hcNotif: data }); return win.focus(); }
+      return self.clients.openWindow(data ? './#hcn=' + encodeURIComponent(JSON.stringify(data)) : './');
     })
   );
 });

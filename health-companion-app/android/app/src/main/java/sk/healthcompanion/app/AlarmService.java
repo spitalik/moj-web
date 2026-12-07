@@ -101,7 +101,8 @@ public class AlarmService extends Service {
                 // Zvuk aj vibrácie púšťa služba, kanál je bez zvuku.
                 .setFullScreenIntent(fullPi, true)
                 .setContentIntent(fullPi)
-                .addAction(0, a.optString("lTaken", "Taken"), actionPi(AlarmReceiver.ACTION_TAKEN, json, 11))
+                .addAction(0, a.optString("lTaken", "Taken"), a.optBoolean("open")
+                        ? AlarmActivity.openPi(this, json, 11) : actionPi(AlarmReceiver.ACTION_TAKEN, json, 11))
                 .addAction(0, a.optString("lSnooze", "Snooze"), actionPi(AlarmReceiver.ACTION_SNOOZE, json, 12))
                 .addAction(0, a.optString("lDismiss", "Stop"), actionPi(AlarmReceiver.ACTION_DISMISS, json, 13))
                 .build();
@@ -180,7 +181,9 @@ public class AlarmService extends Service {
         try {
             JSONObject a = new JSONObject(json);
             Intent open = new Intent(this, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-            PendingIntent pi = PendingIntent.getActivity(this, 3, open, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+            // Budík k návšteve: klepnutie otvorí appku priamo na návšteve.
+            PendingIntent pi = a.optBoolean("open") ? AlarmActivity.openPi(this, json, 3)
+                    : PendingIntent.getActivity(this, 3, open, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
             Notification n = new NotificationCompat.Builder(this, CHANNEL_MISSED)
                     .setSmallIcon(R.drawable.ic_stat_alarm)
                     .setContentTitle(a.optString("title", "Spitalik Health"))

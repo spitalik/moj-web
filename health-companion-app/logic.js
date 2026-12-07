@@ -629,9 +629,28 @@
       (s.severity >= 1 && s.severity <= 10 ? null : T('errSeverity'));
   }
 
+  // Pripomienky návštevy: deň vopred o remDay (predvolene 18:00, '' = vypnuté) a remBefore minút pred časom
+  // návštevy (predvolene 120, 0 = vypnuté; bez času návštevy v jej deň o 7:30). remAlarm = tá druhá zvoní ako budík.
+  var VISIT_REM_DAY = '18:00', VISIT_REM_BEFORE = 120, VISIT_REM_NOTIME = '07:30';
+  var VISIT_REM_OPTIONS = [0, 15, 30, 60, 120, 180, 240, 360];
+  function visitRemindersOn(v, day) {
+    var out = [];
+    if (!v || !parseISO(v.date)) return out;
+    var remDay = v.remDay == null ? VISIT_REM_DAY : v.remDay;
+    if (remDay && isValidTime(remDay) && v.date === addDays(day, 1)) out.push({ key: 'visit1|' + v.id, time: remDay, kind: 'day', alarm: false });
+    var mins = v.remBefore == null || v.remBefore === '' ? VISIT_REM_BEFORE : +v.remBefore;
+    if (!(mins > 0)) return out;
+    if (v.time && isValidTime(v.time)) {
+      var p = v.time.split(':'), tot = +p[0] * 60 + +p[1] - mins;
+      if (addDays(v.date, Math.floor(tot / 1440)) === day) out.push({ key: 'visit2|' + v.id, time: addMinutes(v.time, -mins), kind: 'before', alarm: !!v.remAlarm });
+    } else if (v.date === day) out.push({ key: 'visit0|' + v.id, time: VISIT_REM_NOTIME, kind: 'today', alarm: !!v.remAlarm });
+    return out;
+  }
+
   function validateVisit(v) {
     return (parseISO(v.date) ? null : T('errVisitDate')) ||
       (v.time && !isValidTime(v.time) ? T('errTime') : null) ||
+      (v.remDay && !isValidTime(v.remDay) ? T('errTime') : null) ||
       (v.nextVisit && !parseISO(v.nextVisit) ? T('errNextVisit') : null) ||
       (v.nextVisitTime && !isValidTime(v.nextVisitTime) ? T('errTime') : null) ||
       (requireText(v.doctor || v.specialty, T('labelDoctorOrSpecialty')));
@@ -869,7 +888,7 @@
     measureStats: measureStats, BP_CLASSES: BP_CLASSES, bpClass: bpClass, bpHighCount: bpHighCount, outsideCount: outsideCount,
     displayUnit: displayUnit, toDisplay: toDisplay, fromDisplay: fromDisplay, bmi: bmi, bmiClass: bmiClass, ageYears: ageYears, measureRemindersFor: measureRemindersFor,
     labStatus: labStatus, labNames: labNames, labSeries: labSeries,
-    validateMed: validateMed, validateSymptom: validateSymptom, validateVisit: validateVisit, validateCheckup: validateCheckup,
+    validateMed: validateMed, validateSymptom: validateSymptom, validateVisit: validateVisit, visitRemindersOn: visitRemindersOn, VISIT_REM_OPTIONS: VISIT_REM_OPTIONS, VISIT_REM_DAY: VISIT_REM_DAY, VISIT_REM_BEFORE: VISIT_REM_BEFORE, validateCheckup: validateCheckup,
     validateMeasurement: validateMeasurement, validateLab: validateLab, validateVaccination: validateVaccination,
     validateContact: validateContact, validateFile: validateFile, MAX_ATTACHMENT_BYTES: MAX_ATTACHMENT_BYTES,
     openQuestionsFor: openQuestionsFor, questionsText: questionsText, prepSummary: prepSummary,

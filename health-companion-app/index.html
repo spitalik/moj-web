@@ -1172,6 +1172,17 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
       inner + '<span class="go">' + right + icon('chevron') + '</span></div>';
   }
   // Ďalšia návšteva už bola založená ako samostatná návšteva (a tá ešte existuje).
+  function remDurLabel(n) { return !n ? t('remOff') : n < 60 ? t('remMin', { n: n }) : t('remHours', { n: n / 60 }); }
+  // Riadok na karte plánovanej návštevy: kedy príde pripomienka a či zvoní budík.
+  function visitRemLine(v) {
+    var day = v.remDay == null ? HC.VISIT_REM_DAY : v.remDay;
+    var mins = v.remBefore == null || v.remBefore === '' ? HC.VISIT_REM_BEFORE : +v.remBefore;
+    var parts = [];
+    if (day) parts.push(t('remCardDay', { time: day }));
+    if (mins > 0) parts.push(v.time ? t('remCardBefore', { d: remDurLabel(mins) }) : t('remCardToday', { time: '07:30' }));
+    var alarm = mins > 0 && v.remAlarm && HCAlarm;
+    return '<div class="muted small alarm-line">' + icon(alarm ? 'alarm' : 'bell') + ' ' + esc(parts.length ? parts.join(' · ') + (alarm ? ' · ' + t('remCardAlarm') : '') : t('remCardNone')) + '</div>';
+  }
   function nextVisitCreated(v) { return !!(v.nextVisitId && findBy(state.visits, v.nextVisitId)); }
   function nextVisitText(v) { return fmtDate(v.nextVisit) + (v.nextVisitTime ? ' ' + v.nextVisitTime : ''); }
   function createVisitBtn(v) {
@@ -2296,7 +2307,7 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
     var info = '<div class="info"><strong>' + esc(v.doctor || v.specialty) + '</strong>' + (v.specialty && v.doctor ? ' <span class="muted">(' + esc(v.specialty) + ')</span>' : '') +
       '<div class="muted">' + fmtDate(v.date) + (v.time ? ' · ' + esc(v.time) : '') + (!open && (v.diagnosis || v.reason) ? ' · ' + esc(v.diagnosis || v.reason) : '') + '</div></div>';
     var head = planned
-      ? '<div class="row">' + info + '</div>'
+      ? '<div class="row">' + info + '</div>' + visitRemLine(v)
       : '<div class="row link fold' + (open ? ' open' : '') + '" data-act="toggle-visit" data-id="' + esc(v.id) + '" role="button" tabindex="0" aria-expanded="' + open + '">' +
         info + '<span class="go">' + icon('chevron') + '</span></div>';
     var body = !open ? '' :
@@ -2583,20 +2594,25 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
         { name: 'date', label: t('fVisitDate'), type: 'date', required: true },
         { name: 'time', label: t('fVisitTime'), type: 'time' },
         { name: 'contactId', label: t('fVisitDoctor'), type: 'select', options: options },
+        { name: 'remDay', label: t('fRemDay'), type: 'time' },
+        { name: 'remBefore', label: t('fRemBefore'), type: 'select', options: HC.VISIT_REM_OPTIONS.map(function (n) { return { value: String(n), label: remDurLabel(n) }; }) },
+        HCAlarm ? { name: 'remAlarm', label: t('fRemAlarm'), type: 'checkbox' } : { name: '_ra', type: 'note', label: t('remAlarmAppOnly') },
+        { name: '_rn', type: 'note', label: t('remVisitNote') },
         { name: 'reason', label: t('fReason'), type: 'textarea' },
         { name: 'diagnosis', label: t('fDiagnosis'), type: 'textarea' },
         { name: 'prescriptions', label: t('fPrescriptions'), type: 'textarea' },
         { name: 'nextVisit', label: t('fNextVisit'), type: 'date' },
         { name: 'nextVisitTime', label: t('fNextVisitTime'), type: 'time' },
         { name: 'notes', label: t('fNotesGeneric'), type: 'textarea' }
-      ], Object.assign({}, base, { contactId: cur || '' }),
+      ], Object.assign({ remDay: HC.VISIT_REM_DAY, remBefore: HC.VISIT_REM_BEFORE, remAlarm: !isEdit }, base, { contactId: cur || '' }),
       function (v) {
         if (!v.contactId || v.contactId === '__new') return t('errPickDoctor');
         var c = v.contactId === '__keep' ? null : findBy(state.contacts, v.contactId);
         var obj = {
           date: v.date, time: v.time || '', contactId: c ? c.id : null,
           doctor: c ? c.name : v0.doctor, specialty: c ? (c.specialty || '') : v0.specialty,
-          reason: v.reason, diagnosis: v.diagnosis, prescriptions: v.prescriptions, nextVisit: v.nextVisit || null, nextVisitTime: v.nextVisit ? (v.nextVisitTime || '') : '', notes: v.notes
+          reason: v.reason, diagnosis: v.diagnosis, prescriptions: v.prescriptions, nextVisit: v.nextVisit || null, nextVisitTime: v.nextVisit ? (v.nextVisitTime || '') : '', notes: v.notes,
+          remDay: v.remDay || '', remBefore: +v.remBefore || 0, remAlarm: !!v.remAlarm && +v.remBefore > 0
         };
         var err = HC.validateVisit(obj);
         if (err) return err;
@@ -2604,6 +2620,7 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
           if (isEdit) Object.assign(v0, obj);
           else state.visits.push(Object.assign({ id: HC.newId() }, obj));
         });
+        if (obj.remAlarm && HCAlarm) checkAlarmPerms();
         return null;
       });
       visitCtx = { v0: v0 };
@@ -4370,19 +4387,18 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
   var HCAlarm = capPlugin('HcAlarm');
   var channelReady = false;
 
-  // Ďalšie pripomienky pre deň „day“: návštevy (deň vopred 18:00 a 2 h pred), prehliadky a očkovania
+  // Ďalšie pripomienky pre deň „day“: návštevy (podľa nastavenia návštevy, HC.visitRemindersOn), prehliadky a očkovania
   // (3 dni vopred a v deň termínu o 9:00) a dochádzajúce lieky (raz, o 9:00). view = kam otvoriť appku.
   function extraReminders(st, day, tod) {
     var out = [];
     st.visits.forEach(function (v) {
       var name = v.doctor || v.specialty || v.reason || '';
-      if (v.date === HC.addDays(day, 1)) out.push({ key: 'visit1|' + v.id, time: '18:00', title: t('remVisitTitle'), body: t('remVisitTomorrow', { name: name }) + (v.time ? ' (' + v.time + ')' : ''), view: 'doctor' });
-      if (v.date === day) {
-        if (v.time) {
-          var at = HC.addMinutes(v.time, -120);
-          if (at < v.time) out.push({ key: 'visit2|' + v.id, time: at, title: t('remVisitTitle'), body: t('remVisitSoon', { name: name }) + ' (' + v.time + ')', view: 'doctor' });
-        } else out.push({ key: 'visit0|' + v.id, time: '07:30', title: t('remVisitTitle'), body: t('remVisitToday', { name: name }), view: 'doctor' });
-      }
+      HC.visitRemindersOn(v, day).forEach(function (r) {
+        var body = r.kind === 'today' ? t('remVisitToday', { name: name })
+          : v.date !== day ? t('remVisitTomorrow', { name: name }) + (v.time ? ' (' + v.time + ')' : '')
+          : t('remVisitSoon', { name: name, time: v.time });
+        out.push({ key: r.key, time: r.time, title: t('remVisitTitle'), body: body, view: 'doctor', visitId: v.id, alarm: r.alarm, showTime: v.time || r.time });
+      });
     });
     function due(k, name, date) {
       if (!date) return;
@@ -4451,12 +4467,12 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
   // Volania sa radia za sebou, aby sa rušenie a plánovanie neprekrývalo.
   var nativeChain = Promise.resolve();
   function scheduleNative() {
-    if (!LN) { clearDoneWeb(); return Promise.resolve(); }
     if (pendingNotif && profile) {
       var pe = pendingNotif, ppid = pe.notification.extra.pid;
       // Akcia pre iný profil sa vybaví hneď; pre aktívny až keď je odomknutý.
       if ((ppid && ppid !== profile.id) || !(profile.encrypted && !encKey)) { pendingNotif = null; setTimeout(function () { onNotifAction(pe); }, 0); }
     }
+    if (!LN) { clearDoneWeb(); return Promise.resolve(); }
     if (HCAlarm && profile) {
       HCAlarm.takeActions().then(function (r) {
         (r.actions || []).forEach(function (a) {
@@ -4559,8 +4575,18 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
           extraReminders(st, day, tod).forEach(function (r) {
             var at = new Date(day + 'T' + r.time + ':00');
             if (at <= now) return;
+            var ex = r.visitId ? { kind: 'visit', visitId: r.visitId, view: r.view, pid: pid } : { kind: 'open', view: r.view, pid: pid };
+            if (r.alarm && HCAlarm) {
+              alarms.push({
+                id: alarmId(pid, day, r.key), at: at.getTime(), pid: pid, time: r.showTime || r.time,
+                title: remTitle(S, r.title), body: r.body, snoozeMin: HC.SNOOZE_MINUTES, open: true,
+                lTaken: t('alarmOpenVisit'), lSnooze: t('notifSnooze', { n: HC.SNOOZE_MINUTES }), lDismiss: t('alarmStop'),
+                extra: ex
+              });
+              return;
+            }
             add({ id: nativeId(pid + '|' + day + '|' + r.key), title: remTitle(S, r.title), body: r.body,
-              extra: { kind: 'open', view: r.view, pid: pid }, schedule: { at: at, allowWhileIdle: true } });
+              extra: ex, schedule: { at: at, allowWhileIdle: true } });
           });
           var mr = st.settings.measureRemind;
           HC.measureRemindersFor(mr, st.measurements, day).forEach(function (rt) {
@@ -4642,6 +4668,10 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
     if (x.pid && x.pid !== profile.id) { notifOtherProfile(ev); return; }
     if (profile.encrypted && !encKey) { pendingNotif = ev; return; }
     pendingNotif = null;
+    if (x.kind === 'visit') {
+      if (findBy(state.visits, x.visitId)) handleAct('open-visit', x.visitId); else setView('doctor');
+      return;
+    }
     if (x.kind === 'dose') {
       view = 'today';
       if (ev.actionId === 'taken') {
@@ -4668,6 +4698,18 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
     }).catch(function () {});
   }
   if (LN) LN.addListener('localNotificationActionPerformed', onNotifAction);
+  // Web: klik na upozornenie pošle service worker otvorenému oknu správu, nové okno dostane údaje v #hcn=.
+  (function () {
+    var m = /[#&]hcn=([^&]+)/.exec(location.hash);
+    if (m) {
+      try { var x = JSON.parse(decodeURIComponent(m[1])); if (x && typeof x === 'object') pendingNotif = { notification: { extra: x } }; } catch (e) {}
+      history.replaceState(null, '', location.pathname + location.search);
+    }
+    if ('serviceWorker' in navigator) navigator.serviceWorker.addEventListener('message', function (e) {
+      var x = e.data && e.data.hcNotif;
+      if (x && typeof x === 'object') onNotifAction({ notification: { extra: x } });
+    });
+  })();
 
   // Tlačidlo Späť na Androide: zatvorí okno, potom sa vráti na Dnes, až potom ukončí appku.
   (function () {
@@ -4733,7 +4775,7 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
           if (rt > prev && rt <= now) fire(pfx + 'measure|' + rt, remTitle(S, t('mRemindTitle')), t('mRemindBody', { type: measureLabel(mr.type) }) + ' (' + rt + ')');
         });
         extraReminders(st, tod, tod).forEach(function (r) {
-          if (r.time > prev && r.time <= now) fire(pfx + r.key, remTitle(S, r.title), r.body);
+          if (r.time > prev && r.time <= now) fire(pfx + r.key, remTitle(S, r.title), r.body, r.visitId ? { kind: 'visit', visitId: r.visitId, pid: S.pid } : { kind: 'open', view: r.view, pid: S.pid });
         });
         HC.medDosesOn(st.meds, st.taken, tod).forEach(function (dd) {
           if (dd.status || dd.remindersOff) return;

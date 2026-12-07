@@ -37,6 +37,17 @@ test('medDosesOn: budík len pri zvolených časoch', () => {
   assert.strictEqual(HC.medDosesOn([{ id: 'o', name: 'Starý', times: ['09:00'] }], {}, '2026-12-07')[0].alarm, false);
 });
 
+test('visitRemindersOn: deň vopred, pred časom, bez času, cez polnoc', () => {
+  const f = (v, d) => HC.visitRemindersOn(Object.assign({ id: 'v' }, v), d).map(r => r.kind + '@' + r.time + (r.alarm ? '!' : ''));
+  assert.deepStrictEqual(f({ date: '2026-12-08', time: '10:00' }, '2026-12-07'), ['day@18:00']);
+  assert.deepStrictEqual(f({ date: '2026-12-08', time: '10:00' }, '2026-12-08'), ['before@08:00']);
+  assert.deepStrictEqual(f({ date: '2026-12-08', time: '10:00', remDay: '', remBefore: 30, remAlarm: true }, '2026-12-08'), ['before@09:30!']);
+  assert.deepStrictEqual(f({ date: '2026-12-08', time: '10:00', remDay: '20:15', remBefore: 0 }, '2026-12-07'), ['day@20:15']);
+  assert.deepStrictEqual(f({ date: '2026-12-08' }, '2026-12-08'), ['today@07:30']);
+  assert.deepStrictEqual(f({ date: '2026-12-08', time: '01:00' }, '2026-12-07'), ['day@18:00', 'before@23:00']);
+  assert.deepStrictEqual(f({ date: '2026-12-08', time: '01:00' }, '2026-12-08'), []);
+});
+
 test('visitHistory: posledná, najbližšia, odstup a mesiace', () => {
   const v = [
     { id: 'a', date: '2026-01-10', nextVisit: '2026-09-01' }, { id: 'b', date: '2026-04-10', time: '09:00' },

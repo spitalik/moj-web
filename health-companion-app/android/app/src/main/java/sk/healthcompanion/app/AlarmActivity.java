@@ -1,6 +1,9 @@
 package sk.healthcompanion.app;
 
 import android.app.Activity;
+import android.app.PendingIntent;
+import android.content.Context;
+import android.content.Intent;
 import android.graphics.Color;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
@@ -23,6 +26,13 @@ public class AlarmActivity extends Activity {
     private static WeakReference<AlarmActivity> shown = new WeakReference<>(null);
     private String json;
 
+    /** Tlačidlo/klepnutie „Zobraziť“ z notifikácie: cez túto obrazovku (aktivita smie otvoriť appku). */
+    static PendingIntent openPi(Context c, String json, int req) {
+        Intent i = new Intent(c, AlarmActivity.class).putExtra("alarm", json).putExtra("doAction", AlarmReceiver.ACTION_OPEN)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        return PendingIntent.getActivity(c, req, i, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+    }
+
     static void closeAll() {
         AlarmActivity a = shown.get();
         if (a != null) a.runOnUiThread(a::finish);
@@ -40,6 +50,7 @@ public class AlarmActivity extends Activity {
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         shown = new WeakReference<>(this);
         json = getIntent().getStringExtra("alarm");
+        if (json != null && getIntent().getStringExtra("doAction") != null) { act(getIntent().getStringExtra("doAction")); return; }
         // Priamo otvorená obrazovka môže predbehnúť štart služby, preto sa pri nej nečaká na AlarmService.current.
         if (json == null || (AlarmService.current == null && !getIntent().getBooleanExtra("direct", false))) { finish(); return; }
         build();
@@ -93,8 +104,9 @@ public class AlarmActivity extends Activity {
         body.setPadding(0, 0, 0, dp(40));
         root.addView(body);
 
+        boolean open = a.optBoolean("open");
         root.addView(button(a.optString("lTaken", "Taken"), Color.parseColor("#2E9E6A"), Color.WHITE,
-                v -> act(AlarmReceiver.ACTION_TAKEN)));
+                v -> act(open ? AlarmReceiver.ACTION_OPEN : AlarmReceiver.ACTION_TAKEN)));
         root.addView(button(a.optString("lSnooze", "Snooze"), Color.parseColor("#2B5670"), Color.WHITE,
                 v -> act(AlarmReceiver.ACTION_SNOOZE)));
         root.addView(button(a.optString("lDismiss", "Stop"), Color.parseColor("#3A3F44"), Color.WHITE,
@@ -104,7 +116,20 @@ public class AlarmActivity extends Activity {
 
     private void act(String action) {
         AlarmReceiver.handle(getApplicationContext(), action, json);
+        if (AlarmReceiver.ACTION_OPEN.equals(action)) {
+            try {
+                startActivity(new Intent(this, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+            } catch (Exception ignored) {}
+        }
         finish();
+    }
+
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        String act = intent.getStringExtra("doAction");
+        String j = intent.getStringExtra("alarm");
+        if (act != null && j != null) { json = j; act(act); }
     }
 
     @Override
