@@ -30,6 +30,13 @@ test('mensesStats: priemerný cyklus, dĺžka a ďalšia menzes', () => {
   assert.strictEqual(st.regular, true);
 });
 
+test('medDosesOn: budík len pri zvolených časoch', () => {
+  const m = [{ id: 'n', name: 'Noc', times: ['02:00', '08:00'], alarms: ['02:00'], startDate: '2026-01-01' }];
+  const d = HC.medDosesOn(m, {}, '2026-12-07');
+  assert.deepStrictEqual(d.map(x => x.time + ':' + x.alarm), ['02:00:true', '08:00:false']);
+  assert.strictEqual(HC.medDosesOn([{ id: 'o', name: 'Starý', times: ['09:00'] }], {}, '2026-12-07')[0].alarm, false);
+});
+
 test('visitHistory: posledná, najbližšia, odstup a mesiace', () => {
   const v = [
     { id: 'a', date: '2026-01-10', nextVisit: '2026-09-01' }, { id: 'b', date: '2026-04-10', time: '09:00' },

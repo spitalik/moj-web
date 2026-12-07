@@ -806,5 +806,13 @@ HCI18N.add('ko', {
   vhistLegendMore: "여러 번 방문",
   vhistPlanned: "예정",
   vhistEmpty: "이 기간에는 방문이 없습니다.",
-  vhistNoText: "사유 및 진단 없음"
+  vhistNoText: "사유 및 진단 없음",
+  alarmToggle: "알람",
+  alarmHint: "알람을 켠 시간에는 끄거나 복용 완료로 표시할 때까지 전체 화면으로 큰 알람이 울립니다(무음 모드에서도).",
+  alarmAppOnly: "알람(시간 옆 아이콘)은 Android 앱에서 작동합니다. 여기서는 일반 알림이 표시됩니다.",
+  alarmAt: "알람: {times}",
+  alarmStop: "끄기",
+  alarmPermExact: "정확한 시간에 울리려면 앱에 알람 및 리마인더를 허용하세요.",
+  alarmPermFull: "잠긴 휴대폰에서도 알람을 전체 화면으로 표시하려면 설정에서 허용하세요.",
+  alarmPermBtn: "설정 열기"
 });

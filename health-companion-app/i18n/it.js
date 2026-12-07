@@ -806,5 +806,13 @@ HCI18N.add('it', {
   vhistLegendMore: "più visite",
   vhistPlanned: "pianificata",
   vhistEmpty: "Nessuna visita in questo periodo.",
-  vhistNoText: "senza motivo né diagnosi"
+  vhistNoText: "senza motivo né diagnosi",
+  alarmToggle: "Sveglia",
+  alarmHint: "Agli orari con sveglia attiva suona una sveglia forte a schermo intero (anche in modalità silenziosa) finché non la spegni o segni il farmaco come preso.",
+  alarmAppOnly: "La sveglia (icona accanto all’orario) funziona nell’app Android. Qui ricevi un promemoria normale.",
+  alarmAt: "Sveglia: {times}",
+  alarmStop: "Spegni",
+  alarmPermExact: "Per suonare all’ora esatta, consenti all’app di impostare sveglie e promemoria.",
+  alarmPermFull: "Per mostrare la sveglia a schermo intero anche con il telefono bloccato, consentilo nelle impostazioni.",
+  alarmPermBtn: "Apri impostazioni"
 });

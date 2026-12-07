@@ -806,5 +806,13 @@ HCI18N.add('ja', {
   vhistLegendMore: "複数回",
   vhistPlanned: "予定",
   vhistEmpty: "この期間に受診はありません。",
-  vhistNoText: "理由・診断なし"
+  vhistNoText: "理由・診断なし",
+  alarmToggle: "アラーム",
+  alarmHint: "アラームをオンにした時刻には、停止するか服用済みにするまで全画面の大きなアラームが鳴ります（マナーモードでも）。",
+  alarmAppOnly: "アラーム（時刻の横のアイコン）はAndroidアプリで動作します。ここでは通常のリマインダーになります。",
+  alarmAt: "アラーム: {times}",
+  alarmStop: "停止",
+  alarmPermExact: "正確な時刻に鳴らすには、アプリにアラームとリマインダーを許可してください。",
+  alarmPermFull: "ロック中でも全画面でアラームを表示するには、設定で許可してください。",
+  alarmPermBtn: "設定を開く"
 });

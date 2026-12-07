@@ -806,5 +806,13 @@ HCI18N.add('es', {
   vhistLegendMore: "varias visitas",
   vhistPlanned: "planificada",
   vhistEmpty: "No hay visitas en este período.",
-  vhistNoText: "sin motivo ni diagnóstico"
+  vhistNoText: "sin motivo ni diagnóstico",
+  alarmToggle: "Alarma",
+  alarmHint: "En las horas con alarma activada sonará una alarma fuerte a pantalla completa (también en modo silencio) hasta que la apagues o marques el medicamento como tomado.",
+  alarmAppOnly: "La alarma (icono junto a la hora) funciona en la app para Android. Aquí recibirás un recordatorio normal.",
+  alarmAt: "Alarma: {times}",
+  alarmStop: "Apagar",
+  alarmPermExact: "Para que suene a la hora exacta, permite a la app configurar alarmas y recordatorios.",
+  alarmPermFull: "Para mostrar la alarma a pantalla completa incluso con el teléfono bloqueado, permítelo en los ajustes.",
+  alarmPermBtn: "Abrir ajustes"
 });

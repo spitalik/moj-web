@@ -147,7 +147,8 @@
           status: status,
           taken: status === 'taken',
           skipped: status === 'skipped',
-          remindersOff: med.remindersOff === true
+          remindersOff: med.remindersOff === true,
+          alarm: (med.alarms || []).indexOf(time) >= 0
         });
       });
     });

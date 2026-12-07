@@ -806,5 +806,13 @@ HCI18N.add('pt', {
   vhistLegendMore: "várias consultas",
   vhistPlanned: "planeada",
   vhistEmpty: "Não há consultas neste período.",
-  vhistNoText: "sem motivo nem diagnóstico"
+  vhistNoText: "sem motivo nem diagnóstico",
+  alarmToggle: "Alarme",
+  alarmHint: "Nos horários com alarme ativado, toca um alarme alto em ecrã inteiro (mesmo em modo silencioso) até o desligar ou marcar o medicamento como tomado.",
+  alarmAppOnly: "O alarme (ícone junto à hora) funciona na app para Android. Aqui recebe um lembrete normal.",
+  alarmAt: "Alarme: {times}",
+  alarmStop: "Desligar",
+  alarmPermExact: "Para tocar à hora exata, permita que a app defina alarmes e lembretes.",
+  alarmPermFull: "Para mostrar o alarme em ecrã inteiro mesmo com o telemóvel bloqueado, permita-o nas definições.",
+  alarmPermBtn: "Abrir definições"
 });

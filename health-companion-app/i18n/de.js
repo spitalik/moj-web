@@ -806,5 +806,13 @@ HCI18N.add('de', {
   vhistLegendMore: "mehrere Besuche",
   vhistPlanned: "geplant",
   vhistEmpty: "In diesem Zeitraum gibt es keine Besuche.",
-  vhistNoText: "ohne Grund und Diagnose"
+  vhistNoText: "ohne Grund und Diagnose",
+  alarmToggle: "Wecker",
+  alarmHint: "Zu Zeiten mit eingeschaltetem Wecker klingelt ein lauter Vollbild-Wecker (auch im Lautlos-Modus), bis Sie ihn ausschalten oder das Medikament als eingenommen markieren.",
+  alarmAppOnly: "Der Wecker (Symbol neben der Uhrzeit) funktioniert in der Android-App. Hier gibt es eine normale Erinnerung.",
+  alarmAt: "Wecker: {times}",
+  alarmStop: "Ausschalten",
+  alarmPermExact: "Damit der Wecker pünktlich klingelt, erlauben Sie der App Wecker und Erinnerungen.",
+  alarmPermFull: "Damit der Wecker auch bei gesperrtem Telefon im Vollbild erscheint, erlauben Sie es in den Einstellungen.",
+  alarmPermBtn: "Einstellungen öffnen"
 });

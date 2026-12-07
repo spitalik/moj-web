@@ -806,5 +806,13 @@ HCI18N.add('zh', {
   vhistLegendMore: "多次就诊",
   vhistPlanned: "已计划",
   vhistEmpty: "此期间没有就诊。",
-  vhistNoText: "无原因和诊断"
+  vhistNoText: "无原因和诊断",
+  alarmToggle: "闹钟",
+  alarmHint: "在开启闹钟的时间，会响起全屏响亮闹钟（静音模式下也会），直到您关闭或将药物标记为已服用。",
+  alarmAppOnly: "闹钟（时间旁的图标）在 Android 应用中有效。这里会收到普通提醒。",
+  alarmAt: "闹钟：{times}",
+  alarmStop: "关闭",
+  alarmPermExact: "要准时响铃，请允许应用设置闹钟和提醒。",
+  alarmPermFull: "要在锁屏时也全屏显示闹钟，请在设置中允许。",
+  alarmPermBtn: "打开设置"
 });

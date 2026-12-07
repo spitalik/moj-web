@@ -806,5 +806,13 @@ HCI18N.add('tr', {
   vhistLegendMore: "birden fazla ziyaret",
   vhistPlanned: "planlandı",
   vhistEmpty: "Bu dönemde ziyaret yok.",
-  vhistNoText: "neden veya tanı yok"
+  vhistNoText: "neden veya tanı yok",
+  alarmToggle: "Alarm",
+  alarmHint: "Alarmı açık olan saatlerde, siz kapatana veya ilacı alındı olarak işaretleyene kadar tam ekran yüksek sesli bir alarm çalar (sessiz modda bile).",
+  alarmAppOnly: "Alarm (saatin yanındaki simge) Android uygulamasında çalışır. Burada normal bir hatırlatıcı alırsınız.",
+  alarmAt: "Alarm: {times}",
+  alarmStop: "Kapat",
+  alarmPermExact: "Alarmın tam zamanında çalması için uygulamaya alarm ve hatırlatıcı izni verin.",
+  alarmPermFull: "Alarmın kilitli telefonda da tam ekran görünmesi için ayarlardan izin verin.",
+  alarmPermBtn: "Ayarları aç"
 });

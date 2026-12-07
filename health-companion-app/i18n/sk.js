@@ -806,5 +806,13 @@ HCI18N.add('sk', {
   vhistLegendMore: "viac návštev",
   vhistPlanned: "plánovaná",
   vhistEmpty: "V tomto období nie sú žiadne návštevy.",
-  vhistNoText: "bez dôvodu a diagnózy"
+  vhistNoText: "bez dôvodu a diagnózy",
+  alarmToggle: "Budík",
+  alarmHint: "Pri čase so zapnutým budíkom zazvoní budík nahlas cez celú obrazovku (aj v tichom režime), kým ho nevypnete alebo neoznačíte liek ako užitý.",
+  alarmAppOnly: "Budík (ikona pri čase) funguje v aplikácii pre Android. Tu zostane obyčajná pripomienka.",
+  alarmAt: "Budík: {times}",
+  alarmStop: "Vypnúť",
+  alarmPermExact: "Aby budík zvonil presne načas, povoľte aplikácii budíky a pripomienky.",
+  alarmPermFull: "Aby sa budík zobrazil cez celú obrazovku aj na zamknutom telefóne, povoľte to v nastaveniach.",
+  alarmPermBtn: "Otvoriť nastavenia"
 });

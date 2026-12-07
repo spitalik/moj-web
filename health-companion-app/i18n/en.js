@@ -806,5 +806,13 @@ HCI18N.add('en', {
   vhistLegendMore: "more visits",
   vhistPlanned: "planned",
   vhistEmpty: "There are no visits in this period.",
-  vhistNoText: "no reason or diagnosis"
+  vhistNoText: "no reason or diagnosis",
+  alarmToggle: "Alarm",
+  alarmHint: "At times with the alarm on, a loud full-screen alarm rings (even in silent mode) until you stop it or mark the medication as taken.",
+  alarmAppOnly: "The alarm (icon next to the time) works in the Android app. Here you get a regular reminder.",
+  alarmAt: "Alarm: {times}",
+  alarmStop: "Stop",
+  alarmPermExact: "To ring exactly on time, allow the app to set alarms and reminders.",
+  alarmPermFull: "To show the alarm full screen even on a locked phone, allow it in settings.",
+  alarmPermBtn: "Open settings"
 });

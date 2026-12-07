@@ -806,5 +806,13 @@ HCI18N.add('fr', {
   vhistLegendMore: "plusieurs consultations",
   vhistPlanned: "prévue",
   vhistEmpty: "Aucune consultation sur cette période.",
-  vhistNoText: "sans motif ni diagnostic"
+  vhistNoText: "sans motif ni diagnostic",
+  alarmToggle: "Alarme",
+  alarmHint: "Aux heures avec alarme activée, une alarme forte en plein écran sonne (même en mode silencieux) jusqu’à ce que vous l’arrêtiez ou marquiez le médicament comme pris.",
+  alarmAppOnly: "L’alarme (icône à côté de l’heure) fonctionne dans l’app Android. Ici, vous recevez un rappel normal.",
+  alarmAt: "Alarme : {times}",
+  alarmStop: "Arrêter",
+  alarmPermExact: "Pour sonner à l’heure exacte, autorisez l’app à définir des alarmes et rappels.",
+  alarmPermFull: "Pour afficher l’alarme en plein écran même téléphone verrouillé, autorisez-le dans les paramètres.",
+  alarmPermBtn: "Ouvrir les paramètres"
 });

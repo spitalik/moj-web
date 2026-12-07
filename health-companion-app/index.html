@@ -271,6 +271,14 @@ label { display: flex; flex-direction: column; gap: 4px; font-size: 13px; color:
 .times-list { display: flex; flex-direction: column; gap: 6px; }
 .time-row { display: flex; align-items: center; gap: 8px; }
 .time-row input { flex: 1; }
+.time-row .alarm-t { flex: none; width: 36px; height: 36px; border: 1px solid var(--line); border-radius: 50%; background: transparent; color: var(--muted); display: grid; place-items: center; }
+.time-row .alarm-t[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: #fff; }
+.time-row .alarm-t .ico, .alarm-hint .ico, .alarm-line .ico { width: 18px; height: 18px; }
+.alarm-hint { display: flex; gap: 6px; align-items: flex-start; margin: 2px 0 0; font-size: 12.5px; }
+.alarm-hint .ico { flex: none; margin-top: 1px; }
+.alarm-line { display: flex; align-items: center; gap: 6px; margin-top: 4px; }
+.dose-alarm { display: block; line-height: 0; margin-top: 2px; color: var(--accent); }
+.dose-alarm .ico { width: 15px; height: 15px; }
 .time-row .x { flex: none; width: 36px; height: 36px; border: 0; border-radius: 50%; background: var(--card-2); color: var(--muted); display: grid; place-items: center; }
 .week-field { border: 0; margin: 0; padding: 0; min-width: 0; }
 .week-field legend { padding: 0; margin-bottom: 4px; font-size: 13px; color: var(--muted); font-weight: 600; }
@@ -1009,6 +1017,7 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
     image: '<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="M21 17l-5-5-9 8"/>',
     bell: '<path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.9 1.9 0 0 0 3.4 0"/>',
     timer: '<circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2M9 2h6"/>',
+    alarm: '<circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2M5 3 2 6M19 3l3 3"/>',
     more: '<circle cx="5" cy="12" r="1.2"/><circle cx="12" cy="12" r="1.2"/><circle cx="19" cy="12" r="1.2"/>',
     download: '<path d="M12 4v11M7 10l5 5 5-5M5 20h14"/>',
     medical: '<path d="M9 3h6v6h6v6h-6v6H9v-6H3V9h6z"/>',
@@ -1331,9 +1340,11 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
       else if (f.type === 'times') {
         var list = Array.isArray(v) ? v.slice() : (v ? String(v).split(',') : []);
         if (!list.length) list = [''];
-        return '<fieldset class="times-field" name="' + f.name + '"><legend>' + esc(f.label) + '</legend><div class="times-list">' +
-          list.map(function (x) { return timeRow(String(x).trim()); }).join('') + '</div>' +
-          '<button type="button" class="btn small add-time" data-add-time>' + icon('plus') + ' ' + esc(t('addTime')) + '</button></fieldset>';
+        var al = f.alarm ? (f.alarms || []) : null;
+        return '<fieldset class="times-field" name="' + f.name + '"' + (al ? ' data-alarm' : '') + '><legend>' + esc(f.label) + '</legend><div class="times-list">' +
+          list.map(function (x) { x = String(x).trim(); return timeRow(x, al ? al.indexOf(x) >= 0 : null); }).join('') + '</div>' +
+          '<button type="button" class="btn small add-time" data-add-time>' + icon('plus') + ' ' + esc(t('addTime')) + '</button>' +
+          (al ? '<p class="muted small alarm-hint">' + icon('alarm') + ' ' + esc(t(HCAlarm ? 'alarmHint' : 'alarmAppOnly')) + '</p>' : '') + '</fieldset>';
       }
       else if (f.type === 'week') return weekField(f, v);
       else if (f.type === 'days') {
@@ -1599,9 +1610,10 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
         (d ? '<td>' + esc(d.from + '–' + d.to) + '</td>' : '<td class="closed">' + esc(t('closedDay')) + '</td>') + '</tr>';
     }).join('') + '</table>';
   }
-  // Jeden riadok s časom užitia a tlačidlom na odstránenie.
-  function timeRow(val) {
+  // Jeden riadok s časom užitia, prepínačom budíka (alarm = true/false, null = bez budíka) a tlačidlom na odstránenie.
+  function timeRow(val, alarm) {
     return '<div class="time-row"><input type="time" value="' + esc(val || '') + '" aria-label="' + esc(t('fTimes')) + '">' +
+      (alarm == null ? '' : '<button type="button" class="alarm-t" data-alarm-t aria-pressed="' + !!alarm + '" aria-label="' + esc(t('alarmToggle')) + '" title="' + esc(t('alarmToggle')) + '">' + icon('alarm') + '</button>') +
       '<button type="button" class="x" data-del-time aria-label="' + esc(t('removeTime')) + '" title="' + esc(t('removeTime')) + '">' + icon('close') + '</button></div>';
   }
   function readForm() {
@@ -1622,6 +1634,13 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
         var vals = [].slice.call(dlgForm.querySelectorAll('fieldset[name="' + f.name + '"] input[type="time"]'))
           .map(function (i) { return i.value.trim(); }).filter(Boolean);
         out[f.name] = vals.filter(function (x, i) { return vals.indexOf(x) === i; }).sort();
+        if (f.alarm) {
+          var al = [].slice.call(dlgForm.querySelectorAll('fieldset[name="' + f.name + '"] .time-row')).filter(function (r) {
+            var b = r.querySelector('[data-alarm-t]');
+            return b && b.getAttribute('aria-pressed') === 'true';
+          }).map(function (r) { return r.querySelector('input').value.trim(); }).filter(Boolean);
+          out[f.name + 'Alarm'] = al.filter(function (x, i) { return al.indexOf(x) === i; }).sort();
+        }
         return;
       }
       var el = dlgForm.elements[f.name];
@@ -1779,7 +1798,7 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
           '<svg viewBox="0 0 24 24"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2 2M9 2h6"/></svg></button>';
         // Ťuknutie mimo tlačidiel presunie na liek na karte Lieky.
         return '<div class="' + cls + '" data-act="goto-med" data-id="' + esc(d.medId) + '" role="button" tabindex="0" title="' + esc(t('tabMeds')) + '">' +
-          '<div class="time">' + d.time + '</div>' +
+          '<div class="time">' + d.time + (d.alarm && !d.remindersOff ? '<span class="dose-alarm" title="' + esc(t('alarmToggle')) + '">' + icon('alarm') + '</span>' : '') + '</div>' +
           (med && med.photo ? '<img class="dose-thumb" src="' + esc(med.photo) + '" alt="">' : '') +
           '<div class="info"><div class="name">' + esc(d.name) + '</div><div class="muted">' + sub + '</div></div>' +
           '<div class="dose-btns">' +
@@ -1901,6 +1920,7 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
         '<div class="muted">' + t('fromLabel') + ' ' + (m.startDate ? fmtDate(m.startDate) : t('notSpecified')) + (m.endDate ? ' · ' + t('toLabel') + ' ' + fmtDate(m.endDate) : ' · ' + t('noEnd')) + '</div>' +
         stock + usage +
         (m.remindersOff && !prn ? '<div class="muted" style="margin-top:4px">' + t('remindersOffBadge') + '</div>' : '') +
+        (!prn && !m.remindersOff && (m.alarms || []).length ? '<div class="muted alarm-line">' + icon('alarm') + ' ' + esc(t('alarmAt', { times: m.alarms.join(', ') })) + '</div>' : '') +
         (m.notes ? '<p style="margin-top:6px">' + esc(m.notes) + '</p>' : '') +
         '<div class="form-actions" style="margin-top:10px">' +
         (prn && active ? '<button class="btn small primary" data-act="prn-take" data-id="' + esc(m.id) + '">' + esc(t('prnTakeNow')) + '</button>' : '') +
@@ -2395,7 +2415,7 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
         { name: 'repeat', label: t('fRepeat'), type: 'select', options: repOpts },
         { name: 'weekdays', label: t('fWeekdays'), type: 'days' },
         { name: 'everyDays', label: t('fEveryDays'), type: 'number', min: 2, max: 90, step: 1 },
-        { name: 'times', label: t('fTimes'), type: 'times' },
+        { name: 'times', label: t('fTimes'), type: 'times', alarm: true, alarms: isEdit ? (m.alarms || []) : [] },
         { name: 'stock', label: t('fStock'), type: 'number', min: 0 },
         { name: 'startDate', label: t('fStart'), type: 'date' },
         { name: 'endDate', label: t('fEnd'), type: 'date' },
@@ -2414,6 +2434,7 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
           weekdays: r === 'weekdays' ? v.weekdays : null,
           everyDays: r === 'interval' ? (v.everyDays === '' ? NaN : Number(v.everyDays)) : null,
           times: r === 'prn' ? [] : v.times,
+          alarms: r === 'prn' ? [] : (v.timesAlarm || []).filter(function (x) { return v.times.indexOf(x) >= 0; }),
           stock: v.stock === '' || v.stock == null ? null : Number(v.stock),
           startDate: v.startDate || null, endDate: v.endDate || null,
           active: !v.paused,
@@ -2426,6 +2447,7 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
           else state.meds.push(Object.assign({ id: HC.newId() }, obj));
         });
         toast(isEdit ? t('medUpdated') : t('medAdded'));
+        if (obj.alarms.length) checkAlarmPerms();
         return null;
       });
     },
@@ -3231,7 +3253,7 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
     var addT = e.target.closest && e.target.closest('[data-add-time]');
     if (addT) {
       var listEl = addT.parentNode.querySelector('.times-list');
-      listEl.insertAdjacentHTML('beforeend', timeRow(''));
+      listEl.insertAdjacentHTML('beforeend', timeRow('', addT.parentNode.hasAttribute('data-alarm') ? false : null));
       var inp = listEl.lastElementChild.querySelector('input');
       inp.focus();
       try { if (inp.showPicker) inp.showPicker(); } catch (er) { /* výber času sa otvorí po ťuknutí */ }
@@ -3242,6 +3264,13 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
       var tr = clrD.closest('tr');
       tr.querySelectorAll('input').forEach(function (i) { i.value = ''; });
       tr.classList.add('off');
+      return;
+    }
+    var alT = e.target.closest && e.target.closest('[data-alarm-t]');
+    if (alT) {
+      var onA = alT.getAttribute('aria-pressed') !== 'true';
+      alT.setAttribute('aria-pressed', String(onA));
+      if (onA) haptic('light');
       return;
     }
     var delT = e.target.closest && e.target.closest('[data-del-time]');
@@ -4183,6 +4212,8 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
   var NATIVE_MAX = NATIVE && typeof window.Capacitor.getPlatform === 'function' && window.Capacitor.getPlatform() === 'android' ? 250 : 60;
   // Zvuk: res/raw/reminder_chime.wav (2 s), názov bez prípony (Android). iOS používa vlastný súbor v bundle.
   var NATIVE_CHANNEL = 'meds_chime'; var NATIVE_SOUND = 'reminder_chime';
+  // Budík k času užitia (Android): zvoní nahlas cez celú obrazovku namiesto obyčajnej pripomienky.
+  var HCAlarm = capPlugin('HcAlarm');
   var channelReady = false;
 
   // Ďalšie pripomienky pre deň „day“: návštevy (deň vopred 18:00 a 2 h pred), prehliadky a očkovania
@@ -4272,23 +4303,55 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
       // Akcia pre iný profil sa vybaví hneď; pre aktívny až keď je odomknutý.
       if ((ppid && ppid !== profile.id) || !(profile.encrypted && !encKey)) { pendingNotif = null; setTimeout(function () { onNotifAction(pe); }, 0); }
     }
+    if (HCAlarm && profile) {
+      HCAlarm.takeActions().then(function (r) {
+        (r.actions || []).forEach(function (a) {
+          if (a && a.extra) onNotifAction({ notification: { extra: a.extra }, actionId: a.action });
+        });
+      }).catch(function () {});
+    }
     nativeChain = nativeChain.then(scheduleNativeNow, scheduleNativeNow);
     return nativeChain;
+  }
+  // Po uložení lieku s budíkom: ak systém nedovolí budík cez celú obrazovku alebo presný čas, ponúkne nastavenia.
+  function checkAlarmPerms() {
+    if (!HCAlarm) return;
+    HCAlarm.status().then(function (st) {
+      var what = !st.exact ? 'exact' : !st.fullScreen ? 'fullScreen' : null;
+      if (!what) return;
+      confirmDelete(t(what === 'exact' ? 'alarmPermExact' : 'alarmPermFull'), t('alarmPermBtn')).then(function (ok) {
+        if (ok) HCAlarm.openSettings({ what: what }).catch(function () {});
+      });
+    }).catch(function () {});
   }
   function scheduleNativeNow() {
     return reminderSources().then(function (src) {
       var now = new Date(), tod = today(), list = [];
       var base = { channelId: NATIVE_CHANNEL, sound: NATIVE_SOUND, autoCancel: true };
       function add(o) { list.push(Object.assign({}, base, o)); }
+      var alarms = [], doneAlarms = [];
+      function alarmId(pid, day, key) { return nativeId('alarm|' + pid + '|' + day + '|' + key); }
       src.list.forEach(function (S) {
         var st = S.st, pid = S.pid;
         for (let i = 0; i <= NATIVE_DAYS; i++) {
           let day = HC.addDays(tod, i);
           HC.medDosesOn(st.meds, st.taken, day).forEach(function (d) {
+            if (d.status && d.alarm && i === 0) doneAlarms.push(alarmId(pid, day, d.key));
             if (d.status || d.remindersOff) return;
             var rt = HC.reminderTime(d, st.snoozes, day);
             var at = new Date(day + 'T' + rt + ':00');
             if (at <= now) return;
+            if (d.alarm && HCAlarm) {
+              alarms.push({
+                id: alarmId(pid, day, d.key), at: at.getTime(), pid: pid, time: rt,
+                title: remTitle(S, t('reminderTitle')),
+                body: d.name + (d.dose ? ' – ' + d.dose : ''),
+                snoozeMin: HC.SNOOZE_MINUTES,
+                lTaken: t('notifTaken'), lSnooze: t('notifSnooze', { n: HC.SNOOZE_MINUTES }), lDismiss: t('alarmStop'),
+                extra: { kind: 'dose', date: day, key: d.key, pid: pid }
+              });
+              return;
+            }
             add({
               id: nativeId(pid + '|' + day + '|' + d.key + '|' + rt),
               title: remTitle(S, t('reminderTitle')),
@@ -4318,6 +4381,7 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
           });
         }
       });
+      if (HCAlarm) HCAlarm.set({ alarms: alarms, keep: Object.keys(src.keep), done: doneAlarms }).catch(function () {});
       list.sort(function (a, b) { return a.schedule.at - b.schedule.at; });
       var truncated = list.length > NATIVE_MAX - 1;
       list = list.slice(0, NATIVE_MAX - 1);
