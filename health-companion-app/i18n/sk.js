@@ -819,5 +819,7 @@ HCI18N.add('sk', {
   alarmPermFix: "Budík sa nezobrazí – povoliť",
   alarmTest: "Vyskúšať budík",
   alarmTestSet: "Budík zazvoní o {n} s. Môžete zamknúť telefón.",
-  alarmTestName: "Skúška budíka"
+  alarmTestName: "Skúška budíka",
+  photoRotate: "Otočiť",
+  photoSaved: "Fotka uložená."
 });

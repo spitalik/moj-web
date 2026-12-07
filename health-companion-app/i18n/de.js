@@ -819,5 +819,7 @@ HCI18N.add('de', {
   alarmPermFix: "Wecker wird nicht angezeigt – erlauben",
   alarmTest: "Wecker testen",
   alarmTestSet: "Der Wecker klingelt in {n} s. Sie können das Telefon sperren.",
-  alarmTestName: "Weckertest"
+  alarmTestName: "Weckertest",
+  photoRotate: "Drehen",
+  photoSaved: "Foto gespeichert."
 });

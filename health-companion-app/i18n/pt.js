@@ -819,5 +819,7 @@ HCI18N.add('pt', {
   alarmPermFix: "O alarme não aparece – permitir",
   alarmTest: "Testar alarme",
   alarmTestSet: "O alarme toca dentro de {n} s. Pode bloquear o telemóvel.",
-  alarmTestName: "Teste de alarme"
+  alarmTestName: "Teste de alarme",
+  photoRotate: "Rodar",
+  photoSaved: "Foto guardada."
 });

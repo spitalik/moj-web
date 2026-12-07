@@ -819,5 +819,7 @@ HCI18N.add('zh', {
   alarmPermFix: "闹钟无法显示 – 去允许",
   alarmTest: "测试闹钟",
   alarmTestSet: "闹钟将在 {n} 秒后响起。您可以锁定手机。",
-  alarmTestName: "闹钟测试"
+  alarmTestName: "闹钟测试",
+  photoRotate: "旋转",
+  photoSaved: "照片已保存。"
 });

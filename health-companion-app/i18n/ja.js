@@ -819,5 +819,7 @@ HCI18N.add('ja', {
   alarmPermFix: "アラームが表示されません – 許可",
   alarmTest: "アラームをテスト",
   alarmTestSet: "{n}秒後にアラームが鳴ります。スマートフォンをロックしても構いません。",
-  alarmTestName: "アラームのテスト"
+  alarmTestName: "アラームのテスト",
+  photoRotate: "回転",
+  photoSaved: "写真を保存しました。"
 });

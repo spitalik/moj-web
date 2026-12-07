@@ -819,5 +819,7 @@ HCI18N.add('fr', {
   alarmPermFix: "L’alarme ne s’affichera pas – autoriser",
   alarmTest: "Tester l’alarme",
   alarmTestSet: "L’alarme sonnera dans {n} s. Vous pouvez verrouiller le téléphone.",
-  alarmTestName: "Test d’alarme"
+  alarmTestName: "Test d’alarme",
+  photoRotate: "Pivoter",
+  photoSaved: "Photo enregistrée."
 });

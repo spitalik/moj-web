@@ -819,5 +819,7 @@ HCI18N.add('en', {
   alarmPermFix: "Alarm won’t show – allow",
   alarmTest: "Test alarm",
   alarmTestSet: "The alarm will ring in {n} s. You can lock your phone.",
-  alarmTestName: "Alarm test"
+  alarmTestName: "Alarm test",
+  photoRotate: "Rotate",
+  photoSaved: "Photo saved."
 });

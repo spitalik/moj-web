@@ -819,5 +819,7 @@ HCI18N.add('ko', {
   alarmPermFix: "알람이 표시되지 않음 – 허용",
   alarmTest: "알람 테스트",
   alarmTestSet: "{n}초 후 알람이 울립니다. 휴대폰을 잠가도 됩니다.",
-  alarmTestName: "알람 테스트"
+  alarmTestName: "알람 테스트",
+  photoRotate: "회전",
+  photoSaved: "사진이 저장되었습니다."
 });

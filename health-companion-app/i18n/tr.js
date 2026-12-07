@@ -819,5 +819,7 @@ HCI18N.add('tr', {
   alarmPermFix: "Alarm görünmeyecek – izin ver",
   alarmTest: "Alarmı dene",
   alarmTestSet: "Alarm {n} sn sonra çalacak. Telefonu kilitleyebilirsiniz.",
-  alarmTestName: "Alarm denemesi"
+  alarmTestName: "Alarm denemesi",
+  photoRotate: "Döndür",
+  photoSaved: "Fotoğraf kaydedildi."
 });

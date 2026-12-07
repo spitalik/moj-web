@@ -819,5 +819,7 @@ HCI18N.add('it', {
   alarmPermFix: "La sveglia non si vedrà – consenti",
   alarmTest: "Prova sveglia",
   alarmTestSet: "La sveglia suonerà tra {n} s. Puoi bloccare il telefono.",
-  alarmTestName: "Prova sveglia"
+  alarmTestName: "Prova sveglia",
+  photoRotate: "Ruota",
+  photoSaved: "Foto salvata."
 });

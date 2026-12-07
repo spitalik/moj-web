@@ -143,6 +143,12 @@ main[data-tab="checkups"] { --sec: var(--c-checkups); }
 .q-edit { cursor: pointer; border-radius: 8px; }
 .q-edit:focus-visible { outline: 2px solid var(--accent); }
 .att-chips { margin-top: 8px; }
+.att-head { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.att-head .info { min-width: 0; }
+.att-thumb { flex: none; width: 56px; height: 56px; padding: 0; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; background: var(--card-2); color: var(--muted); display: grid; place-items: center; align-content: center; gap: 2px; font-size: 11px; font-weight: 600; cursor: pointer; }
+.att-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.att-thumb img:not([src]) { visibility: hidden; }
+.att-thumb .ico { width: 20px; height: 20px; }
 .chip .ico, .badge .ico { width: 13px; height: 13px; vertical-align: -2px; margin-right: 3px; }
 .toggle-line { margin-top: 10px; }
 .filter-line { display: flex; flex-direction: row; align-items: center; text-align: left; gap: 8px; font-size: 13px; color: var(--muted); font-weight: 600; margin: 2px 0 8px; }
@@ -164,6 +170,8 @@ main[data-tab="checkups"] { --sec: var(--c-checkups); }
 .section-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 6px; flex-wrap: wrap; }
 
 .photo-field .photo-prev img { display: block; max-width: 100%; max-height: 220px; border-radius: 12px; margin: 4px 0 8px; }
+.photo-detail .photo-prev img { max-height: 62vh; margin: 0 auto 10px; }
+.photo-detail .photo-btns { justify-content: center; margin-bottom: 10px; }
 .crop-stage { position: relative; display: inline-block; max-width: 100%; overflow: hidden; touch-action: none; user-select: none; -webkit-user-select: none; line-height: 0; margin: 4px 0 8px; border-radius: 8px; }
 .crop-stage img { display: block; max-width: 100%; max-height: 55vh; pointer-events: none; }
 .crop-box { position: absolute; border: 2px solid #fff; box-shadow: 0 0 0 9999px rgba(0, 0, 0, .55); cursor: move; box-sizing: border-box; }
@@ -697,6 +705,38 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
       });
     }));
   }
+  // Malé náhľady obrázkových príloh (max. 160 px) v pamäti; kľúč obsahuje profil, veľkosť a typ, takže po úprave sa obnovia.
+  var attThumbs = {};
+  function fillAttThumbs() {
+    if (!profile) return;
+    [].forEach.call(document.querySelectorAll('img[data-att-thumb]:not([src])'), function (el) {
+      var id = el.dataset.attThumb, a = findBy(state.attachments, id);
+      if (!a) return;
+      var sig = profile.id + '|' + a.size + '|' + a.mime, c = attThumbs[id];
+      if (c && c.sig === sig) { if (c.url) el.src = c.url; return; }
+      if (c && c.busy === sig) return;
+      attThumbs[id] = { sig: '', busy: sig };
+      attachmentBytes(id).then(function (buf) {
+        return new Promise(function (resolve, reject) {
+          var url = URL.createObjectURL(new Blob([buf], { type: a.mime })), img = new Image();
+          img.onload = function () {
+            var k = Math.min(1, 160 / Math.max(img.naturalWidth, img.naturalHeight)), cv = document.createElement('canvas');
+            cv.width = Math.max(1, Math.round(img.naturalWidth * k)); cv.height = Math.max(1, Math.round(img.naturalHeight * k));
+            var ctx = cv.getContext('2d');
+            ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, cv.width, cv.height);
+            ctx.drawImage(img, 0, 0, cv.width, cv.height);
+            URL.revokeObjectURL(url);
+            resolve(cv.toDataURL('image/jpeg', 0.8));
+          };
+          img.onerror = function () { URL.revokeObjectURL(url); reject(new Error('img')); };
+          img.src = url;
+        });
+      }).then(function (data) {
+        attThumbs[id] = { sig: sig, url: data };
+        [].forEach.call(document.querySelectorAll('img[data-att-thumb="' + id + '"]'), function (x) { x.src = data; });
+      }).catch(function () { attThumbs[id] = { sig: sig, url: '' }; });
+    });
+  }
   // Obsah prílohy ako ArrayBuffer (rozšifrovaný).
   function attachmentBytes(id) {
     return HCStore.getFile(id).then(function (rec) {
@@ -802,6 +842,7 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
 
   function lockNow(auto) {
     if (!auto) manualLocked[profile.id] = true;
+    attThumbs = {}; // náhľady zašifrovaných príloh neostávajú v pamäti
     flush().then(function () { return HCStore.getProfile(profile.id); }).then(function (rec) {
       autoLocked = !!auto;
       encKey = null; encSalt = null;
@@ -1021,6 +1062,7 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
     image: '<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="M21 17l-5-5-9 8"/>',
     bell: '<path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.9 1.9 0 0 0 3.4 0"/>',
     timer: '<circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2M9 2h6"/>',
+    rotate: '<path d="M20 12a8 8 0 1 1-2.34-5.66L20 8.5"/><path d="M20 3.5v5h-5"/>',
     alarm: '<circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2M5 3 2 6M19 3l3 3"/>',
     more: '<circle cx="5" cy="12" r="1.2"/><circle cx="12" cy="12" r="1.2"/><circle cx="19" cy="12" r="1.2"/>',
     download: '<path d="M12 4v11M7 10l5 5 5-5M5 20h14"/>',
@@ -1382,6 +1424,7 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
           '<label class="btn small">' + icon('camera') + ' ' + esc(t('photoTake')) + '<input type="file" accept="image/*" capture="environment" data-photo-pick hidden></label>' +
           '<label class="btn small">' + icon('image') + ' ' + esc(t('photoUpload')) + '<input type="file" accept="image/*' + (f.pdf ? ',application/pdf' : '') + '" data-photo-pick hidden></label>' +
           '<button type="button" class="btn small" data-photo-crop' + (v ? '' : ' hidden') + '>' + icon('crop') + ' ' + esc(t('photoCrop')) + '</button>' +
+          '<button type="button" class="btn small" data-photo-rotate' + (v ? '' : ' hidden') + '>' + icon('rotate') + ' ' + esc(t('photoRotate')) + '</button>' +
           '<button type="button" class="btn small" data-photo-clear' + (v || pdfName ? '' : ' hidden') + '>' + icon('close') + ' ' + esc(t('photoRemove')) + '</button>' +
           '</div></div><div class="photo-crop" hidden></div>' +
           '<input type="hidden" name="' + f.name + '" value="' + esc(v) + '"></fieldset>';
@@ -2360,7 +2403,11 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
     if (!atts.length) return html + '<div class="empty">' + t('filterEmpty') + '</div>';
     return html + atts.map(function (x) {
       var v = findBy(state.visits, x.visitId);
-      return '<section class="card"><div class="info"><strong>' + esc(x.name) + '</strong><div class="muted">' + fmtDate(x.date) + (v ? ' · ' + esc(visitLabel(v)) : '') + ' · ' + Math.round((x.size || 0) / 1024) + ' kB</div></div>' +
+      // Náhľad: obrázok sa dočíta po vykreslení (fillAttThumbs), PDF má ikonu. Ťuknutie otvorí Upraviť prílohu.
+      var isImg = String(x.mime).indexOf('image/') === 0;
+      var thumb = '<button type="button" class="att-thumb" data-act="edit-att" data-id="' + esc(x.id) + '" aria-label="' + esc(t('attEditTitle')) + '" title="' + esc(t('attEditTitle')) + '">' +
+        (isImg ? '<img data-att-thumb="' + esc(x.id) + '" alt="">' : icon('clip') + '<span>PDF</span>') + '</button>';
+      return '<section class="card"><div class="att-head">' + thumb + '<div class="info"><strong>' + esc(x.name) + '</strong><div class="muted">' + fmtDate(x.date) + (v ? ' · ' + esc(visitLabel(v)) : '') + ' · ' + Math.round((x.size || 0) / 1024) + ' kB</div></div></div>' +
         '<div class="form-actions" style="margin-top:8px"><button class="btn small primary" data-act="open-att" data-id="' + esc(x.id) + '">' + t('attOpen') + '</button>' +
         '<button class="btn small" data-act="edit-att" data-id="' + esc(x.id) + '">' + t('edit') + '</button>' +
         '<button class="btn small danger" data-act="del-att" data-id="' + esc(x.id) + '">' + t('remove') + '</button></div></section>';
@@ -3391,8 +3438,39 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
     box._file = null;
     delete box.dataset.pdf;
     box.querySelector('.photo-prev').innerHTML = data ? '<img src="' + esc(data) + '" alt="">' : '';
-    box.querySelector('[data-photo-clear]').hidden = !data;
+    var clr = box.querySelector('[data-photo-clear]');
+    if (clr) clr.hidden = !data;
     box.querySelector('[data-photo-crop]').hidden = !data;
+    box.querySelector('[data-photo-rotate]').hidden = !data;
+    if (box._onChange && data) box._onChange(data);
+  }
+  // Detail fotky (liek, príloha): veľký náhľad s tlačidlami Orezať a Otočiť; zmena sa hneď uloží cez onChange(data).
+  function photoDetail(src, alt, maxPx, extra) {
+    return '<fieldset class="photo-field photo-detail" data-photo="detailPhoto" data-max="' + maxPx + '">' +
+      '<div class="photo-main"><div class="photo-prev"><img src="' + esc(src) + '" alt="' + esc(alt) + '"></div>' +
+      '<div class="photo-btns">' +
+      '<button type="button" class="btn small" data-photo-crop>' + icon('crop') + ' ' + esc(t('photoCrop')) + '</button>' +
+      '<button type="button" class="btn small" data-photo-rotate>' + icon('rotate') + ' ' + esc(t('photoRotate')) + '</button>' +
+      '</div>' + (extra || '') + '</div><div class="photo-crop" hidden></div>' +
+      '<input type="hidden" name="detailPhoto" value="' + esc(src) + '"></fieldset>';
+  }
+  // Otočenie obrázka (data URL) o 90° v smere hodinových ručičiek; rozmery sa vymenia, kvalita JPEG ostane vysoká.
+  function rotateImage(src) {
+    return new Promise(function (resolve, reject) {
+      var img = new Image();
+      img.onload = function () {
+        var c = document.createElement('canvas');
+        c.width = img.naturalHeight; c.height = img.naturalWidth;
+        var ctx = c.getContext('2d');
+        ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, c.width, c.height);
+        ctx.translate(c.width, 0);
+        ctx.rotate(Math.PI / 2);
+        ctx.drawImage(img, 0, 0);
+        resolve(c.toDataURL('image/jpeg', 0.92));
+      };
+      img.onerror = function () { reject(new Error(t('photoErr'))); };
+      img.src = src;
+    });
   }
   // Orezanie: rámik sa dá posúvať a za rohy meniť (súradnice ako podiel veľkosti obrázka).
   function startCrop(box, src) {
@@ -3401,6 +3479,7 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
       '<div class="crop-stage"><img src="' + esc(src) + '" alt="" draggable="false"><div class="crop-box">' +
       ['nw', 'ne', 'sw', 'se'].map(function (h) { return '<i data-h="' + h + '"></i>'; }).join('') + '</div></div>' +
       '<div class="photo-btns"><button type="button" class="btn small primary" data-crop-ok>' + icon('check') + ' ' + esc(t('cropApply')) + '</button>' +
+      '<button type="button" class="btn small" data-crop-rotate>' + icon('rotate') + ' ' + esc(t('photoRotate')) + '</button>' +
       '<button type="button" class="btn small" data-crop-cancel>' + esc(t('cropCancel')) + '</button></div>';
     ed.hidden = false;
     box.querySelector('.photo-main').hidden = true;
@@ -3460,10 +3539,18 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
     setPhoto(box, data);
   }
   dlgFields.addEventListener('click', function (e) {
-    var b = e.target.closest && e.target.closest('[data-photo-clear],[data-photo-crop],[data-crop-ok],[data-crop-cancel]');
+    var b = e.target.closest && e.target.closest('[data-photo-clear],[data-photo-crop],[data-photo-rotate],[data-crop-ok],[data-crop-rotate],[data-crop-cancel]');
     if (!b) return;
     var pbox = b.closest('[data-photo]');
     if (b.hasAttribute('data-photo-clear')) setPhoto(pbox, '');
+    else if (b.hasAttribute('data-photo-rotate')) {
+      rotateImage(dlgForm.elements[pbox.dataset.photo].value).then(function (d) { setPhoto(pbox, d); }).catch(showError);
+    }
+    else if (b.hasAttribute('data-crop-rotate')) {
+      // Pri orezávaní sa otočí zdroj a rámik začne znova na celom obrázku.
+      var cimg = pbox.querySelector('.crop-stage img');
+      rotateImage(cimg.src).then(function (d) { startCrop(pbox, d); }).catch(showError);
+    }
     else if (b.hasAttribute('data-photo-crop')) startCrop(pbox, dlgForm.elements[pbox.dataset.photo].value);
     else if (b.hasAttribute('data-crop-ok')) applyCrop(pbox);
     else endCrop(pbox);
@@ -3592,7 +3679,11 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
   function openMedPhoto(m) {
     if (!m || !m.photo) return;
     document.getElementById('dlg-title').textContent = m.name;
-    dlgFields.innerHTML = '<img src="' + esc(m.photo) + '" alt="' + esc(m.name) + '" style="max-width:100%;border-radius:12px;display:block;margin:0 auto">';
+    dlgFields.innerHTML = photoDetail(m.photo, m.name, 800);
+    dlgFields.querySelector('[data-photo]')._onChange = function (data) {
+      commit(function () { m.photo = data; });
+      toast(t('photoSaved'));
+    };
     dlgErr.hidden = true;
     setDlgMode(false);
     if (!dlg.open) dlg.showModal();
@@ -3924,8 +4015,25 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
       var url = URL.createObjectURL(blob);
       document.getElementById('dlg-title').textContent = meta.name;
       var isImg = String(meta.mime).indexOf('image/') === 0;
-      dlgFields.innerHTML = (isImg ? '<img src="' + url + '" alt="' + esc(meta.name) + '" style="max-width:100%;border-radius:12px">' : '<p class="muted">PDF</p>') +
-        '<a class="btn primary block" href="' + url + '" download="' + esc(meta.name) + '">' + t('attDownload') + '</a>';
+      var dl = '<a class="btn primary block" data-att-dl href="' + url + '" download="' + esc(meta.name) + '">' + t('attDownload') + '</a>';
+      dlgFields.innerHTML = isImg ? photoDetail(url, meta.name, 2000, dl) : '<p class="muted">PDF</p>' + dl;
+      if (isImg) dlgFields.querySelector('[data-photo]')._onChange = function (data) {
+        // Upravená fotka nahradí súbor prílohy (JPEG); prípona v názve sa zmení na .jpg.
+        fetch(data).then(function (r) { return r.arrayBuffer(); }).then(function (buf) {
+          var err = HC.validateFile('image/jpeg', buf.byteLength);
+          if (err) throw new Error(err);
+          return saveAttachmentFile(id, 'image/jpeg', buf).then(function () {
+            commit(function () {
+              meta.mime = 'image/jpeg'; meta.size = buf.byteLength;
+              if (!/\.jpe?g$/i.test(meta.name)) meta.name = meta.name.replace(/\.[a-z0-9]{2,5}$/i, '') + '.jpg';
+            });
+            var a = dlgFields.querySelector('[data-att-dl]');
+            if (a) { a.href = data; a.download = meta.name; }
+            document.getElementById('dlg-title').textContent = meta.name;
+            toast(t('photoSaved'));
+          });
+        }).catch(showError);
+      };
       dlgErr.hidden = true;
       setDlgMode(false);
       if (!dlg.open) dlg.showModal();
@@ -3938,6 +4046,7 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
     var main = document.getElementById('view');
     main.innerHTML = html;
     main.dataset.tab = view;
+    if (view === 'doctor') fillAttThumbs();
     justTaken = null; // animácia „fajky“ sa spustí len raz, po zmene
     document.querySelectorAll('#tabs button').forEach(function (b) {
       if (b.dataset.tab === (view === 'report' ? 'doctor' : view)) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
