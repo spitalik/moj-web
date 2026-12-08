@@ -1,6 +1,6 @@
 /* Service worker Spitalik AIO Tuner: offline režim a inštalovateľnosť.
    Pri zmene súborov zvýš verziu CACHE, inak si používatelia načítajú starú verziu. */
-const CACHE = 'universal-tuner-v14';
+const CACHE = 'universal-tuner-v15';
 const ASSETS = [
   './',
   './index.html',

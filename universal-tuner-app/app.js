@@ -248,19 +248,20 @@
   const instH = cv => Math.round(cv.clientHeight || INST_H);
   // Rozloženie: kolíky, poloha strún, pražcová hmatník. n = počet strún, w × h = rozmer plátna (CSS px).
   function instLayout(n, shape, w, h = INST_H) {
-    const cx = w / 2, nutY = Math.round(h * 0.44), botY = h - 8;
+    const cx = w / 2, nutY = Math.round(h * (shape === "scroll" ? 0.52 : 0.44)), botY = h - 8;
     const fw = Math.min(w * 0.46, Math.max(56, 18 * n)), sx = i => cx - fw / 2 + fw * (i + 0.5) / n;
     const head = shape === "banjo" ? [1, 2, 3, 4] : Array.from({ length: n }, (_, i) => i);
     const nl = Math.ceil(head.length / 2), nr = head.length - nl, rows = Math.max(nl, nr);
-    const top = 30, step = rows > 1 ? (nutY - top - 22) / (rows - 1) : 0;
     const headW = shape === "scroll" ? fw + 14 : fw + 54;
+    // pri slimáku sú kolíky až pod ním
+    const top = 30, ptop = shape === "scroll" ? top + Math.max(12, headW * 0.32) + 12 : top, step = rows > 1 ? (nutY - ptop - 22) / (rows - 1) : 0;
     const r = Math.max(7, Math.min(11, step * 0.4));
     const pegs = [];
     head.forEach((i, k) => {
       const left = k < nl, row = left ? nl - 1 - k : k - nl;           // ľavá strana: najhrubšia struna pri nultom pražci
-      const y = rows === 1 ? (top + nutY) / 2 : top + (left ? row + (rows - nl) : row) * step;
+      const y = rows === 1 ? (ptop + nutY - 22) / 2 : ptop + (left ? row + (rows - nl) : row) * step;
       const x = left ? cx - headW / 2 - (shape === "scroll" ? 26 : 12) : cx + headW / 2 + (shape === "scroll" ? 26 : 12);
-      pegs[i] = { x, y, left, post: left ? cx - headW / 2 + 6 : cx + headW / 2 - 6 };
+      pegs[i] = { x, y, left, post: left ? cx - headW / 2 + 10 : cx + headW / 2 - 10 };
     });
     // 5. struna bendža má kolík na krku pri 5. pražci
     if (shape === "banjo") { const y = nutY + (botY - nutY) * 0.42; pegs[0] = { x: cx - fw / 2 - 16, y, left: true, post: sx(0), neck: true }; }
@@ -280,7 +281,136 @@
   }
   function instColors() {
     const cs = getComputedStyle(document.documentElement), v = n => cs.getPropertyValue(n).trim();
-    return { wood: v("--dusk-2"), board: v("--night"), line: v("--line"), muted: v("--muted"), fg: v("--fg"), good: v("--good"), warn: v("--warn"), lamp: v("--lamp"), ink: v("--lamp-ink"), font: v("--f-body") };
+    return { good: v("--good"), warn: v("--warn"), lamp: v("--lamp"), ink: v("--lamp-ink"), font: v("--f-body") };
+  }
+  // Materiály kresby: drevo hlavy, hmatník, pražce. Farby sú pevné (drevo a kov vyzerajú rovnako v tmavej aj svetlej téme).
+  const WOODS = { bass: ["#2b2522", "#16120f"], ukulele: ["#b06e33", "#7a451c"], mandolin: ["#5a3418", "#2e1a0c"], banjo: ["#6e4a2c", "#43291a"], tbanjo: ["#6e4a2c", "#43291a"],
+    balalaika: ["#9a5a2a", "#5e3416"], violin: ["#a9521c", "#6a2c0c"], viola: ["#9a4a1a", "#5e280b"], cello: ["#8c4216", "#55240a"], dbass: ["#7a3c16", "#4a2209"], gamba: ["#8a5a2c", "#553416"] };
+  const FRETLESS = { violin: 1, viola: 1, cello: 1, dbass: 1 };
+  function hexMix(hex, to, f) {
+    const a = parseInt(hex.slice(1), 16), b = parseInt(to.slice(1), 16), ch = (v, s) => (v >> s) & 255;
+    const m = s => Math.round(ch(a, s) + (ch(b, s) - ch(a, s)) * f);
+    return "rgb(" + m(16) + "," + m(8) + "," + m(0) + ")";
+  }
+  // drevo: tmavšie okraje (zaoblenie) a jemné letokruhy
+  function woodPaint(x, path, x0, x1, y0, y1, base, dark, seed) {
+    const g = x.createLinearGradient(x0, 0, x1, 0);
+    g.addColorStop(0, dark); g.addColorStop(0.3, hexMix(base, "#ffffff", 0.12)); g.addColorStop(0.55, base); g.addColorStop(1, dark);
+    x.save(); path(); x.fillStyle = g; x.fill(); x.clip();
+    x.lineWidth = 1;
+    for (let k = 0; k < 14; k++) {
+      const gx = x0 + (x1 - x0) * ((k * 0.618 + seed) % 1), amp = 1.5 + (k % 3);
+      x.strokeStyle = k % 2 ? "rgba(0,0,0,.13)" : "rgba(255,235,200,.06)";
+      x.beginPath();
+      for (let y = y0; y <= y1; y += 6) { const X = gx + amp * Math.sin(y / (17 + k) + k); if (y === y0) x.moveTo(X, y); else x.lineTo(X, y); }
+      x.stroke();
+    }
+    x.restore();
+  }
+  // poloha pražca f (skutočný pomer 2^(-f/12)); na plátne je vidno asi 4,7 pražca
+  const fretY = (lay, f) => lay.nutY + (lay.botY - lay.nutY) * (1 - Math.pow(2, -f / 12)) / (1 - Math.pow(2, -4.7 / 12));
+  // Statická časť (hlava, hmatník, pražce, mechaniky) sa kreslí raz do zásobníka, animuje sa len struna.
+  let instCache = { key: "", cv: null };
+  function drawInstStatic(x, lay, n) {
+    const { cx, nutY, botY, fw, pegs, headW, top, shape } = lay, wood = WOODS[SET.inst] || ["#7a4526", "#4a2614"];
+    const scroll = shape === "scroll", fl = Math.min(40, (nutY - top) * 0.55);
+    // hlava s tieňom
+    const head = () => {
+      x.beginPath();
+      if (scroll) {
+        x.moveTo(cx - fw / 2, nutY); x.lineTo(cx - headW / 2, top + 14); x.lineTo(cx + headW / 2, top + 14); x.lineTo(cx + fw / 2, nutY); x.closePath();
+      } else {
+        x.moveTo(cx - fw / 2, nutY);
+        x.bezierCurveTo(cx - fw / 2, nutY - fl * 0.35, cx - headW / 2, nutY - fl * 0.6, cx - headW / 2, nutY - fl);
+        x.lineTo(cx - headW / 2, top - 6);
+        x.quadraticCurveTo(cx - headW / 2, top - 18, cx - headW / 2 + 10, top - 18);
+        x.quadraticCurveTo(cx - headW / 4, top - 26, cx, top - 16);
+        x.quadraticCurveTo(cx + headW / 4, top - 26, cx + headW / 2 - 10, top - 18);
+        x.quadraticCurveTo(cx + headW / 2, top - 18, cx + headW / 2, top - 6);
+        x.lineTo(cx + headW / 2, nutY - fl);
+        x.bezierCurveTo(cx + headW / 2, nutY - fl * 0.6, cx + fw / 2, nutY - fl * 0.35, cx + fw / 2, nutY);
+        x.closePath();
+      }
+    };
+    const neck = () => { x.beginPath(); x.rect(cx - fw / 2 - 3, nutY - 2, fw + 6, botY - nutY + 10); };
+    x.save(); x.shadowColor = "rgba(0,0,0,.45)"; x.shadowBlur = 14; x.shadowOffsetY = 5;
+    head(); x.fillStyle = wood[1]; x.fill(); neck(); x.fill(); x.restore();
+    woodPaint(x, neck, cx - fw / 2 - 3, cx + fw / 2 + 3, nutY, botY + 8, wood[0], wood[1], 0.21);
+    woodPaint(x, head, cx - headW / 2, cx + headW / 2, top - 26, nutY, wood[0], wood[1], 0.47);
+    x.save(); head(); x.strokeStyle = "rgba(0,0,0,.35)"; x.lineWidth = 1; x.stroke(); x.restore();
+    if (scroll) {
+      // dutina pre kolíky a slimák
+      const iw = fw / 2 - 5, ow = headW / 2 - 5, ct = top + Math.max(12, headW * 0.32) * 0.8;
+      x.beginPath(); x.moveTo(cx - iw, nutY - 6); x.lineTo(cx - ow, ct); x.quadraticCurveTo(cx, ct - 8, cx + ow, ct); x.lineTo(cx + iw, nutY - 6); x.closePath();
+      const gc = x.createLinearGradient(cx - ow, 0, cx + ow, 0); gc.addColorStop(0, "#1c0e06"); gc.addColorStop(0.5, "#0b0503"); gc.addColorStop(1, "#1c0e06");
+      x.fillStyle = gc; x.fill();
+      const R = Math.max(12, headW * 0.32), sy = top + 2;
+      const gs = x.createRadialGradient(cx - R * 0.3, sy - R * 0.35, R * 0.1, cx, sy, R);
+      gs.addColorStop(0, hexMix(wood[0], "#ffffff", 0.25)); gs.addColorStop(0.6, wood[0]); gs.addColorStop(1, wood[1]);
+      x.save(); x.shadowColor = "rgba(0,0,0,.4)"; x.shadowBlur = 8; x.shadowOffsetY = 3;
+      x.beginPath(); x.arc(cx, sy, R, 0, Math.PI * 2); x.fillStyle = gs; x.fill(); x.restore();
+      // závit slimáka
+      x.strokeStyle = "rgba(0,0,0,.5)"; x.lineWidth = 1.4; x.beginPath();
+      for (let t = 0; t <= Math.PI * 4.2; t += 0.08) { const rr = R * 0.92 * (1 - t / (Math.PI * 5)), a = -Math.PI / 2 + t; const X = cx + rr * Math.cos(a), Y = sy + rr * Math.sin(a); if (!t) x.moveTo(X, Y); else x.lineTo(X, Y); }
+      x.stroke();
+      x.beginPath(); x.arc(cx, sy, R * 0.16, 0, Math.PI * 2); x.fillStyle = wood[1]; x.fill();
+      x.strokeStyle = "rgba(255,230,200,.18)"; x.lineWidth = 1.2; x.beginPath(); x.arc(cx, sy, R * 0.82, Math.PI * 1.05, Math.PI * 1.6); x.stroke();
+    } else if (shape !== "banjo" && n >= 6) {
+      // kryt výstuhy krku
+      const ty = nutY - Math.min(16, fl * 0.5);
+      x.beginPath(); x.moveTo(cx - 6, nutY - 4); x.lineTo(cx - 4, ty); x.quadraticCurveTo(cx, ty - 5, cx + 4, ty); x.lineTo(cx + 6, nutY - 4); x.closePath();
+      x.fillStyle = "#121212"; x.fill(); x.strokeStyle = "rgba(255,255,255,.35)"; x.lineWidth = 0.8; x.stroke();
+    }
+    // hmatník: palisander, pri sláčikových eben
+    const fb = FRETLESS[SET.inst] || scroll ? ["#1d1a19", "#0a0908"] : ["#3f2a1c", "#1f130b"];
+    woodPaint(x, () => { x.beginPath(); x.rect(cx - fw / 2, nutY, fw, botY - nutY + 8); }, cx - fw / 2, cx + fw / 2, nutY, botY + 8, fb[0], fb[1], 0.73);
+    if (!scroll) { x.fillStyle = "rgba(240,230,205,.55)"; x.fillRect(cx - fw / 2, nutY, 1, botY - nutY + 8); x.fillRect(cx + fw / 2 - 1, nutY, 1, botY - nutY + 8); }
+    if (!FRETLESS[SET.inst] && !scroll || SET.inst === "gamba") {
+      // perleťové bodky na 3. a 5. pražci
+      [3, 5].forEach(f => {
+        const y = (fretY(lay, f - 1) + fretY(lay, f)) / 2;
+        if (y > botY - 4) return;
+        const rr = Math.max(2.5, Math.min(4.5, fw * 0.05)), gp = x.createRadialGradient(cx - 1, y - 1, 0, cx, y, rr);
+        gp.addColorStop(0, "#fffaf0"); gp.addColorStop(1, "#cfc4ad");
+        x.fillStyle = gp; x.beginPath(); x.arc(cx, y, rr, 0, Math.PI * 2); x.fill();
+      });
+      for (let f = 1; f <= 5; f++) {
+        const y = fretY(lay, f);
+        if (y > botY) break;
+        x.fillStyle = "rgba(0,0,0,.45)"; x.fillRect(cx - fw / 2, y + 1, fw, 1.5);
+        x.fillStyle = "#b9b6ae"; x.fillRect(cx - fw / 2, y - 1, fw, 2);
+        x.fillStyle = "rgba(255,255,255,.75)"; x.fillRect(cx - fw / 2, y - 1, fw, 0.8);
+      }
+    }
+    // nultý pražec (kosť)
+    const gn = x.createLinearGradient(0, nutY - 4, 0, nutY + 2); gn.addColorStop(0, "#fbf5e4"); gn.addColorStop(1, "#c9bd9e");
+    x.fillStyle = gn; x.fillRect(cx - fw / 2 - 1, nutY - 4, fw + 2, 5);
+    // mechaniky: kolíky na hlave, prevody na boku, pri slimáku drieky naprieč dutinou
+    pegs.forEach((p, i) => {
+      if (!p) return;
+      const s = p.left ? -1 : 1;
+      if (p.neck) {
+        const ex = cx - fw / 2 - 3;
+        x.fillStyle = "#8d9299"; x.fillRect(p.x, p.y - 1.5, ex - p.x, 3);
+        return;
+      }
+      if (scroll) {
+        const ct = top + Math.max(12, headW * 0.32) * 0.8, iw = (fw / 2 - 5) + ((headW - fw) / 2) * (nutY - 6 - p.y) / (nutY - 6 - ct), ex = cx + s * headW / 2;
+        x.strokeStyle = "#2a1a12"; x.lineWidth = 4; x.beginPath(); x.moveTo(cx - s * iw, p.y); x.lineTo(p.x - s * lay.r, p.y); x.stroke();
+        x.strokeStyle = "rgba(255,240,220,.18)"; x.lineWidth = 1; x.beginPath(); x.moveTo(cx - s * iw, p.y - 1.2); x.lineTo(p.x - s * lay.r, p.y - 1.2); x.stroke();
+        x.fillStyle = "#1a110c"; x.beginPath(); x.ellipse(ex + s * 3, p.y, 2.5, 4.5, 0, 0, Math.PI * 2); x.fill();
+        return;
+      }
+      const ex = cx + s * headW / 2, hw = Math.max(5, lay.r * 0.75);
+      const gh = x.createLinearGradient(0, p.y - hw, 0, p.y + hw); gh.addColorStop(0, "#f3f4f6"); gh.addColorStop(0.5, "#9ea4ab"); gh.addColorStop(1, "#5d636a");
+      x.fillStyle = "#7d838a"; x.fillRect(Math.min(ex, p.x), p.y - 1.5, Math.abs(p.x - ex), 3);
+      x.fillStyle = gh; x.beginPath(); x.rect(s > 0 ? ex - 1 : ex - 7, p.y - hw, 8, hw * 2); x.fill();
+      // kolík na hlave
+      const gp = x.createRadialGradient(p.post - 1, p.y - 1, 0, p.post, p.y, 4);
+      gp.addColorStop(0, "#ffffff"); gp.addColorStop(0.6, "#b3b8be"); gp.addColorStop(1, "#5f656c");
+      x.fillStyle = "rgba(0,0,0,.35)"; x.beginPath(); x.arc(p.post + 0.8, p.y + 1, 4.2, 0, Math.PI * 2); x.fill();
+      x.fillStyle = gp; x.beginPath(); x.arc(p.post, p.y, 3.8, 0, Math.PI * 2); x.fill();
+    });
   }
   function drawInst() {
     const cv = $("#t-inst"), tu = curTuning();
@@ -289,36 +419,54 @@
     if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(H * dpr)) { cv.width = Math.round(w * dpr); cv.height = Math.round(H * dpr); }
     const x = cv.getContext("2d"), c = instColors(), n = tu.notes.length;
     const shape = SHAPES[SET.inst] === "banjo" && n !== 5 ? "head" : SHAPES[SET.inst] || "head";
-    const lay = instLayout(n, shape, w, H), { cx, nutY, botY, fw, sx, pegs, headW, r } = lay;
-    x.setTransform(dpr, 0, 0, dpr, 0, 0);
-    x.clearRect(0, 0, w, H);
-    // hlava (alebo hlavica so slimákom) a hmatník
-    x.fillStyle = c.wood; x.strokeStyle = c.line; x.lineWidth = 1;
-    x.beginPath();
-    if (shape === "scroll") {
-      x.moveTo(cx - fw / 2, nutY); x.lineTo(cx - headW / 2, lay.top + 14); x.lineTo(cx + headW / 2, lay.top + 14); x.lineTo(cx + fw / 2, nutY); x.closePath(); x.fill(); x.stroke();
-      x.beginPath(); x.arc(cx, lay.top + 2, Math.max(12, headW * 0.32), 0, Math.PI * 2); x.fill(); x.stroke();
-      x.beginPath(); x.arc(cx, lay.top + 2, Math.max(5, headW * 0.14), 0, Math.PI * 2); x.stroke();
-    } else {
-      x.moveTo(cx - fw / 2, nutY); x.lineTo(cx - headW / 2, lay.top + 4); x.quadraticCurveTo(cx, lay.top - 22, cx + headW / 2, lay.top + 4); x.lineTo(cx + fw / 2, nutY); x.closePath(); x.fill(); x.stroke();
+    const lay = instLayout(n, shape, w, H), { cx, nutY, botY, fw, sx, pegs, r } = lay;
+    // statická časť zo zásobníka
+    const key = [SET.inst, tu.notes.join(), w, H, dpr, shape].join("|");
+    if (instCache.key !== key || !instCache.cv) {
+      const sc = document.createElement("canvas");
+      sc.width = cv.width; sc.height = cv.height;
+      const sx2 = sc.getContext && sc.getContext("2d");
+      if (sx2) { sx2.setTransform(dpr, 0, 0, dpr, 0, 0); drawInstStatic(sx2, lay, n); instCache = { key, cv: sc }; } else instCache = { key: "", cv: null };
     }
-    x.fillStyle = c.board; x.fillRect(cx - fw / 2, nutY, fw, botY - nutY); x.strokeRect(cx - fw / 2, nutY, fw, botY - nutY);
-    for (let f = 1; f <= 4; f++) { const y = nutY + f * (botY - nutY) / 4.6; x.beginPath(); x.moveTo(cx - fw / 2, y); x.lineTo(cx + fw / 2, y); x.stroke(); }
-    x.fillStyle = c.muted; x.fillRect(cx - fw / 2 - 2, nutY - 3, fw + 4, 5);
-    const act = VIS.active, col = VIS.ok ? c.good : VIS.live ? c.warn : c.lamp;
-    x.textAlign = "center"; x.textBaseline = "middle";
+    x.setTransform(1, 0, 0, 1, 0, 0);
+    x.clearRect(0, 0, cv.width, cv.height);
+    if (instCache.cv) x.drawImage(instCache.cv, 0, 0);
+    x.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const act = VIS.active, col = VIS.ok ? c.good : VIS.live ? c.warn : c.lamp, scroll = shape === "scroll";
+    const top = Math.max.apply(null, tu.notes), bow = scroll || FRETLESS[SET.inst];
+    x.textAlign = "center"; x.textBaseline = "middle"; x.lineCap = "round";
     tu.notes.forEach((m, i) => {
       const p = pegs[i], on = i === act, sX = sx(i), y0 = p.neck ? p.y : nutY;
+      // hrúbka podľa výšky tónu; hlboké struny sú opradené (bronz), pri sláčikových matný kov
+      const lw = Math.max(0.7, Math.min(3.2, 0.7 + (top - m) * 0.055 + Math.max(0, 60 - top) * 0.03));
+      const wound = !bow && m < 55, base = bow ? "#cfc8ba" : wound ? "#c4ab78" : "#e4e7eb";
+      const strokeStr = (path, shadow) => {
+        if (shadow && !on) { x.save(); x.translate(1.2, 1.4); path(); x.strokeStyle = "rgba(0,0,0,.4)"; x.lineWidth = lw; x.stroke(); x.restore(); }
+        path();
+        if (on) { x.save(); x.shadowColor = col; x.shadowBlur = 8; x.strokeStyle = col; x.lineWidth = Math.max(2, lw + 0.6); x.stroke(); x.restore(); return; }
+        x.strokeStyle = base; x.lineWidth = lw; x.stroke();
+        if (wound && lw > 1.3) { x.save(); x.setLineDash([0.9, 1.5]); x.strokeStyle = "rgba(60,40,15,.55)"; x.lineWidth = lw * 0.85; x.stroke(); x.restore(); }
+      };
       // struna od kolíka k nultému pražcu
-      x.strokeStyle = on ? col : c.muted; x.lineWidth = on ? 2 : 1 + (n - 1 - i) * 0.5 / Math.max(1, n - 1);
-      x.beginPath();
-      if (p.neck) { x.moveTo(p.x + 8, p.y); x.lineTo(sX, p.y); } else { x.moveTo(p.post, p.y); x.lineTo(sX, nutY - 2); }
-      x.stroke();
-      // kolík (pri slimáku bočná palička s hlavičkou)
-      if (lay.shape === "scroll" && !p.neck) { x.strokeStyle = c.line; x.lineWidth = 4; x.beginPath(); x.moveTo(p.post, p.y); x.lineTo(p.x, p.y); x.stroke(); }
-      x.fillStyle = on ? col : c.board; x.strokeStyle = on ? col : UI.tuned[i] ? c.good : c.line; x.lineWidth = 1.5;
-      x.beginPath(); x.arc(p.x, p.y, r, 0, Math.PI * 2); x.fill(); x.stroke();
-      x.fillStyle = on ? c.ink : c.fg; x.font = "600 " + Math.round(r * 0.95) + "px " + c.font;
+      strokeStr(() => {
+        x.beginPath();
+        if (p.neck) { x.moveTo(cx - fw / 2 - 3, p.y); x.lineTo(sX, p.y); }
+        else if (scroll) { x.moveTo(sX, p.y); x.lineTo(sX, nutY - 3); }
+        else { x.moveTo(p.post, p.y); x.lineTo(sX, nutY - 3); }
+      }, false);
+      if (p.neck) { x.fillStyle = "#d9d4c6"; x.beginPath(); x.arc(sX, p.y, 2.2, 0, Math.PI * 2); x.fill(); }
+      // hlavička kolíka s názvom tónu
+      const kx = r * (scroll ? 1.2 : 1.08), ky = r * (scroll ? 1.02 : 1);
+      if (on) { x.save(); x.shadowColor = col; x.shadowBlur = 10; x.fillStyle = col; x.beginPath(); x.ellipse(p.x, p.y, kx, ky, 0, 0, Math.PI * 2); x.fill(); x.restore(); }
+      else {
+        const gk = x.createLinearGradient(p.x, p.y - ky, p.x, p.y + ky);
+        if (scroll) { gk.addColorStop(0, "#4a3a32"); gk.addColorStop(0.45, "#1d1512"); gk.addColorStop(1, "#0c0807"); }
+        else { gk.addColorStop(0, "#fbfbfc"); gk.addColorStop(0.5, "#c3c8ce"); gk.addColorStop(1, "#80868d"); }
+        x.save(); x.shadowColor = "rgba(0,0,0,.45)"; x.shadowBlur = 4; x.shadowOffsetY = 1.5;
+        x.fillStyle = gk; x.beginPath(); x.ellipse(p.x, p.y, kx, ky, 0, 0, Math.PI * 2); x.fill(); x.restore();
+      }
+      if (UI.tuned[i] && !on) { x.strokeStyle = c.good; x.lineWidth = 2; x.beginPath(); x.ellipse(p.x, p.y, kx + 1.5, ky + 1.5, 0, 0, Math.PI * 2); x.stroke(); }
+      x.fillStyle = on ? c.ink : scroll ? "#f3ede3" : "#1b1e23"; x.font = "700 " + Math.round(r * 0.95) + "px " + c.font;
       x.fillText(P.noteName(m, nopts()).letter, p.x, p.y + 0.5);
       // pri zvolenej strune: kam otočiť
       if (on && VIS.live && !VIS.ok) {
@@ -329,15 +477,15 @@
         x.fillText(lbl, Math.max(tw / 2 + 2, Math.min(w - tw / 2 - 2, p.x)), p.y - r - 8);
       }
       // struna na hmatníku; zvolená sa vlní
-      x.strokeStyle = on ? col : c.muted; x.lineWidth = on ? 2.5 : 1 + (n - 1 - i) * 0.5 / Math.max(1, n - 1);
-      x.beginPath();
       const spacing = fw / n, A = on ? VIS.amp * Math.min(8, spacing * 0.42) : 0;
-      if (!A) { x.moveTo(sX, y0); x.lineTo(sX, botY); }
-      else for (let s = 0; s <= 1.0001; s += 0.0125) {
-        const off = A * Math.sin(Math.PI * s) * Math.sin(2 * Math.PI * 5 * s - VIS.phase), Y = y0 + s * (botY - y0);
-        if (s === 0) x.moveTo(sX + off, Y); else x.lineTo(sX + off, Y);
-      }
-      x.stroke();
+      strokeStr(() => {
+        x.beginPath();
+        if (!A) { x.moveTo(sX, y0); x.lineTo(sX, botY + 8); }
+        else for (let s = 0; s <= 1.0001; s += 0.0125) {
+          const off = A * Math.sin(Math.PI * s) * Math.sin(2 * Math.PI * 5 * s - VIS.phase), Y = y0 + s * (botY + 8 - y0);
+          if (s === 0) x.moveTo(sX + off, Y); else x.lineTo(sX + off, Y);
+        }
+      }, true);
     });
   }
   // Animácia beží len počas ladenia na karte Ladiť.
