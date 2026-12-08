@@ -864,5 +864,11 @@ HCI18N.add('en', {
   remCardNone: "No reminders",
   alarmOpenVisit: "Show visit",
   tRespMin: "Breathing from",
-  tRespMax: "Breathing up to"
+  tRespMax: "Breathing up to",
+  noDoctor: "— no doctor —",
+  fAttDoctor: "Belongs to doctor",
+  attFilterEmpty: "No attachments match the selected filter.",
+  zoomIn: "Zoom in",
+  zoomOut: "Zoom out",
+  zoomHint: "Pinch with two fingers or double-tap to zoom, then drag to move around."
 });

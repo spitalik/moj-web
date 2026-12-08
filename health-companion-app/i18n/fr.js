@@ -864,5 +864,11 @@ HCI18N.add('fr', {
   remCardNone: "Aucun rappel",
   alarmOpenVisit: "Voir le rendez-vous",
   tRespMin: "Respiration de",
-  tRespMax: "Respiration jusqu’à"
+  tRespMax: "Respiration jusqu’à",
+  noDoctor: "— aucun médecin —",
+  fAttDoctor: "Appartient au médecin",
+  attFilterEmpty: "Aucune pièce jointe pour le filtre choisi.",
+  zoomIn: "Agrandir",
+  zoomOut: "Réduire",
+  zoomHint: "Écartez deux doigts ou touchez deux fois pour agrandir, puis faites glisser pour vous déplacer."
 });

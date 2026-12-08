@@ -170,7 +170,11 @@ main[data-tab="checkups"] { --sec: var(--c-checkups); }
 .section-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 6px; flex-wrap: wrap; }
 
 .photo-field .photo-prev img { display: block; max-width: 100%; max-height: 220px; border-radius: 12px; margin: 4px 0 8px; }
-.photo-detail .photo-prev img { max-height: 62vh; margin: 0 auto 10px; }
+.photo-detail .photo-prev { overflow: hidden; touch-action: none; border-radius: 12px; margin-bottom: 10px; cursor: zoom-in; user-select: none; -webkit-user-select: none; }
+.photo-detail .photo-prev.zoomed { cursor: grab; }
+.photo-detail .photo-prev img { max-height: 62vh; margin: 0 auto; transform-origin: 50% 50%; -webkit-user-drag: none; }
+.photo-detail .zoom-btn { min-width: 40px; font-size: 18px; font-weight: 700; line-height: 1; }
+.photo-detail .zoom-hint { text-align: center; margin: -4px 0 8px; }
 .photo-detail .photo-btns { justify-content: center; margin-bottom: 10px; }
 .crop-stage { position: relative; display: inline-block; max-width: 100%; overflow: hidden; touch-action: none; user-select: none; -webkit-user-select: none; line-height: 0; margin: 4px 0 8px; border-radius: 8px; }
 .crop-stage img { display: block; max-width: 100%; max-height: 55vh; pointer-events: none; }
@@ -2272,7 +2276,15 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
   var PAST_LIMIT = 5;
   var vFilter = '';  // filter návštev podľa lekára zo zoznamu ('' = všetci)
   var qFilter = '', attFilter = '';  // filter podľa návštevy ('' = všetky, '__none' = bez návštevy)
+  var attDoc = '';  // filter príloh podľa lekára ('' = všetci)
   function visitAtts(v) { return state.attachments.filter(function (x) { return x.visitId === v.id; }); }
+  // Lekár prílohy: priamo priradený, inak lekár jej návštevy.
+  function attContactId(x) {
+    if (x.contactId && findBy(state.contacts, x.contactId)) return x.contactId;
+    var v = findBy(state.visits, x.visitId);
+    return v ? visitContactId(v) : null;
+  }
+  function contactAtts(c) { return state.attachments.filter(function (x) { return attContactId(x) === c.id; }); }
   function visitQs(v) { return state.questions.filter(function (q) { return !q.done && q.visitId === v.id; }); }
   function pastVisits() {
     var td = today();
@@ -2387,6 +2399,7 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
         '<div class="form-actions" style="margin-top:10px">' +
           (c.phone ? '<a class="btn small primary" data-act="noop" href="' + esc(HC.telHref(c.phone)) + '">' + icon('phone') + t('callBtn') + '</a>' : '') +
           '<button class="btn small" data-act="doctor-visits" data-id="' + esc(c.id) + '">' + esc(t('docTabVisits')) + ' (' + state.visits.filter(function (v) { return visitContactId(v) === c.id; }).length + ')</button>' +
+          '<button class="btn small" data-act="doctor-atts" data-id="' + esc(c.id) + '">' + icon('clip') + esc(t('attTitle')) + ' (' + contactAtts(c).length + ')</button>' +
           '<button class="btn small" data-act="doctor-history" data-id="' + esc(c.id) + '">' + icon('timer') + ' ' + esc(t('histBtn')) + '</button>' +
           editDelBtns('contact', c.id) + '</div>';
       return '<section class="card" id="contact-' + esc(c.id) + '">' + head + body + '</section>';
@@ -2396,16 +2409,24 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
     var html = '<div class="section-head"><h2>' + t('attTitle') + '</h2>' + roundAdd('add-att', t('addAtt')) + '</div>';
     if (!state.attachments.length) return html + '<div class="empty">' + t('attEmpty') + '</div>';
     attFilter = validFilter(attFilter);
+    if (attDoc && !findBy(state.contacts, attDoc)) attDoc = '';
+    if (state.contacts.length) {
+      html += '<label class="filter-line">' + esc(t('filterDoctor')) + '<select data-change="adfilter">' +
+        '<option value="">' + esc(t('filterAllDoctors')) + '</option>' +
+        sortBy(state.contacts, 'name').map(function (c) { return '<option value="' + esc(c.id) + '"' + (attDoc === c.id ? ' selected' : '') + '>' + esc(c.name + (c.specialty ? ' – ' + c.specialty : '')) + '</option>'; }).join('') +
+        '</select></label>';
+    }
     html += visitFilterSel('afilter', attFilter);
-    var atts = sortBy(state.attachments, 'date', true).filter(function (x) { return matchVisit(x, attFilter); });
-    if (!atts.length) return html + '<div class="empty">' + t('filterEmpty') + '</div>';
+    var atts = sortBy(state.attachments, 'date', true).filter(function (x) { return matchVisit(x, attFilter) && (!attDoc || attContactId(x) === attDoc); });
+    if (!atts.length) return html + '<div class="empty">' + t('attFilterEmpty') + '</div>';
     return html + atts.map(function (x) {
       var v = findBy(state.visits, x.visitId);
-      // Náhľad: obrázok sa dočíta po vykreslení (fillAttThumbs), PDF má ikonu. Ťuknutie otvorí Upraviť prílohu.
+      var dc = !v && x.contactId ? findBy(state.contacts, x.contactId) : null;
+      // Náhľad: obrázok sa dočíta po vykreslení (fillAttThumbs), PDF má ikonu. Ťuknutie otvorí prílohu (ako Otvoriť).
       var isImg = String(x.mime).indexOf('image/') === 0;
-      var thumb = '<button type="button" class="att-thumb" data-act="edit-att" data-id="' + esc(x.id) + '" aria-label="' + esc(t('attEditTitle')) + '" title="' + esc(t('attEditTitle')) + '">' +
+      var thumb = '<button type="button" class="att-thumb" data-act="open-att" data-id="' + esc(x.id) + '" aria-label="' + esc(t('attOpen')) + '" title="' + esc(t('attOpen')) + '">' +
         (isImg ? '<img data-att-thumb="' + esc(x.id) + '" alt="">' : icon('clip') + '<span>PDF</span>') + '</button>';
-      return '<section class="card"><div class="att-head">' + thumb + '<div class="info"><strong>' + esc(x.name) + '</strong><div class="muted">' + fmtDate(x.date) + (v ? ' · ' + esc(visitLabel(v)) : '') + ' · ' + Math.round((x.size || 0) / 1024) + ' kB</div></div></div>' +
+      return '<section class="card"><div class="att-head">' + thumb + '<div class="info"><strong>' + esc(x.name) + '</strong><div class="muted">' + fmtDate(x.date) + (v ? ' · ' + esc(visitLabel(v)) : dc ? ' · ' + esc(dc.name) : '') + ' · ' + Math.round((x.size || 0) / 1024) + ' kB</div></div></div>' +
         '<div class="form-actions" style="margin-top:8px"><button class="btn small primary" data-act="open-att" data-id="' + esc(x.id) + '">' + t('attOpen') + '</button>' +
         '<button class="btn small" data-act="edit-att" data-id="' + esc(x.id) + '">' + t('edit') + '</button>' +
         '<button class="btn small danger" data-act="del-att" data-id="' + esc(x.id) + '">' + t('remove') + '</button></div></section>';
@@ -2856,17 +2877,22 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
       });
     },
     // a: existujúca príloha (úprava), orig: jej obrázok ako data URL (PDF nemá náhľad).
-    attachment: function (preVisit, a, orig) {
+    // preDoc: predvolený lekár (pridanie z filtra Lekár).
+    attachment: function (preVisit, a, orig, preDoc) {
       var isEdit = !!a;
       orig = orig || '';
       var visitOptions = [{ value: '', label: t('noVisit') }].concat(sortBy(state.visits, 'date', true).map(function (v) {
         return { value: v.id, label: visitLabel(v) };
       }));
+      var docOptions = [{ value: '', label: t('noDoctor') }].concat(sortBy(state.contacts, 'name').map(function (c) {
+        return { value: c.id, label: c.name + (c.specialty ? ' – ' + c.specialty : '') };
+      }));
       openForm(isEdit ? t('attEditTitle') : t('attTitle'), [
         { name: 'file', label: t('fAttFile'), type: 'photo', pdf: true, maxPx: 2000, pdfName: isEdit && !orig ? a.name : '' },
         { name: 'name', label: t('fAttName') },
+        { name: 'contactId', label: t('fAttDoctor'), type: 'select', options: docOptions },
         { name: 'visitId', label: t('fQVisit'), type: 'select', options: visitOptions }
-      ], isEdit ? { file: orig, name: a.name, visitId: a.visitId || '' } : { visitId: preVisit || '' }, function (v) {
+      ], isEdit ? { file: orig, name: a.name, visitId: a.visitId || '', contactId: a.contactId || '' } : { visitId: preVisit || '', contactId: preDoc || '' }, function (v) {
         var p = v.file;
         if (!p.data && !p.pdf) return t('errAttFile');
         // Čo sa uloží: nové PDF, nový/orezaný obrázok, alebo pri úprave pôvodný súbor bez zmeny.
@@ -2885,9 +2911,10 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
               if (isEdit) {
                 a.name = v.name || (nf ? fname : a.name);
                 a.visitId = v.visitId || null;
+                a.contactId = v.contactId || null;
                 if (nf) { a.mime = nf.mime; a.size = nf.buf.byteLength; }
               } else {
-                state.attachments.push({ id: id, name: v.name || fname, mime: nf.mime, size: nf.buf.byteLength, date: today(), visitId: v.visitId || null });
+                state.attachments.push({ id: id, name: v.name || fname, mime: nf.mime, size: nf.buf.byteLength, date: today(), visitId: v.visitId || null, contactId: v.contactId || null });
               }
             });
             toast(t('attSaved'));
@@ -3485,11 +3512,89 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
   function photoDetail(src, alt, maxPx, extra) {
     return '<fieldset class="photo-field photo-detail" data-photo="detailPhoto" data-max="' + maxPx + '">' +
       '<div class="photo-main"><div class="photo-prev"><img src="' + esc(src) + '" alt="' + esc(alt) + '"></div>' +
+      '<p class="muted small-note zoom-hint">' + esc(t('zoomHint')) + '</p>' +
       '<div class="photo-btns">' +
+      '<button type="button" class="btn small zoom-btn" data-zoom="-1" aria-label="' + esc(t('zoomOut')) + '" title="' + esc(t('zoomOut')) + '">−</button>' +
+      '<button type="button" class="btn small zoom-btn" data-zoom="1" aria-label="' + esc(t('zoomIn')) + '" title="' + esc(t('zoomIn')) + '">+</button>' +
       '<button type="button" class="btn small" data-photo-crop>' + icon('crop') + ' ' + esc(t('photoCrop')) + '</button>' +
       '<button type="button" class="btn small" data-photo-rotate>' + icon('rotate') + ' ' + esc(t('photoRotate')) + '</button>' +
       '</div>' + (extra || '') + '</div><div class="photo-crop" hidden></div>' +
       '<input type="hidden" name="detailPhoto" value="' + esc(src) + '"></fieldset>';
+  }
+  // Priblíženie obrázka v detaile: dvoma prstami, dvojitým ťuknutím, kolieskom myši alebo tlačidlami −/+.
+  // Priblížený obrázok sa posúva prstom. Po orezaní či otočení (nový <img>) sa priblíženie zruší.
+  var ZOOM_MAX = 6;
+  function initZoom(box) {
+    var prev = box && box.querySelector('.photo-prev');
+    if (!prev) return;
+    var img = null, s = 1, x = 0, y = 0, pts = {}, g = null;
+    function cur() { var i = prev.querySelector('img'); if (i !== img) { img = i; s = 1; x = 0; y = 0; } return img; }
+    // Pomer medzi súradnicami ukazovateľa a CSS pixelmi (zväčšenie písma v appke používa CSS zoom).
+    function k() { return prev.getBoundingClientRect().width / (prev.offsetWidth || 1) || 1; }
+    function local(p) { var r = prev.getBoundingClientRect(), q = k(); return { x: (p.x - r.left) / q - prev.offsetWidth / 2, y: (p.y - r.top) / q - prev.offsetHeight / 2 }; }
+    function clamp() {
+      if (s <= 1.001) { s = 1; x = 0; y = 0; return; }
+      var mx = Math.max(0, (img.offsetWidth * s - prev.offsetWidth) / 2), my = Math.max(0, (img.offsetHeight * s - prev.offsetHeight) / 2);
+      x = Math.min(mx, Math.max(-mx, x)); y = Math.min(my, Math.max(-my, y));
+    }
+    function apply(anim) {
+      if (!cur()) return;
+      clamp();
+      img.style.transition = anim ? 'transform .2s ease-out' : 'none';
+      img.style.transform = s === 1 ? '' : 'translate(' + x + 'px,' + y + 'px) scale(' + s + ')';
+      prev.classList.toggle('zoomed', s > 1);
+    }
+    // Priblíženie na ns so zachovaním bodu c (súradnice od stredu) pod prstom.
+    function zoomAt(ns, c, anim) {
+      if (!cur()) return;
+      ns = Math.min(ZOOM_MAX, Math.max(1, ns));
+      x = c.x - (c.x - x) * ns / s; y = c.y - (c.y - y) * ns / s; s = ns;
+      apply(anim);
+    }
+    function mid() { var a = Object.keys(pts).map(function (i) { return pts[i]; }); return { x: (a[0].x + a[1].x) / 2, y: (a[0].y + a[1].y) / 2, d: Math.hypot(a[0].x - a[1].x, a[0].y - a[1].y) || 1 }; }
+    function begin() {
+      var n = Object.keys(pts).length;
+      if (n >= 2) { var m = mid(), c = local(m); g = { pinch: true, d: m.d, s: s, u: { x: (c.x - x) / s, y: (c.y - y) / s } }; }
+      else if (n === 1) { var p = pts[Object.keys(pts)[0]]; g = { pinch: false, px: p.x, py: p.y, x: x, y: y }; }
+      else g = null;
+    }
+    prev.addEventListener('pointerdown', function (e) {
+      if (!cur()) return;
+      pts[e.pointerId] = { x: e.clientX, y: e.clientY };
+      try { prev.setPointerCapture(e.pointerId); } catch (err) {}
+      begin();
+    });
+    prev.addEventListener('pointermove', function (e) {
+      if (!pts[e.pointerId] || !g || !cur()) return;
+      pts[e.pointerId] = { x: e.clientX, y: e.clientY };
+      if (g.pinch && Object.keys(pts).length >= 2) {
+        var m = mid(), c = local(m);
+        s = Math.min(ZOOM_MAX, Math.max(1, g.s * m.d / g.d));
+        x = c.x - g.u.x * s; y = c.y - g.u.y * s;
+        apply(false);
+      } else if (!g.pinch && s > 1) {
+        var q = k();
+        x = g.x + (e.clientX - g.px) / q; y = g.y + (e.clientY - g.py) / q;
+        apply(false);
+      }
+    });
+    function up(e) { if (!pts[e.pointerId]) return; delete pts[e.pointerId]; begin(); }
+    prev.addEventListener('pointerup', up);
+    prev.addEventListener('pointercancel', up);
+    prev.addEventListener('dblclick', function (e) {
+      if (!cur()) return;
+      if (s > 1) { s = 1; apply(true); } else zoomAt(2.5, local({ x: e.clientX, y: e.clientY }), true);
+    });
+    prev.addEventListener('wheel', function (e) {
+      if (!cur()) return;
+      e.preventDefault();
+      zoomAt(s * (e.deltaY < 0 ? 1.2 : 1 / 1.2), local({ x: e.clientX, y: e.clientY }), false);
+    }, { passive: false });
+    box.addEventListener('click', function (e) {
+      var b = e.target.closest && e.target.closest('[data-zoom]');
+      if (!b || !cur()) return;
+      zoomAt(Number(b.dataset.zoom) > 0 ? s * 1.6 : s / 1.6, { x: 0, y: 0 }, true);
+    });
   }
   // Otočenie obrázka (data URL) o 90° v smere hodinových ručičiek; rozmery sa vymenia, kvalita JPEG ostane vysoká.
   function rotateImage(src) {
@@ -3717,6 +3822,7 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
     if (!m || !m.photo) return;
     document.getElementById('dlg-title').textContent = m.name;
     dlgFields.innerHTML = photoDetail(m.photo, m.name, 800);
+    initZoom(dlgFields.querySelector('[data-photo]'));
     dlgFields.querySelector('[data-photo]')._onChange = function (data) {
       commit(function () { m.photo = data; });
       toast(t('photoSaved'));
@@ -4006,7 +4112,7 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
       case 'visit': handleAct('open-visit', id); break;
       case 'contact': docTab = 'doctors'; setPref('docTab', docTab); openContacts[id] = true; setView('doctor'); flashEl('contact-' + id); break;
       case 'question': docTab = 'questions'; setPref('docTab', docTab); qFilter = ''; setView('doctor'); break;
-      case 'att': docTab = 'att'; setPref('docTab', docTab); attFilter = ''; setView('doctor'); break;
+      case 'att': docTab = 'att'; setPref('docTab', docTab); attFilter = ''; attDoc = ''; setView('doctor'); break;
       case 'checkup': setView('checkups'); flashEl('chk-' + id); break;
       case 'vacc': setView('checkups'); flashEl('vac-' + id); break;
       case 'lab': measureType = 'labs'; setView('measure'); break;
@@ -4051,6 +4157,7 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
       var isImg = String(meta.mime).indexOf('image/') === 0;
       var dl = '<a class="btn primary block" data-att-dl href="' + url + '" download="' + esc(meta.name) + '">' + t('attDownload') + '</a>';
       dlgFields.innerHTML = isImg ? photoDetail(url, meta.name, 2000, dl) : '<p class="muted">PDF</p>' + dl;
+      if (isImg) initZoom(dlgFields.querySelector('[data-photo]'));
       if (isImg) dlgFields.querySelector('[data-photo]')._onChange = function (data) {
         // Upravená fotka nahradí súbor prílohy (JPEG); prípona v názve sa zmení na .jpg.
         fetch(data).then(function (r) { return r.arrayBuffer(); }).then(function (buf) {
@@ -4107,6 +4214,7 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
     if (e.target.dataset && e.target.dataset.change === 'vfilter') { vFilter = e.target.value; showAllPast = false; render(); return; }
     if (e.target.dataset && e.target.dataset.change === 'qfilter') { qFilter = e.target.value; render(); return; }
     if (e.target.dataset && e.target.dataset.change === 'afilter') { attFilter = e.target.value; render(); return; }
+    if (e.target.dataset && e.target.dataset.change === 'adfilter') { attDoc = e.target.value; render(); return; }
     if (e.target.dataset && e.target.dataset.change === 'symname') { symName = e.target.value; render(); return; }
     if (e.target.dataset && e.target.dataset.change === 'symperiod') { symPeriod = e.target.value; render(); return; }
     if (e.target.dataset && e.target.dataset.change === 'birth') {
@@ -4257,8 +4365,11 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
       case 'add-contact': forms.contact(null); break;
       case 'edit-contact': forms.contact(findBy(state.contacts, id)); break;
       case 'del-contact':
-        confirmDelete(t('confirmDeleteContact')).then(function (ok) { if (ok) commit(function () { state.contacts = removeBy(state.contacts, id); }); }); break;
-      case 'add-att': forms.attachment(view === 'doctor' && docTab === 'att' && attFilter !== '__none' ? attFilter : ''); break;
+        confirmDelete(t('confirmDeleteContact')).then(function (ok) { if (ok) commit(function () {
+          state.contacts = removeBy(state.contacts, id);
+          state.attachments.forEach(function (x) { if (x.contactId === id) x.contactId = null; });
+        }); }); break;
+      case 'add-att': forms.attachment(view === 'doctor' && docTab === 'att' && attFilter !== '__none' ? attFilter : '', null, '', view === 'doctor' && docTab === 'att' ? attDoc : ''); break;
       case 'open-att': openAttachment(id); break;
       case 'edit-att': editAttachment(id); break;
       case 'del-att':
@@ -4281,14 +4392,16 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
           });
         }); break;
       case 'doc-tab':
-        docTab = el.dataset.key; setPref('docTab', docTab); qFilter = ''; attFilter = ''; vFilter = ''; render(); window.scrollTo(0, 0); break;
+        docTab = el.dataset.key; setPref('docTab', docTab); qFilter = ''; attFilter = ''; attDoc = ''; vFilter = ''; render(); window.scrollTo(0, 0); break;
       case 'doctor-history': openVisitHistory(id, 3); break;
       case 'doctor-visits':
         docTab = 'visits'; setPref('docTab', docTab); vFilter = id; showAllPast = false; setView('doctor'); break;
       case 'visit-questions':
         docTab = 'questions'; setPref('docTab', docTab); qFilter = id; setView('doctor'); break;
       case 'visit-atts':
-        docTab = 'att'; setPref('docTab', docTab); attFilter = id; setView('doctor'); break;
+        docTab = 'att'; setPref('docTab', docTab); attFilter = id; attDoc = ''; setView('doctor'); break;
+      case 'doctor-atts':
+        docTab = 'att'; setPref('docTab', docTab); attFilter = ''; attDoc = id; setView('doctor'); window.scrollTo(0, 0); break;
       case 'toggle-visit': openVisits[id] = !openVisits[id]; render(); break;
       case 'toggle-contact': openContacts[id] = !openContacts[id]; render(); break;
       case 'toggle-answered': showAnswered = !showAnswered; render(); break;

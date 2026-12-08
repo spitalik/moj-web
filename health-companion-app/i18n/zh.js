@@ -864,5 +864,11 @@ HCI18N.add('zh', {
   remCardNone: "无提醒",
   alarmOpenVisit: "查看就诊",
   tRespMin: "呼吸下限",
-  tRespMax: "呼吸上限"
+  tRespMax: "呼吸上限",
+  noDoctor: "— 无医生 —",
+  fAttDoctor: "所属医生",
+  attFilterEmpty: "所选筛选条件下没有附件。",
+  zoomIn: "放大",
+  zoomOut: "缩小",
+  zoomHint: "双指张开或双击放大，然后拖动查看。"
 });

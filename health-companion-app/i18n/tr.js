@@ -864,5 +864,11 @@ HCI18N.add('tr', {
   remCardNone: "Hatırlatma yok",
   alarmOpenVisit: "Randevuyu göster",
   tRespMin: "Solunum en az",
-  tRespMax: "Solunum en çok"
+  tRespMax: "Solunum en çok",
+  noDoctor: "— doktor yok —",
+  fAttDoctor: "Ait olduğu doktor",
+  attFilterEmpty: "Seçilen filtre için ek yok.",
+  zoomIn: "Yakınlaştır",
+  zoomOut: "Uzaklaştır",
+  zoomHint: "İki parmakla veya çift dokunarak yakınlaştırın, sonra sürükleyerek gezinin."
 });

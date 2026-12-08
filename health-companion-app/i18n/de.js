@@ -864,5 +864,11 @@ HCI18N.add('de', {
   remCardNone: "Keine Erinnerungen",
   alarmOpenVisit: "Termin anzeigen",
   tRespMin: "Atmung ab",
-  tRespMax: "Atmung bis"
+  tRespMax: "Atmung bis",
+  noDoctor: "— kein Arzt —",
+  fAttDoctor: "Gehört zum Arzt",
+  attFilterEmpty: "Für den gewählten Filter gibt es keine Anhänge.",
+  zoomIn: "Vergrößern",
+  zoomOut: "Verkleinern",
+  zoomHint: "Mit zwei Fingern oder Doppeltippen vergrößern, dann mit dem Finger verschieben."
 });

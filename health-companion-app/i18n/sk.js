@@ -864,5 +864,11 @@ HCI18N.add('sk', {
   remCardNone: "Bez pripomienok",
   alarmOpenVisit: "Zobraziť návštevu",
   tRespMin: "Dych od",
-  tRespMax: "Dych do"
+  tRespMax: "Dych do",
+  noDoctor: "— bez lekára —",
+  fAttDoctor: "Patrí k lekárovi",
+  attFilterEmpty: "Pre vybraný filter tu nie sú žiadne prílohy.",
+  zoomIn: "Priblížiť",
+  zoomOut: "Oddialiť",
+  zoomHint: "Priblížte dvoma prstami alebo dvojitým ťuknutím, potom posúvajte prstom."
 });

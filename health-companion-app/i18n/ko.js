@@ -864,5 +864,11 @@ HCI18N.add('ko', {
   remCardNone: "알림 없음",
   alarmOpenVisit: "진료 보기",
   tRespMin: "호흡 최소",
-  tRespMax: "호흡 최대"
+  tRespMax: "호흡 최대",
+  noDoctor: "— 의사 없음 —",
+  fAttDoctor: "담당 의사",
+  attFilterEmpty: "선택한 필터에 해당하는 첨부 파일이 없습니다.",
+  zoomIn: "확대",
+  zoomOut: "축소",
+  zoomHint: "두 손가락으로 벌리거나 두 번 탭해 확대한 뒤 끌어서 이동하세요."
 });

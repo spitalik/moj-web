@@ -864,5 +864,11 @@ HCI18N.add('pt', {
   remCardNone: "Sem lembretes",
   alarmOpenVisit: "Ver consulta",
   tRespMin: "Respiração de",
-  tRespMax: "Respiração até"
+  tRespMax: "Respiração até",
+  noDoctor: "— sem médico —",
+  fAttDoctor: "Pertence ao médico",
+  attFilterEmpty: "Não há anexos para o filtro selecionado.",
+  zoomIn: "Aproximar",
+  zoomOut: "Afastar",
+  zoomHint: "Afaste dois dedos ou toque duas vezes para ampliar e depois arraste para se mover."
 });

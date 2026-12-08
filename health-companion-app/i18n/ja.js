@@ -864,5 +864,11 @@ HCI18N.add('ja', {
   remCardNone: "通知なし",
   alarmOpenVisit: "受診を表示",
   tRespMin: "呼吸数 下限",
-  tRespMax: "呼吸数 上限"
+  tRespMax: "呼吸数 上限",
+  noDoctor: "— 医師なし —",
+  fAttDoctor: "担当医",
+  attFilterEmpty: "選択した条件に一致する添付ファイルはありません。",
+  zoomIn: "拡大",
+  zoomOut: "縮小",
+  zoomHint: "2本の指で広げるかダブルタップで拡大し、指でドラッグして移動します。"
 });
