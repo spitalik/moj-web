@@ -16,6 +16,8 @@ function nightCard() {
   let h = '<div class="card"><div class="eyebrow">' + L("soundTitle") + "</div><h3>" + L("nightQ") + "</h3>" +
     '<p class="small muted">' + L(intro) + "</p>";
   if (SET.autoOn) h += '<p class="small">' + L("nightAuto", { from: esc(SET.autoFrom), to: esc(SET.autoTo) }) + "</p>";
+  // Android: aktualizácia z Obchodu Play (najmä Android System WebView) ukončí appku aj s nahrávaním
+  if (bgPlugin()) h += '<p class="small muted">' + L("nightMoveTip") + "</p>" + '<p class="small muted">' + L("nightNetTip") + "</p>";
   // hlavná akcia karty: plná farba a červený krúžok ako znak nahrávania
   h += '<button class="btn" data-act="startNight" type="button"><span class="rec-dot" aria-hidden="true"></span>' + L("btnStartNight") + "</button>";
   if (SET.autoOn && !autoWindow(Date.now())) h += '<button class="btn ghost" data-act="standby" type="button">' + L("btnStandby", { time: esc(SET.autoFrom) }) + "</button>";
@@ -41,6 +43,7 @@ function viewToday() {
   if (D.sounds[t]) {
     const s = D.sounds[t];
     h += '<div class="card"><div class="eyebrow">' + L("soundToday") + "</div><p>" + soundLine(s).replace(/^./, c => c.toUpperCase()) + "</p>" +
+      (s.interrupted ? '<p class="small t-lamp">' + (s.cause ? L("stop." + s.cause, { time: clock(s.causeAt || s.end) }) : L("interruptedLine", { time: clock(s.end) })) + "</p>" : "") +
       '<button class="link" data-act="soundReport" data-key="' + t + '" type="button">' + L("soundTrackLink") + "</button></div>";
   }
 
@@ -417,9 +420,10 @@ function openNightDetail(d) {
   else h += '<div class="chips">' + fs.map(F => '<span class="chip static"><span aria-hidden="true">' + F.icon + "</span>" + F.name + "</span>").join("") + "</div>";
   h += "</div>";
   const s = D.sounds[d];
-  if (s) h += '<div class="card"><div class="eyebrow">' + L("soundNight") + "</div><p>" + cap(soundLine(s)) + "</p>" +
-    '<button class="link" data-act="soundReport" data-key="' + d + '" type="button">' + L("soundTrackLink") + "</button></div>";
+  // zvuková stopa a pohyb na posteli priamo v detaile (bez ďalšieho okna)
+  if (s) h += soundSections(d);
   showSheet(h + "</div>");
+  if (s) markMissingClips(nightFiles(s));
 }
 
 // Ranný check-in
@@ -463,10 +467,27 @@ function ciGuess() {
   if (t.src !== "rec" && b !== null && u !== null) {
     const h = ((u - b + 1440) % 1440) / 60;
     if (h < 3 || h > 14) return null;
-    return { h, pick: nearestDuration(h), times: true };
+    return { h, pick: nearestDuration(h), src: "times" };
   }
-  return ci.sug;
+  const mv = ciMotion();
+  if (mv && mv.sleepMin >= 180 && mv.sleepMin <= 840) { const h = mv.sleepMin / 60; return { h, pick: nearestOf(QUESTIONS[1].vals, h), src: "move" }; }
+  return ci.sug ? Object.assign({ src: "rec" }, ci.sug) : null;
 }
+// Súhrn pohybu z nočného záznamu (len Android, telefón na matraci); null, ak sa spánok z pohybu neodhadol.
+function ciMotion() {
+  const s = D.sounds[ci.date], m = s && !s.partial && s.motion;
+  return m && !m.still && Number.isFinite(m.sleepMin) ? m : null;
+}
+const nearestOf = (vals, x) => vals.reduce((best, v) => Math.abs(v - x) < Math.abs(best - x) ? v : best, vals[0]);
+// Návrh pre zaspávanie a prebudenia podľa pohybu.
+function ciMoveGuess(key) {
+  const m = ciMotion();
+  if (!m) return null;
+  if (key === "latency") { const v = m.latencyMin; return { pick: v < 15 ? 10 : v < 30 ? 22 : v < 60 ? 45 : 75, src: "move", n: v }; }
+  if (key === "wakes") return { pick: Math.min(3, m.wakes), src: "move", n: m.wakes };
+  return null;
+}
+const SUG_TAG = { times: "byTimes", move: "byMotion", rec: "byRecord" };
 const nearestDuration = h => { const o = QUESTIONS[1].vals; return o.reduce((best, v) => Math.abs(v - (h - 0.25)) < Math.abs(best - (h - 0.25)) ? v : best, o[0]); };
 // Výber dňa na doplnenie alebo opravu ranného záznamu: posledných BACKFILL_DAYS dní, chýbajúce zvýraznené.
 function openDayPicker() {
@@ -512,10 +533,12 @@ function renderCheckin() {
 }
 // Možnosti otázky; pri dĺžke spánku so zvýraznenou navrhnutou možnosťou (z časov alebo z nočného záznamu).
 function ciOpts(q) {
-  const g = q.key === "duration" ? ciGuess() : null, sug = g ? g.pick : null;
-  let h = g ? '<p class="small muted">' + L(g.times ? "ciSuggestTimes" : "ciSuggest", { h: hmShort(g.h) }) + "</p>" : "";
+  const g = q.key === "duration" ? ciGuess() : ciMoveGuess(q.key), sug = g ? g.pick : null;
+  let h = "";
+  if (g && q.key === "duration") h = '<p class="small muted">' + L({ times: "ciSuggestTimes", move: "ciSuggestMove", rec: "ciSuggest" }[g.src], { h: hmShort(g.h) }) + "</p>";
+  else if (g) h = '<p class="small muted">' + L(q.key === "latency" ? "ciMoveLatency" : "ciMoveWakes", { n: g.n }) + "</p>";
   h += '<div class="opts">';
-  q.opts.forEach(([v, l], i) => { h += '<button class="opt' + (v === sug ? " sug" : "") + '" type="button" data-ans="' + v + '"><span class="n">' + (q.num ? v : i + 1) + "</span>" + l + (v === sug ? ' <span class="small t-lamp">· ' + L(g.times ? "byTimes" : "byRecord") + "</span>" : "") + "</button>"; });
+  q.opts.forEach(([v, l], i) => { h += '<button class="opt' + (v === sug ? " sug" : "") + '" type="button" data-ans="' + v + '"><span class="n">' + (q.num ? v : i + 1) + "</span>" + l + (v === sug ? ' <span class="small t-lamp">· ' + L(SUG_TAG[g.src]) + "</span>" : "") + "</button>"; });
   return h + "</div>";
 }
 // Písanie času v rannom zázname: platný čas sa hneď zapamätá a návrh dĺžky spánku sa prepočíta.
@@ -652,6 +675,7 @@ function openPrivacy() {
     (NATIVE ? '<p class="small">' + L("pGoogle") + "</p>" : "") + "</div>";
   h += '<div class="card"><h3>' + L("pStoredTitle") + '</h3><ul class="small plain">' +
     ["pStored1", "pStored2", "pStored3", "pStored4", "pStored5", "pStored6"].map(k => "<li>" + L(k, { state: L(SET.soundAudio ? "pOn" : "pOff") }) + "</li>").join("") +
+    (bgPlugin() ? "<li>" + L("pMotion") + "</li>" : "") +
     (notifPlugin() ? "<li>" + L("pReminders") + "</li>" : "") + "</ul></div>";
   h += '<div class="card"><h3>' + L("pHealthTitle") + '</h3><p class="small">' + L("pHealth") + "</p></div>";
   h += '<div class="card"><h3>' + L("pMicTitle") + '</h3><p class="small">' + L("pMic", { bg: bgPlugin() ? L("pMicBg") : "" }) + "</p></div>";
@@ -748,8 +772,8 @@ async function scheduleReminders() {
 // Telesné údaje (nepovinné): výška, história hmotnosti, rok narodenia a pohlavie.
 // Optimálne rozmedzie: dospelí BMI 18,5–24,9 (WHO); od 65 rokov BMI 22–27, pri ktorom majú starší ľudia
 // najlepšie výsledky. Do 18 rokov sa BMI dospelých nepoužíva (rastové grafy podľa veku a pohlavia).
-// Pohlavie: orientačný cieľ v rámci rozmedzia (vzorec ideálnej hmotnosti podľa Devina pre mužov a ženy)
-// a rizikové faktory spánkového apnoe (mužské pohlavie, vek nad 50, BMI nad 35 – ako v dotazníku STOP-BANG).
+// Pohlavie: orientačný cieľ v rámci rozmedzia (vzorec ideálnej hmotnosti podľa Devina pre mužov a ženy).
+// Appka zámerne nehodnotí riziko spánkového apnoe ani inej choroby: to by z nej robilo zdravotnícku pomôcku (MDR).
 const numIn = v => { const s = String(v).trim().replace(",", "."); return /^\d+(\.\d+)?$/.test(s) ? Number(s) : null; };
 const okHeight = v => v !== null && v >= 120 && v <= 230;
 const okWeight = v => v !== null && v >= 30 && v <= 300;
@@ -757,7 +781,6 @@ const thisYear = () => new Date().getFullYear();
 const okBirth = v => v !== null && Number.isInteger(v) && v >= 1900 && v <= thisYear();
 const SEX_LABEL = { f: "sexF", m: "sexM" };   // kľúče v slovníku
 const CAT = { under: "catUnder", low: "catLow", ok: "catOk", over: "catOver", obese: "catObese" };
-const RISK = { male: "riskMale", age: "riskAge", bmi35: "riskBmi" };
 function cleanBody(b) {
   b = b && typeof b === "object" ? b : {};
   const height = okHeight(Number(b.height)) ? Math.round(Number(b.height)) : null;
@@ -786,11 +809,7 @@ function bodyInfo() {
   // orientačný cieľ: ideálna hmotnosť pre pohlavie a výšku, ale vždy v optimálnom rozmedzí
   const ibw = sex && b.height > 152.4 ? (sex === "m" ? 50 : 45.5) + 0.906 * (b.height - 152.4) : null;
   const target = ibw === null ? null : clamp(ibw, lo, hi);
-  const risks = [];
-  if (sex === "m") risks.push("male");
-  if (age !== null && age > 50) risks.push("age");
-  if (bmi > 35) risks.push("bmi35");
-  return Object.assign(base, { senior, bLo, bHi, lo, hi, cat, target, risks,
+  return Object.assign(base, { senior, bLo, bHi, lo, hi, cat, target,
     over: w.kg > hi ? w.kg - hi : 0, under: w.kg < lo ? lo - w.kg : 0, heavy: senior ? bmi > 27 : bmi >= 25 });
 }
 const kg = v => dec0(v) + " kg";
@@ -865,8 +884,7 @@ function weightCard() {
   h += "<p>" + bodyLine() + "</p>";
   if (i.child) return h + "</div>";
   const s = snoreStats(addDays(today(), -30));
-  const regular = s.heavy >= 3, nights = D.nights.slice(-14);
-  const tired = nights.length >= 5 && mean(nights.map(n => n.energy)) <= 2.5;
+  const regular = s.heavy >= 3;
   const tips = [];
   if (i.heavy) {
     const a = Math.max(1, Math.round(i.kg * 0.05)), b = Math.round(i.kg * 0.1);
@@ -889,12 +907,6 @@ function weightCard() {
   // ženy po 50: po menopauze sa chrápanie a apnoe objavujú častejšie aj pri bežnej hmotnosti
   if (i.sex === "f" && i.age !== null && i.age >= 50 && (regular || s.avg >= SNORE_NIGHT)) {
     tips.push(L("tipWomen50"));
-  }
-  // spánkové apnoe: chrápanie alebo únava + obezita, alebo nadváha s ďalšími rizikovými faktormi
-  const apnea = (regular || tired) && (i.bmi >= 30 || (i.heavy && i.risks.length >= 2));
-  if (apnea) {
-    const why = [L(i.bmi >= 30 ? "catObese" : "catOver")].concat(i.risks.filter(r => r !== "bmi35").map(r => L(RISK[r])), regular ? [L("apneaSnore")] : [], tired ? [L("apneaTired")] : []);
-    tips.push('<span class="t-lamp">' + L("tipApnea", { why: why.join(", ") }) + "</span>");
   }
   h += '<ul class="small plain">' + tips.map(t => "<li>" + t + "</li>").join("") + "</ul>";
   // vývoj hmotnosti a chrápania: porovnanie nocí pred posledným zápisom hmotnosti a po ňom

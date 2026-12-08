@@ -121,9 +121,9 @@ function reportHtml(days) {
       (bi.sex ? row(L("sexLabel"), L(SEX_LABEL[bi.sex])) : "") +
       row(L("heightRow"), bi.height + " cm") +
       row(L("repWeight", { date: fullDate(bi.date) }), kg(bi.kg)) +
-      row("BMI", dec(bi.bmi) + " (" + (bi.child ? L("repBmiChild") : L(CAT[bi.cat])) + ")") +
-      (bi.child ? "" : row(L("repOptimal", { range: bmiRange(bi) }), Math.round(bi.lo) + "–" + Math.round(bi.hi) + " kg")) +
-      (bi.risks && bi.risks.length ? row(L("repRisks"), bi.risks.map(r => L(RISK[r])).join(", ")) : "");
+      // len číslo BMI bez kategórie (nadváha, obezita…): appka lekárovi nič nehodnotí (MDR)
+      row("BMI", dec(bi.bmi)) +
+      (bi.child ? "" : row(L("repOptimal", { range: bmiRange(bi) }), Math.round(bi.lo) + "–" + Math.round(bi.hi) + " kg"));
     const W = D.body.weights.filter(w => w.date >= from);
     if (W.length >= 2) h += "<tr><th>" + L("repChange") + "</th><td>" + (W[W.length - 1].kg - W[0].kg > 0 ? "+" : "") + kg(W[W.length - 1].kg - W[0].kg) + "</td></tr>";
     h += "</tbody></table>";

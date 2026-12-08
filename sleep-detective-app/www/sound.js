@@ -213,7 +213,60 @@
     return out;
   }
 
-  const api = { Detector, lowRatio, levelDb, spectrumDb, BUCKET_MS, SENSITIVITY };
+  // ---- Pohyb z akcelerometra (aktigrafia) ----
+  // Epochy po 30 s: { t, act, peak, tilt } (m/s², stupne) z NightMotion.java. Telefón leží na matraci,
+  // pohyby tela sa prenášajú matracom. Prah pohybu sa prispôsobí šumu konkrétneho telefónu a matraca
+  // (dolný štvrtinový kvantil noci). Bdenie = pohyb v aspoň 2 epochách z 5 (2,5 min) alebo zdvihnutý telefón;
+  // jedno otočenie v spánku je len jedna epocha pohybu. Zaspanie = začiatok prvých 20 minút takmer bez bdenia,
+  // prebudenie z rána = koniec posledných takých 20 minút. Fázy spánku sa z pohybu telefónu spoľahlivo určiť nedajú.
+  const EPOCH_MS = 30000, MOVE_MIN_ACT = 0.012, MOVE_MIN_PEAK = 0.08, MOVE_FLOOR_X = 3, TILT_UP = 30;
+  const SETTLE = 40, SETTLE_WAKE = 2, WAKE_BOUT = 6;   // 20 min, najviac 2 epochy bdenia; prebudenie od 3 min
+  function quantile(a, q) {
+    if (!a.length) return 0;
+    const s = a.slice().sort((x, y) => x - y);
+    return s[Math.min(s.length - 1, Math.floor(q * s.length))];
+  }
+  function motionSummary(epochs, start, end) {
+    const e = (Array.isArray(epochs) ? epochs : []).filter(x => x && Number.isFinite(x.t) && Number.isFinite(x.act) && Number.isFinite(x.peak))
+      .sort((a, b) => a.t - b.t);
+    if (e.length < 60) return null;   // menej ako 30 minút
+    const thrA = Math.max(MOVE_MIN_ACT, MOVE_FLOOR_X * quantile(e.map(x => x.act), 0.25));
+    const thrP = Math.max(MOVE_MIN_PEAK, MOVE_FLOOR_X * quantile(e.map(x => x.peak), 0.25));
+    const up = e.map(x => (x.tilt || 0) >= TILT_UP);
+    const moved = e.map((x, i) => x.act > thrA || x.peak > thrP || up[i]);
+    const nb = Math.max(1, Math.ceil((end - start) / BUCKET_MS));
+    const act = new Array(nb).fill(0);
+    e.forEach((x, i) => { if (moved[i]) { const b = Math.floor((x.t - start) / BUCKET_MS); if (b >= 0 && b < nb) act[b]++; } });
+    const nMoved = moved.filter(Boolean).length;
+    const res = { n: e.length, act, ups: up.filter(Boolean).length, still: nMoved < Math.max(2, e.length * 0.01) };
+    if (res.still) return res;   // telefón asi neležal na posteli: spánok z pohybu neodhadujeme
+    const wake = e.map((x, i) => {
+      if (up[i]) return true;
+      let c = 0;
+      for (let j = Math.max(0, i - 2); j <= Math.min(e.length - 1, i + 2); j++) if (moved[j]) c++;
+      return c >= 2;
+    });
+    const wakeIn = (a, b) => { let c = 0; for (let i = Math.max(0, a); i < Math.min(e.length, b); i++) if (wake[i]) c++; return c; };
+    let on = -1, off = -1;
+    for (let i = 0; i + SETTLE <= e.length; i++) if (!wake[i] && wakeIn(i, i + SETTLE) <= SETTLE_WAKE) { on = i; break; }
+    for (let j = e.length - 1; j - SETTLE + 1 >= 0; j--) if (!wake[j] && wakeIn(j - SETTLE + 1, j + 1) <= SETTLE_WAKE) { off = j; break; }
+    if (on < 0 || off < on) return res;   // nijaký pokojný úsek: spánok neodhadujeme
+    let wakes = 0, wakeEp = 0, run = 0;
+    for (let i = on; i <= off + 1; i++) {
+      if (i <= off && wake[i]) { run++; wakeEp++; continue; }
+      if (run >= WAKE_BOUT) wakes++;
+      run = 0;
+    }
+    res.onset = e[on].t;
+    res.final = e[off].t + EPOCH_MS;
+    res.latencyMin = Math.max(0, Math.round((res.onset - start) / 60000));
+    res.wakes = wakes;
+    res.wakeMin = Math.round(wakeEp * EPOCH_MS / 60000);
+    res.sleepMin = Math.max(0, Math.round((res.final - res.onset) / 60000) - res.wakeMin);
+    return res;
+  }
+
+  const api = { Detector, lowRatio, levelDb, spectrumDb, motionSummary, BUCKET_MS, SENSITIVITY, MOTION_EPOCH_MS: EPOCH_MS };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.SleepSound = api;
 })(this);

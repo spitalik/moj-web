@@ -38,6 +38,7 @@ let FACTORS = BASE_FACTORS, FMAP = {};
 const UNSAFE = /[<>&"'`\\]/g, UNSAFE1 = /[<>&"'`\\]/;
 const isObj = v => !!v && typeof v === "object" && !Array.isArray(v);
 const okDate = v => typeof v === "string" && /^\d{4}-\d\d-\d\d$/.test(v);
+const STOP_CAUSE_CODES = ["webview", "appUpdate", "sysUpdate", "system", "memory", "crash", "user", "permission"];
 const okHm = v => typeof v === "string" && /^([01]\d|2[0-3]):[0-5]\d$/.test(v);
 function cleanDeep(v, depth) {
   if (typeof v === "string") return v.replace(UNSAFE, "");
@@ -47,6 +48,18 @@ function cleanDeep(v, depth) {
   if (Array.isArray(v)) return v.map(x => cleanDeep(x, depth + 1));
   const o = {};
   Object.keys(v).forEach(k => { if (!UNSAFE1.test(k) && k !== "__proto__") o[k] = cleanDeep(v[k], depth + 1); });
+  return o;
+}
+// Súhrn pohybu noci (sound.js motionSummary): len čísla v rozumnom rozsahu, inak ho zahodíme.
+function cleanMotion(m) {
+  if (!isObj(m)) return null;
+  const int = (v, max) => Number.isInteger(v) && v >= 0 && v <= max;
+  if (!int(m.n, 2000) || !int(m.ups, 2000) || !Array.isArray(m.act) || m.act.length > 300 || !m.act.every(v => int(v, 10))) return null;
+  const o = { n: m.n, act: m.act.slice(), ups: m.ups, still: m.still === true };
+  if (!o.still && Number.isFinite(m.onset) && Number.isFinite(m.final) && m.final > m.onset &&
+    int(m.latencyMin, 1440) && int(m.wakes, 200) && int(m.wakeMin, 1440) && int(m.sleepMin, 1440)) {
+    Object.assign(o, { onset: m.onset, final: m.final, latencyMin: m.latencyMin, wakes: m.wakes, wakeMin: m.wakeMin, sleepMin: m.sleepMin });
+  }
   return o;
 }
 function cleanData(d) {
@@ -65,6 +78,12 @@ function cleanData(d) {
     }
   });
   Object.keys(x.sounds).forEach(k => { if (!okDate(k) || !isObj(x.sounds[k])) delete x.sounds[k]; });
+  // príčina prerušenia záznamu: len známy kód a čas; súhrn pohybu len v očakávanom tvare
+  Object.values(x.sounds).forEach(s => {
+    if ("motion" in s) { const m = cleanMotion(s.motion); if (m) s.motion = m; else delete s.motion; }
+    if ("cause" in s && !STOP_CAUSE_CODES.includes(s.cause)) { delete s.cause; delete s.causeAt; }
+    if ("causeAt" in s && !(typeof s.causeAt === "number" && isFinite(s.causeAt))) delete s.causeAt;
+  });
   Object.keys(x.verdicts).forEach(k => { if (!isObj(x.verdicts[k])) delete x.verdicts[k]; });
   x.closed = (Array.isArray(x.closed) ? x.closed : []).filter(isObj).map(c => {
     if (!okDate(c.from) || !okDate(c.to)) { delete c.from; delete c.to; }
@@ -127,7 +146,7 @@ const nightsN = n => Ln("pl.nights", n);   // „3 noci“
 // V prehliadači window.Capacitor nie je a appka beží ako PWA. V natívnej appke sa súbory namiesto
 // sťahovania zdieľajú (Filesystem + Share), obrazovku drží zapnutú KeepAwake a tlačidlo Späť rieši App.
 const NATIVE = !!(window.Capacitor && typeof window.Capacitor.isNativePlatform === "function" && window.Capacitor.isNativePlatform());
-const plugin = name => NATIVE && window.Capacitor.Plugins ? window.Capacitor.Plugins[name] || null : null;
+const plugin = name => NATIVE && window.Capacitor && window.Capacitor.Plugins ? window.Capacitor.Plugins[name] || null : null;
 // Záznam na pozadí (Android): natívna služba na popredí so stálym upozornením v lište. Kým beží,
 // obrazovka môže zhasnúť a appka môže byť na pozadí – ako diktafón. Na iOS a v prehliadači nie je.
 const bgPlugin = () => plugin("BackgroundRecording");

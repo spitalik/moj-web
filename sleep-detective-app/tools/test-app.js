@@ -944,13 +944,11 @@ async function asyncTests() {
     assert.ok(s.includes('Ako sa ti spalo?') && s.includes('4 – Dobre'), 'detail noci: kvalita');
     assert.ok(s.includes('Káva po 14:00') && s.includes('Pohyb vonku cez deň'), 'detail noci: faktory večera');
     assert.ok(s.includes('Zvuk v noci') && s.includes('12'), 'detail noci: zvuk');
-    assert.ok(s.includes('data-act="soundReport" data-key="' + iso2(9) + '"') && s.includes('Zvuková stopa →'), 'detail noci: chýba odkaz na zvukovú stopu');
-    assert.ok(!/data-(ans|chip|cichip)=|data-act="(saveEvening|checkin|checkinFor|ciFactorsDone|askDelSound)"/.test(s), 'detail noci sa dá upravovať');
+    assert.ok(!s.includes('Zvuková stopa →') && !s.includes('data-act="soundReport"'), 'detail noci: zvuková stopa má byť priamo v detaile, nie za odkazom');
+    assert.ok(s.includes('Ukážky') && s.includes('Ťukni na graf') && s.includes('data-chart="' + iso2(9) + '"') && s.includes('data-act="askDelSound"'), 'detail noci: chýba zvuková stopa');
+    assert.ok(!/data-(ans|chip|cichip)=|data-act="(saveEvening|checkin|checkinFor|ciFactorsDone)"/.test(s), 'detail noci sa dá upravovať');
     click({ act: 'close' });
     // noc bez večera a s podvrhnutou hodnotou: žiadny surový text, len pomlčka
-    click({ act: 'nightDetail', date: iso2(9) }); click({ act: 'soundReport', key: iso2(9) });
-    assert.ok(sheet().includes('Zvuková stopa') && !sheet().includes('Ranné odpovede'), 'odkaz neotvoril zvukovú stopu tej noci');
-    click({ act: 'close' });
     click({ act: 'nightDetail', date: iso2(10) });
     assert.ok(sheet().includes('bez večerného záznamu') && sheet().includes('<b>–</b>') && !sheet().includes('zlé'), 'neplatná hodnota v detaile noci');
     click({ act: 'close' });
@@ -1160,9 +1158,10 @@ async function asyncTests() {
     click({ act: 'settings' }); field('set-weight', '100'); click({ act: 'close' });
     assert.strictEqual(data().body.weights.length, 2);
     click({ tab: 'case' });
-    assert.ok(view().includes('obezita') && view().includes('rizikových faktorov spánkového apnoe (obezita, pravidelné chrápanie)'), 'chýba odporúčanie lekára pri obezite');
+    assert.ok(view().includes('obezita') && !view().includes('apnoe ('), 'appka nesmie hodnotiť riziko apnoe (MDR)');
     click({ act: 'report' });
     assert.ok(sheet().includes('Optimálna hmotnosť (BMI 18,5–24,9)') && sheet().includes('+4,5 kg'), 'prehľad pre lekára bez hmotnosti');
+    assert.ok(/<th>BMI<\/th><td>30,9<\/td>/.test(sheet()) && !/\((obezita|nadváha)\)/.test(sheet()), 'prehľad pre lekára nesmie BMI zaraďovať do kategórie (MDR): ' + sheet().match(/BMI<.{0,40}/));
     click({ act: 'close' });
     blobs = [];
     click({ act: 'exportCsv' });
@@ -1185,7 +1184,7 @@ async function asyncTests() {
     assert.ok(view().includes('v optimálnom rozmedzí'), '75 kg pri 175 cm je optimálna hmotnosť: ' + view().slice(view().indexOf('Hmotnosť a spánok'), view().indexOf('Hmotnosť a spánok') + 1200));
   });
 
-  await at('vek a pohlavie: rozmedzie od 65 rokov, cieľ podľa pohlavia, apnoe, do 18 rokov', async () => {
+  await at('vek a pohlavie: rozmedzie od 65 rokov, cieľ podľa pohlavia, bez hodnotenia apnoe, do 18 rokov', async () => {
     const field = (id, value) => listeners.change({ target: { id, value, setAttribute() {} } });
     const sounds = {};
     [5, 6, 7, 8].forEach(d => { sounds[iso2(d)] = { rec: day(d - 1, 23), end: day(d, 7), snoreMin: 45, noise: 2, partial: false }; });
@@ -1202,10 +1201,10 @@ async function asyncTests() {
     assert.strictEqual(data().body.sex, 'm');
     assert.ok(sheet().includes('pre výšku 180 cm (muž, 62 r.) je 60–81 kg') && sheet().includes('Orientačný cieľ: 75 kg.'), sheet().match(/BMI[^<]*/)[0]);
     click({ act: 'close' }); click({ tab: 'case' });
-    assert.ok(view().includes('spánkového apnoe (nadváha, mužské pohlavie, vek nad 50 rokov, pravidelné chrápanie)'), 'nadváha + muž + vek nad 50 + chrápanie = lekár');
+    assert.ok(!view().includes('rizikových faktorov') && !view().includes('Ukáž mu Prehľad'), 'appka nesmie hodnotiť riziko apnoe (MDR)');
     assert.ok(view().includes('dlhodobý cieľ je okolo 75 kg'));
     click({ act: 'report' });
-    assert.ok(sheet().includes('62 rokov') && sheet().includes('muž') && sheet().includes('mužské pohlavie, vek nad 50 rokov'));
+    assert.ok(sheet().includes('62 rokov') && sheet().includes('muž') && !sheet().includes('STOP-BANG') && !sheet().includes('vek nad 50'), 'prehľad nesmie uvádzať rizikové faktory apnoe');
     click({ act: 'close' });
     // žena 72 rokov: vyššie rozmedzie BMI 22–27, cieľ nikdy pod rozmedzím
     setData({ sounds: {}, body: { height: 165, weights: [{ date: iso2(9), kg: 58 }], birthYear: 1955, sex: 'f' } });
@@ -1896,6 +1895,136 @@ async function asyncTests() {
     assert.ok(/data-font/.test(fs.readFileSync(path.join(__dirname, '..', 'boot.js'), 'utf8')), 'boot.js nenastaví veľkosť pred vykreslením');
     store['sleepDetective.settings.v1'] = JSON.stringify({ lang: 'sk' });
     winListeners.storage({ key: 'sleepDetective.settings.v1' });
+  });
+
+  await at('natívny Android: príčina prerušeného záznamu (aktualizácia WebView) a tip na noc bez internetu', async () => {
+    const end = new RealDate(2027, 2, 10, 0, 14, 17).getTime();
+    let asked = 0;
+    window.Capacitor = { isNativePlatform: () => true, getPlatform: () => 'android', Plugins: {
+      KeepAwake: { keepAwake: async () => {}, allowSleep: async () => {} },
+      BackgroundRecording: {
+        start: async () => {}, stop: async () => {}, addListener: () => {}, status: async () => ({ capture: false }),
+        power: async () => ({ ignoring: true, vendor: 'xiaomi' }),
+        exits: async () => { asked++; return { list: [
+          { t: end - 3 * 3600000, reason: 13, desc: 'OneKeyClean' },                                   // pred záznamom – nepatrí k nemu
+          { t: end + 70000, reason: 16, desc: 'stop com.google.android.webview due to installPackageLI' }
+        ] }; }
+      }
+    } };
+    const night = (rec, e, extra) => Object.assign({ rec, start: rec, end: e, snoreMin: 0, episodes: 0, noise: 3, gapMin: 0, partial: true, clips: [], segs: [], timeline: [] }, extra);
+    store['sleepDetective.data.v2'] = JSON.stringify({ nights: [], evenings: {}, exp: null, verdicts: {}, closed: [], custom: [], sounds: {
+      '2027-03-10': night(new RealDate(2027, 2, 9, 23, 37).getTime(), end),
+      '2027-03-09': night(new RealDate(2027, 2, 8, 23, 0).getTime(), new RealDate(2027, 2, 9, 6, 0).getTime(), { partial: false, interrupted: true, cause: '<img src=x>', causeAt: 'x' })
+    } });
+    store['sleepDetective.settings.v1'] = JSON.stringify({ recNotice: true, lang: 'sk' });
+    fakeNow = new RealDate(2027, 2, 10, 8, 0).getTime();
+    new Function(script)();
+    await settle();
+    assert.ok(asked >= 1, 'appka sa systému nespýtala na dôvod ukončenia');
+    const s = data().sounds['2027-03-10'];
+    assert.ok(s.interrupted && s.cause === 'webview' && s.causeAt === end + 70000, 'príčina sa neuložila: ' + JSON.stringify({ c: s.cause, t: s.causeAt }));
+    const old = data().sounds['2027-03-09'];
+    assert.ok(!('cause' in old) && !('causeAt' in old), 'podvrhnutá príčina prešla kontrolou');
+    click({ tab: 'today' });
+    assert.ok(view().includes('Záznam sa ukončil o 0:15: Obchod Play aktualizoval Android System WebView'), 'Dnes neukazuje príčinu');
+    click({ act: 'soundReport', key: '2027-03-10' });
+    assert.ok(sheet().includes('Android System WebView') && sheet().includes('režim lietadlo'), 'detail noci nemá príčinu alebo radu');
+    assert.ok(!sheet().includes('Povoľ jej beh na pozadí'), 'pri aktualizácii nemá radiť šetrenie batérie');
+    assert.ok(!sheet().includes('Appka bola asi zatvorená'), 'ostal všeobecný text');
+    click({ act: 'close' });
+    // večer: tip na noc bez internetu pri karte „Ideš spať?“
+    fakeNow = new RealDate(2027, 2, 10, 22, 0).getTime();
+    click({ tab: 'today' });
+    assert.ok(view().includes('Ideš spať?') && view().includes('Tip: na noc vypni Wi-Fi a mobilné dáta'), 'chýba tip na noc');
+    delete window.Capacitor;
+    new Function(script)();
+    await settle();
+    click({ tab: 'today' });
+    assert.ok(!view().includes('Tip: na noc vypni Wi-Fi'), 'tip sa ukazuje aj v PWA, kde sa na pozadí nenahráva');
+  });
+
+  await at('natívny Android: pohyb z akcelerometra – návrhy v rannom zázname, detail noci, súkromie a podvrhnutý súhrn', async () => {
+    window.Capacitor = { isNativePlatform: () => true, getPlatform: () => 'android', Plugins: {
+      KeepAwake: { keepAwake: async () => {}, allowSleep: async () => {} },
+      BackgroundRecording: { start: async () => {}, stop: async () => {}, addListener: () => {}, status: async () => ({ capture: false }),
+        power: async () => ({ ignoring: true, vendor: 'xiaomi' }), exits: async () => ({ list: [] }) }
+    } };
+    const T = (d, h, m) => new RealDate(2027, 2, d, h, m || 0).getTime();
+    const act = Array.from({ length: 96 }, (_, i) => i < 5 ? 6 : i === 40 ? 3 : 0);
+    const snd = (rec, end, motion) => ({ rec, start: rec, end, snoreMin: 0, episodes: 0, noise: 2, gapMin: 0, partial: false, clips: [], segs: [], timeline: [], motion });
+    store['sleepDetective.data.v2'] = JSON.stringify({ nights: [], evenings: {}, exp: null, verdicts: {}, closed: [], custom: [], sounds: {
+      '2027-03-12': snd(T(11, 23), T(12, 7), { n: 960, act, ups: 1, still: false, onset: T(11, 23, 25), final: T(12, 6, 50), latencyMin: 25, wakes: 1, wakeMin: 5, sleepMin: 440 }),
+      '2027-03-11': snd(T(10, 23), T(11, 7), { n: 'x', act: ['<b>'], ups: 0 }),
+      '2027-03-10': snd(T(9, 23), T(10, 7), { n: 900, act: [1, 2, 99], ups: 0 }),
+      '2027-03-09': snd(T(8, 23), T(9, 7), { n: 900, act: [0, 1], ups: 0, still: true, onset: 5 })
+    } });
+    store['sleepDetective.settings.v1'] = JSON.stringify({ recNotice: true, lang: 'sk' });
+    fakeNow = T(12, 8);
+    new Function(script)();
+    await settle();
+    // ranný záznam: návrhy podľa pohybu
+    click({ act: 'checkin' }); click({ ans: '4' });
+    assert.ok(sheet().includes('Podľa pohybu v noci trval spánok asi 7:20 h') && /opt sug" type="button" data-ans="7.5"/.test(sheet()) && sheet().includes('podľa pohybu'), 'dĺžka spánku sa nenavrhla z pohybu');
+    click({ ans: '7.5' });
+    assert.ok(sheet().includes('Podľa pohybu trvalo zaspávanie asi 25 min') && /opt sug" type="button" data-ans="22"/.test(sheet()), 'zaspávanie sa nenavrhlo z pohybu');
+    click({ ans: '22' });
+    assert.ok(/opt sug" type="button" data-ans="1"/.test(sheet()) && sheet().includes('dlhšie ako 3 minúty: 1×'), 'prebudenia sa nenavrhli z pohybu');
+    click({ act: 'close' });
+    // detail noci: súhrn a graf pohybu
+    click({ act: 'soundReport', key: '2027-03-12' });
+    assert.ok(sheet().includes('spánok od <b>23:25</b> do <b>6:50</b>') && sheet().includes('zaspávanie asi 25 min') && sheet().includes('Pohyb na posteli'), 'detail noci nemá pohyb');
+    click({ act: 'close' });
+    click({ act: 'soundReport', key: '2027-03-09' });
+    assert.ok(sheet().includes('asi neležal na posteli') && !sheet().includes('Pohyb počas noci po 5 minútach'), 'telefón mimo postele');
+    click({ act: 'close' });
+    // detail noci s ranným záznamom: zvuk, ukážky a pod nimi pohyb; os s celými hodinami; ťuknutie na úsek grafu
+    {
+      const d = data();
+      d.nights.push({ date: '2027-03-12', quality: 4, duration: 7.5, latency: 22, wakes: 1, energy: 3 });
+      d.sounds['2027-03-12'].timeline = Array.from({ length: 96 }, (_, i) => i === 40 ? { snore: 130, noise: 19, peak: 35.4 } : { snore: 0, noise: 0, peak: 0 });
+      d.sounds['2027-03-12'].noise = 19; d.sounds['2027-03-12'].snoreMin = 2;
+      d.sounds['2027-03-12'].clips = [{ id: 'clip-a', t: T(12, 2, 22), kind: 'noise', peak: 35.4 }];
+      store['sleepDetective.data.v2'] = JSON.stringify(d);
+      new Function(script)();
+      await settle();
+      click({ act: 'nightDetail', date: '2027-03-12' });
+      const v = sheet();
+      assert.ok(v.includes('Ranné odpovede') && v.includes('Zvuk v noci') && v.includes('Pohyb na posteli'), 'detail noci nemá zvuk alebo pohyb');
+      assert.ok(v.indexOf('Ukážky') < v.indexOf('Pohyb na posteli'), 'pohyb má byť pod ukážkami zvuku');
+      assert.ok(/<text[^>]*>1:00<\/text>/.test(v) && /<text[^>]*>5:00<\/text>/.test(v), 'grafy nemajú na osi celé hodiny');
+      assert.ok(v.includes('<title>2:20–2:25 · chrápanie 2 min · 19 zvukov, najhlasnejšie +35 dB · pohyb počas 90 s · ukážky: 2:22</title>'), 'úsek grafu nemá podrobnosti: ' + (v.match(/<title>2:20[^<]*/) || [''])[0]);
+      // ťuknutie: text pod oboma grafmi a zvýraznený úsek
+      const info = { textContent: '' }, sel = { attrs: {}, setAttribute(k, x) { this.attrs[k] = x; }, parentNode: { querySelector: q => q === '[data-pick="40"]' ? { getAttribute: () => '146.0' } : null } };
+      els['#sheet'].querySelectorAll = q => q === '.chart-info' ? [info] : q === '.chart .sel' ? [sel] : [];
+      const tap = (pick, chart) => listeners.click({ target: { closest: q => q === '[data-pick]' ? { dataset: { pick }, closest: () => ({ dataset: { chart } }) } : null } });
+      tap('40', '2027-03-12');
+      assert.ok(info.textContent.startsWith('2:20–2:25 · chrápanie 2 min') && sel.attrs.x === '146.0' && sel.attrs.visibility === 'visible', 'ťuknutie neukázalo úsek: ' + info.textContent);
+      info.textContent = '';
+      tap('-1', '2027-03-12'); tap('x', '2027-03-12'); tap('3', '<b>'); tap('3', '__proto__');
+      assert.strictEqual(info.textContent, '', 'neplatný úsek alebo noc niečo ukázali');
+      delete els['#sheet'].querySelectorAll;
+      click({ act: 'close' });
+    }
+    // podvrhnutý súhrn pohybu sa zahodí; telefón mimo postele nemá odhad spánku
+    store['sleepDetective.data.v2'] = JSON.stringify(Object.assign(data(), {}));
+    const D3 = data().sounds;
+    click({ act: 'soundReport', key: '2027-03-11' });
+    assert.ok(!sheet().includes('Podľa pohybu') && !sheet().includes('&lt;b'), 'podvrhnutý pohyb sa zobrazil');
+    click({ act: 'close' });
+    click({ act: 'soundReport', key: '2027-03-10' });
+    assert.ok(!sheet().includes('Pohyb na posteli'), 'pohyb s nezmyselnými hodnotami sa zobrazil');
+    click({ act: 'close' });
+    assert.ok(D3 && D3['2027-03-12'].motion, 'platný pohyb sa stratil');
+    // večer tip k polohe telefónu, v súkromí zmienka o pohybe
+    fakeNow = T(12, 22);
+    click({ tab: 'today' });
+    assert.ok(view().includes('Polož telefón na matrac vedľa vankúša'), 'chýba tip k polohe telefónu');
+    click({ act: 'settings' }); click({ act: 'privacy' });
+    assert.ok(sheet().includes('súhrn pohybu počas noci z akcelerometra'), 'súkromie nespomína pohyb');
+    click({ act: 'close' });
+    delete window.Capacitor;
+    new Function(script)();
+    await settle();
   });
 
   await at('na šírku: appka nie je zamknutá na výšku a má rozloženie pre telefón na šírku', async () => {

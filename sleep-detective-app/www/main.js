@@ -49,6 +49,9 @@ function markEveningDirty() {
 document.addEventListener("click", e => {
   // prehliadač mohol pri automatickom spustení zvuk pozastaviť – dotyk ho spustí
   if (rec && rec.ctx && rec.ctx.state === "suspended") rec.ctx.resume().then(updateNight).catch(() => {});
+  // ťuknutie na 5-minútový úsek grafu noci (SVG, nie tlačidlo)
+  const pk = e.target.closest("[data-pick]");
+  if (pk && pk.dataset && pk.dataset.pick !== undefined) { chartPick(pk); return; }
   const b = e.target.closest("button");
   if (!b) return;
   if (b.dataset.tab) { UI.tab = b.dataset.tab; UI.msg = null; UI.evDate = null; render(); return; }

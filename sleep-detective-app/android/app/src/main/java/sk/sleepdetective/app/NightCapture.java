@@ -1,6 +1,7 @@
 package sk.sleepdetective.app;
 
 import android.annotation.SuppressLint;
+import android.content.Context;
 import android.media.AudioFormat;
 import android.media.AudioRecord;
 import android.media.MediaRecorder;
@@ -34,6 +35,7 @@ final class NightCapture implements Runnable {
     final boolean keep;   // false = nahrávky sa neukladajú: zvuk sa ani na chvíľu nedrží v pamäti
     final int bitRate;
     private final File dir;
+    final NightMotion motion;   // pohyb z akcelerometra (ak ho telefón má)
     private volatile boolean running = true;
     private Thread thread;
     volatile String error = null;
@@ -56,8 +58,9 @@ final class NightCapture implements Runnable {
     private File segFile;
     private final List<long[]> segsDone = new ArrayList<>();   // { t, end }
 
-    NightCapture(File dir, long recStart, boolean keep, boolean full, int bitRate) {
+    NightCapture(Context ctx, File dir, long recStart, boolean keep, boolean full, int bitRate) {
         this.dir = dir;
+        this.motion = new NightMotion(ctx);
         this.recStart = recStart;
         this.keep = keep;
         this.full = keep && full;
@@ -68,11 +71,13 @@ final class NightCapture implements Runnable {
         thread = new Thread(this, "SleepDetective-capture");
         thread.setPriority(Thread.MAX_PRIORITY);
         thread.start();
+        try { motion.start(); } catch (RuntimeException e) { /* bez pohybu, zvuk beží ďalej */ }
     }
 
     /** Zastaví čítanie mikrofónu a uzavrie rozpísanú časť celej noci. Výsledky a pamäť ukážok ostanú. */
     void halt() {
         running = false;
+        try { motion.stop(); } catch (RuntimeException e) { /* nič */ }
         Thread t = thread;
         if (t != null && t != Thread.currentThread()) {
             try { t.join(3000); } catch (InterruptedException e) { Thread.currentThread().interrupt(); }

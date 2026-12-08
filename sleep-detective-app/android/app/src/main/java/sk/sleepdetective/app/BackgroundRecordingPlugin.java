@@ -1,6 +1,8 @@
 package sk.sleepdetective.app;
 
 import android.Manifest;
+import android.app.ActivityManager;
+import android.app.ApplicationExitInfo;
 import android.content.ComponentName;
 import android.content.Intent;
 import android.content.pm.PackageManager;
@@ -12,6 +14,7 @@ import android.util.Base64;
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.IOException;
+import java.util.List;
 import androidx.activity.result.ActivityResult;
 import androidx.core.content.ContextCompat;
 import com.getcapacitor.JSArray;
@@ -33,8 +36,9 @@ import com.getcapacitor.annotation.PermissionCallback;
  *                                záznamu v appke, keep = ukladať nahrávky (inak sa zvuk nedrží ani v pamäti), full = nahrávať celú noc, kbps = kvalita nahrávok. Bez povolenia
  *                                mikrofónu skončí chybou "mic".
  *   BackgroundRecording.status() – { capture, running, rec, full, error }: či služba počúva (po obnovení WebView)
- *   BackgroundRecording.drain({ from }) – snímky od indexu from: { from, t[], db[], low[], sr, running, error,
- *                                screen, segs[{ t, end }] }
+ *   BackgroundRecording.drain({ from, mfrom }) – snímky od indexu from: { from, t[], db[], low[], sr, running, error,
+ *                                screen, segs[{ t, end }] } a 30 s epochy pohybu od indexu mfrom:
+ *                                { motion (má akcelerometer), mfrom, mt[], mact[], mpeak[], mtilt[] }
  *   BackgroundRecording.clip({ from, to }) – ukážka zvuku (ms) ako { data: base64 .m4a, mime }
  *   BackgroundRecording.segment({ t }) – hotová časť celej noci { data, mime }; súbor sa potom zmaže
  *   BackgroundRecording.finish() – ukončí počúvanie (uzavrie časť celej noci), výsledky ostanú do stop()
@@ -42,6 +46,8 @@ import com.getcapacitor.annotation.PermissionCallback;
  *   udalosť "stop"               – používateľ ťukol na „Ukončiť záznam“ v upozornení
  *   BackgroundRecording.power()  – { ignoring, vendor }: či je appka vyňatá zo šetrenia batérie, výrobca telefónu
  *   BackgroundRecording.askBattery()    – systémové okno „Povoliť beh na pozadí“ (vyňatie z optimalizácie batérie)
+ *   BackgroundRecording.exits()  – { list: [{ t, reason, desc }] }: posledné ukončenia procesu appky podľa systému
+ *                                (Android 11+, inak prázdny zoznam); appka z nich ráno zistí, prečo sa záznam prerušil
  *   BackgroundRecording.vendorSettings() – nastavenia batérie/autoštartu výrobcu (Xiaomi, Huawei, Oppo, Vivo,
  *                                Samsung…), inak informácie o appke; vráti sa po návrate používateľa do appky
  *
@@ -216,6 +222,31 @@ public class BackgroundRecordingPlugin extends Plugin {
         call.resolve(r);
     }
 
+    // Prečo systém ukončil appku (aktualizácia WebView, čistenie pamäte, pád…). Len hlavný proces appky.
+    @PluginMethod
+    public void exits(PluginCall call) {
+        JSObject r = new JSObject();
+        JSArray list = new JSArray();
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            try {
+                ActivityManager am = (ActivityManager) getContext().getSystemService(android.content.Context.ACTIVITY_SERVICE);
+                String pkg = getContext().getPackageName();
+                List<ApplicationExitInfo> all = am == null ? null : am.getHistoricalProcessExitReasons(pkg, 0, 16);
+                if (all != null) for (ApplicationExitInfo e : all) {
+                    if (!pkg.equals(e.getProcessName())) continue;
+                    JSObject o = new JSObject();
+                    o.put("t", e.getTimestamp());
+                    o.put("reason", e.getReason());
+                    String d = e.getDescription();
+                    o.put("desc", d == null ? "" : d.length() > 200 ? d.substring(0, 200) : d);
+                    list.put(o);
+                }
+            } catch (RuntimeException ex) { /* bez údajov */ }
+        }
+        r.put("list", list);
+        call.resolve(r);
+    }
+
     @PluginMethod
     public void drain(PluginCall call) {
         NightCapture c = RecordingService.capture;
@@ -245,6 +276,18 @@ public class BackgroundRecordingPlugin extends Plugin {
         r.put("error", c.error);
         r.put("screen", pm == null || pm.isInteractive());
         r.put("segs", segs);
+        Integer mfrom = call.getInt("mfrom");
+        NightMotion.Epochs e = c.motion.epochs(mfrom == null ? 0 : mfrom);
+        JSArray mt = new JSArray(), ma = new JSArray(), mp = new JSArray(), mg = new JSArray();
+        for (int i = 0; i < e.t.length; i++) {
+            mt.put(e.t[i]);
+            ma.put((Object) (Math.round(e.act[i] * 10000) / 10000.0));
+            mp.put((Object) (Math.round(e.peak[i] * 1000) / 1000.0));
+            mg.put((Object) (Math.round(e.tilt[i] * 10) / 10.0));
+        }
+        r.put("motion", c.motion.available());
+        r.put("mfrom", e.from);
+        r.put("mt", mt); r.put("mact", ma); r.put("mpeak", mp); r.put("mtilt", mg);
         call.resolve(r);
     }
 

@@ -117,6 +117,41 @@ t('spektrum priamo z mikrofónu (bez Web Audio): tón na správnom mieste, chrá
   assert.ok(out.every(v => v === -200), 'ticho');
 });
 
+// noc z akcelerometra: 30 s epochy, šum telefónu na matraci okolo 0,004 m/s²
+function motionNight(fn, hours) {
+  const start = Date.UTC(2027, 0, 1, 22, 0), e = [];
+  for (let i = 0; i < hours * 120; i++) {
+    const quiet = { act: 0.003 + (i % 7) * 0.0003, peak: 0.02 + (i % 5) * 0.002, tilt: 0.2 };
+    e.push(Object.assign({ t: start + i * 30000 }, quiet, fn(i) || {}));
+  }
+  return { start, e, end: start + hours * 3600000 };
+}
+const MOVE = { act: 0.08, peak: 0.6, tilt: 2 };
+t('pohyb: zaspávanie, jedno prebudenie, otočenie v spánku a vstávanie', () => {
+  const n = motionNight(i => {
+    if (i < 40 && i % 2 === 0) return MOVE;                 // prvých 20 min sa prehadzuje
+    if (i === 240) return MOVE;                              // otočenie v spánku (jedna epocha) – nie je prebudenie
+    if (i >= 360 && i < 376) return MOVE;                    // 8 minút hore o tretej
+    if (i >= 940) return i === 950 ? Object.assign({}, MOVE, { tilt: 70 }) : MOVE;   // ráno vstáva, zdvihne telefón
+  }, 8);
+  const m = S.motionSummary(n.e, n.start, n.end);
+  assert.ok(m && !m.still, 'telefón na posteli vyhodnotený ako mimo postele');
+  assert.ok(m.latencyMin >= 18 && m.latencyMin <= 24, 'zaspávanie ' + m.latencyMin);
+  assert.strictEqual(m.wakes, 1, 'prebudenia ' + m.wakes);
+  assert.ok(Math.abs((m.final - n.start) / 60000 - 470) <= 3, 'koniec spánku ' + (m.final - n.start) / 60000);
+  assert.ok(m.sleepMin >= 430 && m.sleepMin <= 445, 'spánok ' + m.sleepMin);
+  assert.strictEqual(m.ups, 1, 'zdvihnutie telefónu');
+  assert.strictEqual(m.act.length, 96);
+  assert.ok(m.act[0] >= 4 && m.act[48] === 0, 'pohyb po 5 minútach');
+});
+t('pohyb: telefón na stolíku (takmer bez pohybu) a príliš krátky záznam', () => {
+  const n = motionNight(() => null, 7);
+  const m = S.motionSummary(n.e, n.start, n.end);
+  assert.ok(m.still && !('onset' in m), 'telefón mimo postele dal odhad spánku');
+  assert.strictEqual(S.motionSummary(n.e.slice(0, 30), n.start, n.end), null);
+  assert.strictEqual(S.motionSummary([{ t: 'x' }, null, 5], 0, 1), null, 'nezmysly');
+});
+
 console.log(`Detektor zvuku: ${ok} testov prešlo`);
 
 // scenáre celej appky (index.html) – potrebujú vlastné náhrady Date, DOM a mikrofónu, preto až po detektore

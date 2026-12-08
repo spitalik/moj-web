@@ -109,7 +109,7 @@ public class RecordingService extends Service {
                 if (c != null) c.halt();
                 File dir = captureDir(this);
                 clearDir(dir);
-                c = new NightCapture(dir, rec, intent.getBooleanExtra(EXTRA_KEEP, false), intent.getBooleanExtra(EXTRA_FULL, false), intent.getIntExtra(EXTRA_BITRATE, 64000));
+                c = new NightCapture(this, dir, rec, intent.getBooleanExtra(EXTRA_KEEP, false), intent.getBooleanExtra(EXTRA_FULL, false), intent.getIntExtra(EXTRA_BITRATE, 64000));
                 capture = c;
                 c.start();
             }

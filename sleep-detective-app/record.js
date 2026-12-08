@@ -97,7 +97,7 @@ function newRec(start, o) {
     det: new SleepSound.Detector({ sensitivity: SET.soundSensitivity }),
     clips: [], clipRec: null, clipDone: null, lastClipT: 0, db: -100, n: 0, live: { snoreMin: 0, noise: 0 },
     full: !!(SET.soundAudio && SET.soundFull), segs: [], segRec: null, segFrom: 0, segDones: [],
-    native: false, nIdx: 0, lastT: 0, storedAt: start, segAsk: new Set(), segQ: Promise.resolve()
+    native: false, nIdx: 0, mIdx: 0, motion: [], hasMotion: false, lastT: 0, storedAt: start, segAsk: new Set(), segQ: Promise.resolve()
   }, o);
 }
 async function openRecording(auto) {
@@ -158,7 +158,7 @@ function b64Blob(data, mime) {
 function pollNative(r) {
   const NC = nativeCap();
   if (rec !== r || !NC) return;
-  NC.drain({ from: r.nIdx }).then(d => {
+  NC.drain({ from: r.nIdx, mfrom: r.mIdx }).then(d => {
     if (rec !== r) return;
     feedNative(r, d);
     if (d && d.error && !r.heard) { webFallback(r); return; }
@@ -186,6 +186,7 @@ function feedNative(r, d) {
     if (rec === r && r.lastT - r.storedAt >= 60000) { storeNight(r, r.lastT, true); r.storedAt = r.lastT; }   // každú minútu
   }
   r.nativeErr = d.error && !d.running ? String(d.error) : null;
+  feedMotion(r, d);
   (Array.isArray(d.segs) ? d.segs : []).forEach(g => {
     const st = Number(g && g.t), end = Number(g && g.end);
     if (!Number.isFinite(st) || !Number.isFinite(end) || r.segAsk.has(st)) return;
@@ -197,6 +198,20 @@ function feedNative(r, d) {
       .catch(() => {});
   });
   updateNight();
+}
+// Pohyb z akcelerometra: 30 s epochy, ktoré služba zbiera popri zvuku (len appka pre Android).
+const MAX_EPOCHS = 16 * 120;
+function feedMotion(r, d) {
+  if (d.motion) r.hasMotion = true;
+  const t = Array.isArray(d.mt) ? d.mt : [], a = Array.isArray(d.mact) ? d.mact : [], p = Array.isArray(d.mpeak) ? d.mpeak : [], g = Array.isArray(d.mtilt) ? d.mtilt : [];
+  const n = Math.min(t.length, a.length, p.length, g.length);
+  const last = r.motion.length ? r.motion[r.motion.length - 1].t : -Infinity;
+  for (let i = 0; i < n; i++) {
+    const x = { t: Number(t[i]), act: Number(a[i]), peak: Number(p[i]), tilt: Number(g[i]) };
+    if (Number.isFinite(x.t) && x.t > last && x.t >= r.start - 60000 && Number.isFinite(x.act) && Number.isFinite(x.peak) && r.motion.length < MAX_EPOCHS)
+      r.motion.push({ t: x.t, act: Math.max(0, x.act), peak: Math.max(0, x.peak), tilt: Number.isFinite(x.tilt) ? Math.max(0, x.tilt) : 0 });
+  }
+  if (Number.isInteger(d.mfrom) && d.mfrom >= 0) r.mIdx = d.mfrom + n;
 }
 // Nová nahrávka je v IndexedDB: hneď ju zapíšeme aj do rozpracovanej noci, inak by sa po páde WebView stratila.
 function nativeSaved(r) {
@@ -216,7 +231,7 @@ async function finishNative(r) {
   clearTimeout(r.poll);
   const NC = nativeCap();
   if (!NC) return;
-  try { await NC.finish(); feedNative(r, await NC.drain({ from: r.nIdx })); } catch (e) { /* služba už nebeží */ }
+  try { await NC.finish(); feedNative(r, await NC.drain({ from: r.nIdx, mfrom: r.mIdx })); } catch (e) { /* služba už nebeží */ }
 }
 // Appka sa znova otvorila (napr. systém ukončil proces WebView) a služba medzitým počúvala ďalej:
 // nadviažeme na rozpracovaný záznam. Detektor znova prejde všetky snímky noci (služba si ich drží),
@@ -230,7 +245,7 @@ function resumeNative() {
     const start = Number(st.rec);
     const key = Object.keys(D.sounds).find(k => D.sounds[k].rec === start);
     const old = key ? D.sounds[key] : null;
-    if (old) { old.partial = true; delete old.interrupted; }
+    if (old) { old.partial = true; delete old.interrupted; delete old.cause; delete old.causeAt; }
     standby = false;
     const r = rec = newRec(start, { native: true, bg: true, full: !!st.full });
     if (old) {
@@ -456,6 +471,8 @@ function storeNight(r, end, partial) {
   // to je čas prvej snímky zvuku a líši sa. Pre istotu nikdy nemažeme ukážky, ktoré má aktuálny záznam.
   const mine = r.clips.concat(r.segs);
   if (old && old.rec !== r.start) dropClips(nightFiles(old).filter(c => !mine.some(x => x.id === c.id)));
+  const mv = r.motion && r.motion.length ? SleepSound.motionSummary(r.motion, s.start, s.end) : null;
+  if (mv) s.motion = mv;
   D.sounds[key] = Object.assign(s, {
     rec: r.start, partial: !!partial, sensitivity: SET.soundSensitivity,
     clips: r.clips.map(c => ({ id: c.id, t: c.t, kind: r.det.kindAt(c.t) || "noise", peak: r.det.peakAt(c.t) })),
@@ -637,47 +654,113 @@ function updateNight() {
   }
 }
 
-// Graf noci: sivá = najhlasnejší zvuk v 5-min úseku, žltá = koľko z úseku bolo chrápanie.
-function soundChart(s) {
-  const tl = s.timeline, W = 340, H = 120, pl = 6, pr = 6, pt = 8, pb = 20, ih = H - pt - pb;
-  const bw = (W - pl - pr) / Math.max(tl.length, 12);
-  const top = Math.max(30, ...tl.map(b => b.peak));
-  let svg = '<svg viewBox="0 0 ' + W + " " + H + '" role="img" aria-label="' + L("soundChartAria") + '">';
-  svg += '<line class="grid" x1="' + pl + '" x2="' + (W - pr) + '" y1="' + (pt + ih) + '" y2="' + (pt + ih) + '"/>';
-  tl.forEach((b, i) => {
-    const x = (pl + i * bw + 0.6).toFixed(1), w = Math.max(1.5, bw - 1.2).toFixed(1);
-    const t0 = s.start + i * SleepSound.BUCKET_MS;
-    if (b.peak > 0) {
-      const h = Math.max(1, b.peak / top * ih);
-      svg += '<rect class="b-off" x="' + x + '" y="' + (pt + ih - h).toFixed(1) + '" width="' + w + '" height="' + h.toFixed(1) + '" rx="1"><title>' + clock(t0) + ": " + L("barLoud", { db: Math.round(b.peak), sounds: Ln("pl.sounds", b.noise) }) + "</title></rect>";
-    }
-    if (b.snore > 0) {
-      const h = Math.max(1.5, Math.min(1, b.snore / 300) * ih);
-      svg += '<rect class="b-on" x="' + x + '" y="' + (pt + ih - h).toFixed(1) + '" width="' + w + '" height="' + h.toFixed(1) + '" rx="1"><title>' + clock(t0) + ": " + L("snoreMinLine", { m: Math.round(b.snore / 60) }) + "</title></rect>";
-    }
-  });
+// Spoločná kostra grafov noci (zvuk aj pohyb): 5-minútové stĺpce od začiatku záznamu, celé hodiny na osi,
+// neviditeľné plochy na ťuknutie (data-pick = index úseku) a zvýraznenie vybraného úseku.
+const CHART_W = 340, CHART_PL = 6, CHART_PR = 6;
+function chartFrame(s, n, H, pt, pb, aria, bars) {
+  const W = CHART_W, pl = CHART_PL, ih = H - pt - pb, bw = (W - pl - CHART_PR) / Math.max(n, 12), B = SleepSound.BUCKET_MS;
+  const xOf = t => pl + (t - s.start) / B * bw, x1 = pl + n * bw;
+  let svg = '<svg viewBox="0 0 ' + W + " " + H + '" role="img" aria-label="' + aria + '">';
+  // celé hodiny: zvislá čiarka a čas (pri dlhej noci každé 2 hodiny), nie príliš blízko začiatku a konca
+  const hours = (s.end - s.start) / 3600000, step = hours > 10 ? 2 : 1;
+  const first = new Date(s.start); first.setMinutes(0, 0, 0); first.setHours(first.getHours() + 1);
+  for (let t = first.getTime(); t < s.end; t += 3600000) {
+    if (new Date(t).getHours() % step) continue;
+    const x = xOf(t);
+    if (x > x1) break;
+    svg += '<line class="grid" x1="' + x.toFixed(1) + '" x2="' + x.toFixed(1) + '" y1="' + pt + '" y2="' + (pt + ih) + '"/>';
+    if (x - pl >= 42 && x1 - x >= 36) svg += '<text x="' + x.toFixed(1) + '" y="' + (H - 4) + '" text-anchor="middle">' + clock(t) + "</text>";
+  }
+  svg += '<line class="grid" x1="' + pl + '" x2="' + (W - CHART_PR) + '" y1="' + (pt + ih) + '" y2="' + (pt + ih) + '"/>';
+  svg += bars({ bw, ih, pt, B });
+  svg += '<rect class="sel" x="0" y="' + pt + '" width="' + bw.toFixed(1) + '" height="' + ih + '" rx="1" visibility="hidden"/>';
+  for (let i = 0; i < n; i++) svg += '<rect class="hit" data-pick="' + i + '" x="' + (pl + i * bw).toFixed(1) + '" y="0" width="' + bw.toFixed(1) + '" height="' + H + '"><title>' + pickText(s, i) + "</title></rect>";
   svg += '<text x="' + pl + '" y="' + (H - 4) + '">' + clock(s.start) + "</text>";
-  svg += '<text x="' + (pl + tl.length * bw) + '" y="' + (H - 4) + '" text-anchor="end">' + clock(s.end) + "</text>";
-  return '<div class="chart">' + svg + "</svg></div>";
+  svg += '<text x="' + x1.toFixed(1) + '" y="' + (H - 4) + '" text-anchor="end">' + clock(s.end) + "</text>";
+  return svg + "</svg>";
+}
+const chartBar = (cls, x, w, y, h) => '<rect class="' + cls + '" x="' + x + '" y="' + y.toFixed(1) + '" width="' + w + '" height="' + h.toFixed(1) + '" rx="1"/>';
+
+// Graf noci: sivá = najhlasnejší zvuk v 5-min úseku, žltá = koľko z úseku bolo chrápanie.
+function soundChart(s, key) {
+  const tl = s.timeline, H = 120, top = Math.max(30, ...tl.map(b => b.peak));
+  const svg = chartFrame(s, tl.length, H, 8, 20, L("soundChartAria"), ({ bw, ih, pt, B }) => tl.map((b, i) => {
+    const x = (CHART_PL + i * bw + 0.6).toFixed(1), w = Math.max(1.5, bw - 1.2).toFixed(1), t0 = s.start + i * B;
+    let r = "";
+    if (b.peak > 0) { const h = Math.max(1, b.peak / top * ih); r += chartBar("b-off", x, w, pt + ih - h, h); }
+    if (b.snore > 0) { const h = Math.max(1.5, Math.min(1, b.snore / 300) * ih); r += chartBar("b-on", x, w, pt + ih - h, h); }
+    return r;
+  }).join(""));
+  return '<div class="chart" data-chart="' + key + '">' + svg + "</div>";
 }
 
+// Pohyb: koľko 30 s úsekov v každých 5 minútach malo pohyb (0–10).
+function motionChart(s, key) {
+  const m = s.motion;
+  if (!m || !Array.isArray(m.act) || !m.act.length || m.still) return "";
+  const svg = chartFrame(s, m.act.length, 60, 4, 16, L("moveChartAria"), ({ bw, ih, pt }) => m.act.map((v, i) => {
+    if (!(v > 0)) return "";
+    const h = Math.max(1.5, Math.min(1, v / 10) * ih);
+    return chartBar("b-exp", (CHART_PL + i * bw + 0.6).toFixed(1), Math.max(1.5, bw - 1.2).toFixed(1), pt + ih - h, h);
+  }).join(""));
+  return '<div class="chart" data-chart="' + key + '">' + svg + "</div>";
+}
+
+// Čo sa dialo v 5-minútovom úseku i: čas od–do, chrápanie, zvuky, najhlasnejší zvuk, pohyb a ukážky v ňom.
+function pickText(s, i) {
+  const B = SleepSound.BUCKET_MS, t0 = s.start + i * B, t1 = Math.min(s.end, t0 + B);
+  const b = (s.timeline || [])[i] || { snore: 0, noise: 0, peak: 0 };
+  const parts = [L("pickRange", { from: clock(t0), to: clock(t1) })];
+  parts.push(b.snore >= 60 ? L("snoreMinLine", { m: Math.round(b.snore / 60) }) : b.snore > 0 ? L("pickSnoreSec", { s: Math.round(b.snore) }) : L("noSnore"));
+  parts.push(Ln("pl.sounds", b.noise || 0) + (b.peak > 0 ? ", " + L("pickLoud", { db: Math.round(b.peak) }) : ""));
+  const m = s.motion;
+  if (m && Array.isArray(m.act) && !m.still && i < m.act.length) parts.push(m.act[i] > 0 ? L("moveBar", { n: m.act[i] * 30 }) : L("pickNoMove"));
+  const cl = (s.clips || []).filter(c => c.t >= t0 && c.t < t0 + B).sort((a, c) => a.t - c.t);
+  if (cl.length) parts.push(L("pickClips", { list: cl.map(c => clock(c.t)).join(", ") }));
+  return parts.join(" · ");
+}
+// Ťuknutie na graf: text pod grafom a zvýraznenie toho istého úseku v grafe zvuku aj pohybu.
+function chartPick(el) {
+  const ch = el.closest("[data-chart]"), key = ch && ch.dataset.chart;
+  const s = okDate(key) && Object.prototype.hasOwnProperty.call(D.sounds, key) ? D.sounds[key] : null;
+  const i = /^\d{1,4}$/.test(String(el.dataset.pick)) ? Number(el.dataset.pick) : -1;
+  if (!s || i < 0 || i >= Math.max((s.timeline || []).length, (s.motion && s.motion.act || []).length)) return;
+  const sheet = $("#sheet");
+  sheet.querySelectorAll(".chart-info").forEach(p => { p.textContent = pickText(s, i); });
+  sheet.querySelectorAll(".chart .sel").forEach(r => {
+    const h = r.parentNode.querySelector('[data-pick="' + i + '"]');
+    if (!h) { r.setAttribute("visibility", "hidden"); return; }
+    r.setAttribute("x", h.getAttribute("x"));
+    r.setAttribute("visibility", "visible");
+  });
+}
+function motionLines(s) {
+  const m = s.motion;
+  if (!m) return "";
+  if (m.still) return '<p class="small">' + L("moveStill") + "</p>";
+  if (!Number.isFinite(m.onset)) return '<p class="small">' + L("moveNoSleep") + "</p>";
+  return '<p class="small">' + L("moveLine", { on: clock(m.onset), off: clock(m.final), lat: m.latencyMin, sleep: hmShort(m.sleepMin / 60), wakes: m.wakes }) + "</p>";
+}
 function soundLine(s) {
   return (s.snoreMin ? L("snoreMinLine", { m: s.snoreMin }) : L("noSnore")) + " · " + Ln("pl.sounds", s.noise);
 }
 
-function openSoundReport(key) {
+// Zvuková stopa noci ako karty: súhrn s grafom zvuku, ukážky, pohyb na posteli, časti celej noci.
+// Ukazuje ju detail noci aj samostatné okno (noc bez ranného záznamu, hneď po skončení nahrávania).
+function soundSections(key) {
   const s = D.sounds[key];
-  if (!s) return;
-  let h = sheetTop(L("soundNight")) + '<div class="scroll">';
-  h += '<div class="head"><div class="eyebrow">' + L("nightOf", { date: longRaw(key) }) + "</div><h2>" + L("soundTrack") + "</h2></div>";
-  h += '<div class="card"><div class="stats">' +
+  if (!s) return "";
+  const k = esc(key), info = '<p class="small muted chart-info" aria-live="polite">' + L("chartTapHint") + "</p>";
+  let h = '<div class="card"><div class="eyebrow">' + L("soundNight") + '</div><div class="stats">' +
     stat(hmShort((s.end - s.start) / 3600000), L("statRec")) + stat(L("unitMin", { n: s.snoreMin }), L("statSnore")) +
     stat(s.noise, L("soundsLabel")) + stat(s.loudest ? clock(s.loudest.t) : "–", L("statLoudest")) + "</div>";
   if (s.gapMin > 0) h += '<p class="small t-lamp">' + L("gapLine", { m: s.gapMin }) + "</p>";
-  if (s.interrupted) h += '<p class="small t-lamp">' + L("interruptedLine", { time: clock(s.end) }) + "</p>";
-  if ((s.gapMin > 0 || s.interrupted) && powerApi()) h += '<p class="small">' + L("powerHint") + '</p><button class="btn ghost" data-act="fixPower" type="button">' + L("powerFix") + "</button>";
-  h += soundChart(s) +
-    '<div class="legend"><span><i style="background:var(--lamp)"></i>' + L("legendSnore") + '</span><span><i style="background:var(--bar)"></i>' + L("legendLoud") + "</span></div>" +
+  if (s.interrupted && s.cause) h += '<p class="small t-lamp">' + L("stop." + s.cause, { time: clock(s.causeAt || s.end) }) + "</p>";
+  else if (s.interrupted) h += '<p class="small t-lamp">' + L("interruptedLine", { time: clock(s.end) }) + "</p>";
+  if (s.interrupted && /^(webview|sysUpdate)$/.test(s.cause)) h += '<p class="small">' + L("stopUpdateTip") + "</p>";
+  if ((s.gapMin > 0 || (s.interrupted && (!s.cause || /^(system|memory)$/.test(s.cause)))) && powerApi()) h += '<p class="small">' + L("powerHint") + '</p><button class="btn ghost" data-act="fixPower" type="button">' + L("powerFix") + "</button>";
+  h += soundChart(s, k) +
+    '<div class="legend"><span><i style="background:var(--lamp)"></i>' + L("legendSnore") + '</span><span><i style="background:var(--bar)"></i>' + L("legendLoud") + "</span></div>" + info +
     // vymazanie hneď pod súhrnom noci, nie na konci okna, kde ho na Androide prekrývajú systémové tlačidlá
     '<button class="btn danger del-night" data-act="askDelSound" data-key="' + key + '" type="button">' + L("btnDelSound") + "</button></div>";
   h += '<div class="card"><div class="eyebrow">' + L("clipsEyebrow") + "</div>";
@@ -691,6 +774,10 @@ function openSoundReport(key) {
     h += '<p class="small muted">' + L(SET.soundAudio && (SET.clipSnoreN || SET.clipNoiseN) ? "noClips" : "clipsOff") + "</p>";
   }
   h += "</div>";
+  if (s.motion) {
+    const mc = motionChart(s, k);
+    h += '<div class="card"><div class="eyebrow">' + L("moveChartLabel") + "</div>" + motionLines(s) + (mc ? mc + info : "") + "</div>";
+  }
   if (s.segs && s.segs.length) {
     h += '<div class="card"><div class="eyebrow">' + L("fullNight", { m: SEG_MS / 60000 }) + "</div>";
     s.segs.forEach(g => {
@@ -704,9 +791,13 @@ function openSoundReport(key) {
     });
     h += '<p class="small muted">' + L("segHint") + "</p></div>";
   }
-  h += '<p class="small muted">' + L("soundDisclaimer") + "</p>";
-  h += "</div>";
-  showSheet(h);
+  return h + '<p class="small muted">' + L("soundDisclaimer") + "</p>";
+}
+function openSoundReport(key) {
+  const s = D.sounds[key];
+  if (!s) return;
+  showSheet(sheetTop(L("soundNight")) + '<div class="scroll"><div class="head"><div class="eyebrow">' + L("nightOf", { date: longRaw(key) }) + "</div><h2>" + L("soundTrack") + "</h2></div>" +
+    soundSections(key) + "</div>");
   markMissingClips(nightFiles(s));
 }
 // Ukážky, ktoré v úložisku chýbajú, označíme hneď, nie až po ťuknutí.
@@ -766,6 +857,37 @@ function tidySounds() {
   });
   if (changed) save();
   pruneFiles();
+  explainStops();
+}
+// Prečo sa záznam prerušil: Android 11+ si pamätá, kedy a prečo ukončil proces appky. Hľadáme ukončenie
+// tesne po poslednom uložení súhrnu (ukladá sa každú minútu). Ukladáme len kód príčiny, nie text systému.
+function stopCause(e) {
+  const r = Number(e && e.reason), d = String(e && e.desc || "").toLowerCase();
+  if (r === 16) return d.includes("webview") ? "webview" : d.includes("sk.sleepdetective") ? "appUpdate" : "sysUpdate";
+  if (r === 13 || r === 9 || r === 12) return "system";
+  if (r === 3) return "memory";
+  if (r === 4 || r === 5 || r === 6) return "crash";
+  if (r === 10 || r === 11) return "user";
+  if (r === 8) return "permission";
+  return null;
+}
+async function explainStops() {
+  const BG = bgPlugin();
+  if (!BG || typeof BG.exits !== "function") return;
+  const from = addDays(today(), -3);
+  const keys = Object.keys(D.sounds).filter(k => k >= from && D.sounds[k].interrupted && !D.sounds[k].cause && typeof D.sounds[k].end === "number");
+  if (!keys.length) return;
+  let list = [];
+  try { const r = await BG.exits(); list = Array.isArray(r && r.list) ? r.list : []; } catch (e) { return; }
+  let changed = false;
+  keys.forEach(k => {
+    const s = D.sounds[k];
+    if (!s) return;
+    const hit = list.filter(e => e && typeof e.t === "number" && e.t >= s.end - 60000 && e.t <= s.end + 30 * 60000)
+      .sort((a, b) => a.t - b.t).map(e => ({ t: e.t, c: stopCause(e) })).find(e => e.c);
+    if (hit) { s.cause = hit.c; s.causeAt = hit.t; changed = true; }
+  });
+  if (changed) { save(); render(); }
 }
 // Ukážky mažeme po KEEP_CLIP_DAYS dňoch, časti celej noci podľa nastavenia (najviac KEEP_CLIP_DAYS).
 function pruneFiles() {
