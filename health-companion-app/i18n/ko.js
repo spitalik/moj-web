@@ -918,5 +918,11 @@ HCI18N.add('ko', {
   logKindContact: "의사",
   ev_contact_add: "의사 추가: {name}",
   ev_contact_edit: "의사 수정: {name}",
-  ev_contact_del: "의사 삭제: {name}"
+  ev_contact_del: "의사 삭제: {name}",
+  logCsv: "내보내기(CSV)",
+  logColDate: "날짜",
+  logColTime: "시간",
+  logColArea: "영역",
+  logColEvent: "이벤트",
+  logColChanges: "변경"
 });

@@ -918,5 +918,11 @@ HCI18N.add('ru', {
   logKindContact: "Врачи",
   ev_contact_add: "Добавлен врач {name}",
   ev_contact_edit: "Изменён врач {name}",
-  ev_contact_del: "Удалён врач {name}"
+  ev_contact_del: "Удалён врач {name}",
+  logCsv: "Экспорт (CSV)",
+  logColDate: "Дата",
+  logColTime: "Время",
+  logColArea: "Раздел",
+  logColEvent: "Событие",
+  logColChanges: "Изменения"
 });

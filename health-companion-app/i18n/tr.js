@@ -918,5 +918,11 @@ HCI18N.add('tr', {
   logKindContact: "Doktorlar",
   ev_contact_add: "Doktor eklendi: {name}",
   ev_contact_edit: "Doktor düzenlendi: {name}",
-  ev_contact_del: "Doktor silindi: {name}"
+  ev_contact_del: "Doktor silindi: {name}",
+  logCsv: "Dışa aktar (CSV)",
+  logColDate: "Tarih",
+  logColTime: "Saat",
+  logColArea: "Alan",
+  logColEvent: "Olay",
+  logColChanges: "Değişiklikler"
 });

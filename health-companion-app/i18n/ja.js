@@ -918,5 +918,11 @@ HCI18N.add('ja', {
   logKindContact: "医師",
   ev_contact_add: "医師を追加：{name}",
   ev_contact_edit: "医師を編集：{name}",
-  ev_contact_del: "医師を削除：{name}"
+  ev_contact_del: "医師を削除：{name}",
+  logCsv: "エクスポート（CSV）",
+  logColDate: "日付",
+  logColTime: "時刻",
+  logColArea: "区分",
+  logColEvent: "出来事",
+  logColChanges: "変更"
 });

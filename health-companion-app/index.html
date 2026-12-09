@@ -4201,6 +4201,19 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
     if (all.length > shown.length) html += '<button type="button" class="btn block" data-act="log-more">' + esc(t('logMore', { n: all.length - shown.length })) + '</button>';
     return html;
   }
+  // Export záznamu do CSV: všetky položky, ktoré zodpovedajú aktuálnemu filtru (nie len zobrazených 200).
+  var LOG_GROUP_KEYS = { med: 'logKindMed', visit: 'logKindVisit', contact: 'logKindContact', notif: 'logKindNotif' };
+  function exportLogCsv() {
+    var list = logEntries();
+    if (!list.length) { toast(t('logNoMatch')); return; }
+    var rows = list.slice().reverse().map(function (e) {
+      var d = new Date(e.at), g = HC.logGroup(e);
+      return [localIso(d), ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2), LOG_GROUP_KEYS[g] ? t(LOG_GROUP_KEYS[g]) : '',
+        logText(e), logChanges(e).join('\n')];
+    });
+    var csv = HC.toCSV([t('logColDate'), t('logColTime'), t('logColArea'), t('logColEvent'), t('logColChanges')], rows);
+    downloadBlob('spitalik-health-zaznam-' + today() + '.csv', 'text/csv', '\ufeff' + csv);
+  }
   function updateLogList() { var el = document.getElementById('log-list'); if (el) el.innerHTML = logListHtml(); }
   function logSel(kind, label, allLabel, opts, cur) {
     return '<label class="filter-line">' + esc(label) + '<select data-change="' + kind + '"><option value="">' + esc(allLabel) + '</option>' +
@@ -4219,7 +4232,8 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
     // Pri vybranom lekárovi len jeho návštevy.
     var visOpts = state.visits.filter(function (v) { return !logF.doc || visitContactId(v) === logF.doc; }).sort(function (x, y) { return visitKey(x) < visitKey(y) ? 1 : -1; }).map(function (v) { return { value: v.id, label: visitLabel(v) }; });
     var kinds = [['', 'logAll'], ['med', 'logKindMed'], ['visit', 'logKindVisit'], ['contact', 'logKindContact'], ['notif', 'logKindNotif']];
-    return '<div class="report-bar"><button type="button" class="btn small" data-act="log-back">' + icon('back') + esc(t('logBack')) + '</button></div>' +
+    return '<div class="report-bar"><button type="button" class="btn small" data-act="log-back">' + icon('back') + esc(t('logBack')) + '</button>' +
+      ((state.log || []).length ? '<button type="button" class="btn small" data-act="log-csv">' + icon('download') + esc(t('logCsv')) + '</button>' : '') + '</div>' +
       '<div class="section-head"><h1>' + esc(t('logTitle')) + '</h1></div>' +
       '<p class="muted">' + esc(t('logIntro', { days: HC.LOG_DAYS })) + '</p>' +
       '<div class="stack inline subtabs" role="tablist">' + kinds.map(function (k) {
@@ -4675,6 +4689,7 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
       case 'report': openReport(); break;
       case 'log-back': setView(logBack && views[logBack] && logBack !== 'activity' ? logBack : 'today'); break;
       case 'log-kind': logF.kind = el.dataset.key || ''; logF.limit = 200; render(); break;
+      case 'log-csv': exportLogCsv(); break;
       case 'log-more': logF.limit += 200; updateLogList(); break;
       case 'report-back': setView('doctor'); break;
       case 'report-days': reportDays = Number(el.dataset.key) || 90; setPref('rptDays', String(reportDays)); render(); break;

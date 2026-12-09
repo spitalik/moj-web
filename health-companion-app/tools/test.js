@@ -56,6 +56,7 @@ test('záznam: zmeny polí, filter, čistenie a zlúčenie', () => {
   assert.strictEqual(HC.logMatches(e3, { kind: 'visit' }), false);
   assert.strictEqual(HC.logMatches(e2, { kind: 'contact' }), false);
   assert.strictEqual(HC.logMatches(e1, { q: 'budík' }, 'Budík zazvonil: Flektor'), true);
+  assert.strictEqual(HC.toCSV(['a', 'b'], [['x "y"', null], [1, 'z\nw']]), '"a","b"\n"x ""y""",""\n"1","z\nw"');
   const m = HC.mergeState({ log: [{ id: 'a', at: 2 }] }, { log: [{ id: 'a', at: 2 }, { id: 'b', at: 1 }] });
   assert.deepStrictEqual(m.log.map(e => e.id), ['b', 'a']);
 });

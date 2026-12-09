@@ -918,5 +918,11 @@ HCI18N.add('en', {
   logKindContact: "Doctors",
   ev_contact_add: "Added doctor {name}",
   ev_contact_edit: "Edited doctor {name}",
-  ev_contact_del: "Deleted doctor {name}"
+  ev_contact_del: "Deleted doctor {name}",
+  logCsv: "Export (CSV)",
+  logColDate: "Date",
+  logColTime: "Time",
+  logColArea: "Area",
+  logColEvent: "Event",
+  logColChanges: "Changes"
 });

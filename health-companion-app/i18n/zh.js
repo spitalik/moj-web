@@ -918,5 +918,11 @@ HCI18N.add('zh', {
   logKindContact: "医生",
   ev_contact_add: "添加了医生 {name}",
   ev_contact_edit: "编辑了医生 {name}",
-  ev_contact_del: "删除了医生 {name}"
+  ev_contact_del: "删除了医生 {name}",
+  logCsv: "导出（CSV）",
+  logColDate: "日期",
+  logColTime: "时间",
+  logColArea: "类别",
+  logColEvent: "事件",
+  logColChanges: "更改"
 });

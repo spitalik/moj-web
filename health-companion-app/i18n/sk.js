@@ -918,5 +918,11 @@ HCI18N.add('sk', {
   logKindContact: "Lekári",
   ev_contact_add: "Pridaný lekár {name}",
   ev_contact_edit: "Upravený lekár {name}",
-  ev_contact_del: "Zmazaný lekár {name}"
+  ev_contact_del: "Zmazaný lekár {name}",
+  logCsv: "Export (CSV)",
+  logColDate: "Dátum",
+  logColTime: "Čas",
+  logColArea: "Oblasť",
+  logColEvent: "Udalosť",
+  logColChanges: "Zmeny"
 });

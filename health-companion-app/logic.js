@@ -346,6 +346,11 @@
     return '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"';
   }
 
+  // CSV z hlavičky a riadkov (každá bunka v úvodzovkách, riadky oddelené \n).
+  function toCSV(head, rows) {
+    return [head].concat(rows || []).map(function (r) { return r.map(csvCell).join(','); }).join('\n');
+  }
+
   // CSV meraní. Hodnoty sú v základných jednotkách (mmHg, /min, kg, mmol/L, °C).
   function measurementsCSV(list) {
     var lines = ['date,time,type,value,value2,pulse,unit,notes'];
@@ -938,7 +943,7 @@
     measureStats: measureStats, bpHighCount: bpHighCount, outsideCount: outsideCount,
     displayUnit: displayUnit, toDisplay: toDisplay, fromDisplay: fromDisplay, bmi: bmi, ageYears: ageYears, measureRemindersFor: measureRemindersFor,
     labStatus: labStatus, labNames: labNames, labSeries: labSeries,
-    validateMed: validateMed, validateSymptom: validateSymptom, validateVisit: validateVisit, pruneLog: pruneLog, diffFields: diffFields, logGroup: logGroup, logMatches: logMatches, LOG_MAX: LOG_MAX, LOG_DAYS: LOG_DAYS, visitRemindersOn: visitRemindersOn, VISIT_REM_OPTIONS: VISIT_REM_OPTIONS, VISIT_REM_DAY: VISIT_REM_DAY, VISIT_REM_BEFORE: VISIT_REM_BEFORE, validateCheckup: validateCheckup,
+    validateMed: validateMed, validateSymptom: validateSymptom, validateVisit: validateVisit, pruneLog: pruneLog, toCSV: toCSV, diffFields: diffFields, logGroup: logGroup, logMatches: logMatches, LOG_MAX: LOG_MAX, LOG_DAYS: LOG_DAYS, visitRemindersOn: visitRemindersOn, VISIT_REM_OPTIONS: VISIT_REM_OPTIONS, VISIT_REM_DAY: VISIT_REM_DAY, VISIT_REM_BEFORE: VISIT_REM_BEFORE, validateCheckup: validateCheckup,
     validateMeasurement: validateMeasurement, validateLab: validateLab, validateVaccination: validateVaccination,
     validateContact: validateContact, validateFile: validateFile, MAX_ATTACHMENT_BYTES: MAX_ATTACHMENT_BYTES,
     openQuestionsFor: openQuestionsFor, questionsText: questionsText, prepSummary: prepSummary,
