@@ -608,7 +608,7 @@ HCI18N.add('es', {
   errImportVersion: 'Versión de copia de seguridad no compatible: {v}.',
 
   // tlačová správa
-  rptTitle: 'Resumen del estado de salud',
+  rptTitle: "Resumen de registros de salud",
   rptPeriod: 'Período: {from} – {to} ({days} días). Creado: {to}.',
   rptIce: 'Datos de emergencia',
   rptNoIce: 'No están completados.',
@@ -937,4 +937,13 @@ HCI18N.add('es', {
   emergencyCustomOpt: "Otro número…",
   emergencyCustomLabel: "Número de emergencia propio",
   emergencyCustomBad: "Introduce un número de teléfono válido (dígitos, +, *, #).",
+  rptSharePdf: "Compartir PDF",
+  rptShareHint: "Envía el PDF por Messenger, WhatsApp, correo y otras apps",
+  rptMailTitle: "Enviar resumen por correo",
+  rptMailIntro: "El resumen se guarda como PDF y se abre tu app de correo con el destinatario rellenado. Revisas y envías el correo tú mismo. Contiene datos de salud: envíalo solo a tu médico o a alguien de confianza.",
+  rptMailSubject: "Spitalik Health – resumen de registros de salud – {name}",
+  rptMailBody: "Se adjunta el resumen de registros de salud de Spitalik Health de los últimos {days} días.",
+  rptPdfBusy: "Preparando PDF…",
+  rptPdfFailed: "No se pudo crear el PDF.",
+  rptPdfPage: "Página {n} de {total}",
 });

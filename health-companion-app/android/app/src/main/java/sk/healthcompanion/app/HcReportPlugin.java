@@ -20,15 +20,23 @@ import com.getcapacitor.annotation.CapacitorPlugin;
 import java.io.File;
 import java.io.FileOutputStream;
 import java.nio.charset.StandardCharsets;
+import android.util.Base64;
 
 /**
- * Prehľad pre lekára: tlač (systémové okno tlače, aj „Uložiť ako PDF“) a zdieľanie HTML súboru.
+ * Prehľad pre lekára: tlač (systémové okno tlače, aj „Uložiť ako PDF“), zdieľanie a e-mail súboru (PDF z appky).
  * WebView v appke nepodporuje window.print() ani navigator.share so súbormi.
  */
 @CapacitorPlugin(name = "HcReport")
 public class HcReportPlugin extends Plugin {
 
     private WebView printView; // drží sa, kým systém pripravuje tlač
+
+    /** Obsah súboru: "b64" (binárne, napr. PDF) alebo text v "textKey" (UTF-8). */
+    private static byte[] payload(PluginCall call, String textKey) {
+        String b64 = call.getString("b64", null);
+        if (b64 != null && b64.length() > 0) return Base64.decode(b64, Base64.DEFAULT);
+        return call.getString(textKey, "").getBytes(StandardCharsets.UTF_8);
+    }
 
     @PluginMethod
     public void print(PluginCall call) {
@@ -63,7 +71,7 @@ public class HcReportPlugin extends Plugin {
         String to = call.getString("to", "");
         String subject = call.getString("subject", "Spitalik Health");
         String body = call.getString("body", "");
-        String data = call.getString("data", "");
+        byte[] data = payload(call, "data");
         String mime = call.getString("mime", "text/plain");
         String fileName = call.getString("fileName", "file.txt").replaceAll("[^A-Za-z0-9._-]", "_");
         try {
@@ -71,7 +79,7 @@ public class HcReportPlugin extends Plugin {
             if (!dir.exists() && !dir.mkdirs()) throw new Exception("no cache dir");
             File file = new File(dir, fileName);
             try (FileOutputStream out = new FileOutputStream(file)) {
-                out.write(data.getBytes(StandardCharsets.UTF_8));
+                out.write(data);
             }
             Uri uri = FileProvider.getUriForFile(getContext(), getContext().getPackageName() + ".fileprovider", file);
             Intent send = new Intent(Intent.ACTION_SEND);
@@ -98,7 +106,8 @@ public class HcReportPlugin extends Plugin {
 
     @PluginMethod
     public void share(PluginCall call) {
-        String html = call.getString("html", "");
+        byte[] data = payload(call, "html");
+        String mime = call.getString("mime", "text/html");
         String fileName = call.getString("fileName", "report.html").replaceAll("[^A-Za-z0-9._-]", "_");
         String title = call.getString("title", "Spitalik Health");
         try {
@@ -106,11 +115,11 @@ public class HcReportPlugin extends Plugin {
             if (!dir.exists() && !dir.mkdirs()) throw new Exception("no cache dir");
             File file = new File(dir, fileName);
             try (FileOutputStream out = new FileOutputStream(file)) {
-                out.write(html.getBytes(StandardCharsets.UTF_8));
+                out.write(data);
             }
             Uri uri = FileProvider.getUriForFile(getContext(), getContext().getPackageName() + ".fileprovider", file);
             Intent send = new Intent(Intent.ACTION_SEND);
-            send.setType("text/html");
+            send.setType(mime);
             send.putExtra(Intent.EXTRA_STREAM, uri);
             send.putExtra(Intent.EXTRA_SUBJECT, title);
             send.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);

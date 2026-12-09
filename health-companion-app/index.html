@@ -1099,6 +1099,7 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
     back: '<path d="M15 6l-6 6 6 6"/>',
     share: '<circle cx="18" cy="5" r="2.5"/><circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="19" r="2.5"/><path d="M8.2 10.8l7.6-4.4M8.2 13.2l7.6 4.4"/>',
     print: '<path d="M7 9V3h10v6"/><rect x="3" y="9" width="18" height="8" rx="2"/><path d="M7 14h10v7H7z"/>',
+    mail: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3.5 6.5l8.5 6.5 8.5-6.5"/>',
     target: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.2"/>',
     search: '<circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/>'
   };
@@ -3259,6 +3260,7 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
         '<p class="muted">' + persistText + '</p>' +
         '<p class="muted">' + (state.settings.lastExport ? t('lastExport', { date: fmtDate(state.settings.lastExport) }) : t('noExport')) + '</p>' +
         '<div class="stack"><button type="button" class="btn" id="d-ice">' + t('formIce') + '</button>' +
+        '<button type="button" class="btn" id="d-report">' + icon('print') + ' ' + t('report') + '</button>' +
         '<button type="button" class="btn" id="d-log">' + icon('timer') + ' ' + t('logTitle') + '</button>' +
         '<button type="button" class="btn" id="d-export">' + t('btnExport') + '</button>' +
         '<button type="button" class="btn" id="d-restore">' + t('btnImport') + '</button>' +
@@ -3501,6 +3503,7 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
     else if (id === 'd-restore-back') openData();
     else if (id === 'd-ice') forms.ice();
     else if (id === 'd-log') { dlg.close(); openActivity(); }
+    else if (id === 'd-report') { dlg.close(); openReport(); }
     else if (id === 'd-prof-new') forms.profileNew();
     else if (id === 'd-prof-rename') forms.profileRename();
     else if (id === 'd-prof-del') {
@@ -4110,19 +4113,177 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
     document.getElementById('print-root').innerHTML = buildReport(days);
     setTimeout(function () { window.print(); }, 100);
   }
-  function shareReport(days) {
-    var P = reportPlugin();
-    if (P) { P.share({ html: reportDocument(days), fileName: reportFileName(), title: t('shareFileName') }).catch(function () { toast(t('shareFailed')); }); return; }
-    var file = new File([reportDocument(days)], reportFileName(), { type: 'text/html' });
-    if (navigator.canShare && navigator.canShare({ files: [file] }) && navigator.share) {
-      navigator.share({ title: t('shareFileName'), files: [file] }).catch(function () { /* zrušené používateľom */ });
-    } else {
-      downloadBlob(file.name, 'text/html', file);
-      toast(t('fileDownloaded'));
+  // ---------- PDF prehľadu pre lekára ----------
+  // Prehľad sa rozloží na strany A4 v skrytom rámci (zlomy medzi riadkami, nie cez ne), každá strana
+  // sa vykreslí cez SVG foreignObject do plátna a vloží do PDF ako obrázok JPEG. Bez knižníc, aj na webe.
+  var PDF_W = 688, PDF_H = 1000, PDF_M = 53, PDF_PW = 794, PDF_PH = 1123, PDF_SCALE = 2; // CSS px pri 96 dpi: A4, okraj 14 mm
+  var PDF_CSS = '.pdf-body{--fg:#111;--muted:#555;--line:#ccc;--card:#fff;--card-2:#f2f2f2;--accent:#1f5fbf;--danger:#b3261e;--ok:#1d7a4b;--warn:#9a6400;' +
+    'width:' + PDF_W + 'px;margin:0;padding:0;background:#fff;color:#111;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;font-size:14px;line-height:1.4}' +
+    '.pdf-body *{box-sizing:border-box}.pdf-body .chart{width:100%;height:auto;display:block}' +
+    '.pdf-body table{width:100%;border-collapse:collapse;font-size:13px}.pdf-body th,.pdf-body td{border-bottom:1px solid #ccc;text-align:left;padding:4px;vertical-align:top}' +
+    '.pdf-body h1{font-size:20px;margin:0 0 8px}.pdf-body h2{font-size:15px;border-bottom:1px solid #999;margin:16px 0 6px;padding-bottom:2px}' +
+    '.pdf-body .muted{color:#555;font-size:12px}.pdf-body p{margin:4px 0}.pdf-body ol,.pdf-body ul{margin:4px 0;padding-left:22px}';
+  function reportPdfName() { return 'spitalik-health-prehlad-' + today() + '.pdf'; }
+  // Miesta zlomu strán: horný okraj prvku, ktorý žiadny iný nedeliteľný prvok nepretína; nadpis nezostane na konci strany.
+  function pdfBreaks(root) {
+    var base = root.getBoundingClientRect().top, H = Math.ceil(root.getBoundingClientRect().height);
+    var els = [].slice.call(root.querySelectorAll('h1,h2,h3,h4,p,tr,li,svg,img,dt,dd'))
+      .concat([].filter.call(root.querySelectorAll('div'), function (d) { return !d.children.length; }));
+    var atoms = els.map(function (el) {
+      var r = el.getBoundingClientRect();
+      return { top: r.top - base, bottom: r.bottom - base, head: /^H[1-4]$/.test(el.tagName) };
+    }).filter(function (a) { return a.bottom > a.top; });
+    var breaks = [0], s = 0;
+    while (H - s > PDF_H) {
+      var e = s + PDF_H, best = 0;
+      atoms.forEach(function (a) {
+        var y = a.top;
+        if (y <= s + 40 || y > e || y <= best) return;
+        if (atoms.some(function (b) { return b.top < y - 0.5 && b.bottom > y + 0.5 && b.bottom - b.top < PDF_H; })) return;
+        best = y;
+      });
+      if (best) atoms.forEach(function (a) { if (a.head && a.top > s + 40 && a.bottom <= best + 1 && a.bottom > best - 40 && a.top < best) best = a.top; });
+      if (!best) best = e;
+      breaks.push(best); s = best;
     }
+    breaks.push(H);
+    return breaks;
+  }
+  // Skrytý rámec: rozloženie, zlomy strán a prevod na XHTML (foreignObject vyžaduje XML).
+  function layoutPdf(days) {
+    return new Promise(function (resolve, reject) {
+      var fr = document.createElement('iframe');
+      fr.setAttribute('aria-hidden', 'true');
+      fr.style.cssText = 'position:fixed;left:-10000px;top:0;width:' + PDF_W + 'px;height:200px;border:0;visibility:hidden';
+      fr.onload = function () {
+        try {
+          var rootEl = fr.contentDocument.querySelector('.pdf-body');
+          var out = { breaks: pdfBreaks(rootEl), xml: new XMLSerializer().serializeToString(rootEl) };
+          fr.remove(); resolve(out);
+        } catch (e) { fr.remove(); reject(e); }
+      };
+      fr.srcdoc = '<!doctype html><html><head><meta charset="utf-8"></head><body style="margin:0;background:#fff">' +
+        '<div class="pdf-body"><style>' + PDF_CSS + '</style>' + buildReport(days) + '</div></body></html>';
+      document.body.appendChild(fr);
+    });
+  }
+  function pdfPage(xml, height, s, e, num, total) {
+    var svg = '<svg xmlns="http://www.w3.org/2000/svg" width="' + PDF_W + '" height="' + Math.ceil(e - s) + '">' +
+      '<foreignObject x="0" y="' + (-s) + '" width="' + PDF_W + '" height="' + height + '">' + xml + '</foreignObject></svg>';
+    return new Promise(function (resolve, reject) {
+      var img = new Image();
+      img.onload = function () {
+        try {
+          var c = document.createElement('canvas');
+          c.width = PDF_PW * PDF_SCALE; c.height = PDF_PH * PDF_SCALE;
+          var g = c.getContext('2d');
+          g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height);
+          g.scale(PDF_SCALE, PDF_SCALE);
+          g.drawImage(img, PDF_M, PDF_M, PDF_W, Math.ceil(e - s));
+          g.fillStyle = '#777'; g.font = '10px system-ui, sans-serif'; g.textAlign = 'right';
+          g.fillText(t('rptPdfPage', { n: num, total: total }), PDF_PW - PDF_M, PDF_PH - 24);
+          g.textAlign = 'left';
+          g.fillText(t('appName') + ' · ' + fmtDate(today()), PDF_M, PDF_PH - 24);
+          resolve({ w: c.width, h: c.height, data: c.toDataURL('image/jpeg', 0.88) });
+        } catch (err) { reject(err); }
+      };
+      img.onerror = function () { reject(new Error('svg render')); };
+      img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+    });
+  }
+  // Jednoduchý zápis PDF 1.4: každá strana = jeden obrázok JPEG (DCTDecode) cez celú plochu A4.
+  function buildPdf(pages) {
+    var enc = new TextEncoder(), parts = [], len = 0, offs = [], NL = '\n';
+    function add(x) { var b = typeof x === 'string' ? enc.encode(x) : x; parts.push(b); len += b.length; }
+    function obj(n, fn) { offs[n] = len; add(n + ' 0 obj' + NL); fn(); add(NL + 'endobj' + NL); }
+    var pw = '595.28', ph = '841.89', count = pages.length, nObj = 2 + count * 3;
+    add('%PDF-1.4' + NL); add(new Uint8Array([37, 226, 227, 207, 211, 10]));
+    obj(1, function () { add('<< /Type /Catalog /Pages 2 0 R >>'); });
+    obj(2, function () {
+      add('<< /Type /Pages /Count ' + count + ' /Kids [' + pages.map(function (p, i) { return (3 + i * 3) + ' 0 R'; }).join(' ') + '] >>');
+    });
+    pages.forEach(function (p, i) {
+      var pg = 3 + i * 3, ct = pg + 1, im = pg + 2;
+      var bin = atob(p.data.slice(p.data.indexOf(',') + 1)), bytes = new Uint8Array(bin.length);
+      for (var k = 0; k < bin.length; k++) bytes[k] = bin.charCodeAt(k);
+      obj(pg, function () {
+        add('<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ' + pw + ' ' + ph + '] /Resources << /XObject << /Im0 ' + im + ' 0 R >> >> /Contents ' + ct + ' 0 R >>');
+      });
+      var cs = 'q ' + pw + ' 0 0 ' + ph + ' 0 0 cm /Im0 Do Q';
+      obj(ct, function () { add('<< /Length ' + cs.length + ' >>' + NL + 'stream' + NL + cs + NL + 'endstream'); });
+      obj(im, function () {
+        add('<< /Type /XObject /Subtype /Image /Width ' + p.w + ' /Height ' + p.h + ' /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ' + bytes.length + ' >>' + NL + 'stream' + NL);
+        add(bytes); add(NL + 'endstream');
+      });
+    });
+    var xref = len, x = 'xref' + NL + '0 ' + (nObj + 1) + NL + '0000000000 65535 f ' + NL;
+    for (var n = 1; n <= nObj; n++) x += String(offs[n]).padStart(10, '0') + ' 00000 n ' + NL;
+    add(x + 'trailer' + NL + '<< /Size ' + (nObj + 1) + ' /Root 1 0 R >>' + NL + 'startxref' + NL + xref + NL + '%%EOF' + NL);
+    var out = new Uint8Array(len), o = 0;
+    parts.forEach(function (b) { out.set(b, o); o += b.length; });
+    return out;
+  }
+  var pdfBusy = false;
+  function makeReportPdf(days) {
+    if (pdfBusy) return Promise.reject(new Error('busy'));
+    pdfBusy = true;
+    toast(t('rptPdfBusy'));
+    return layoutPdf(days).then(function (lay) {
+      var b = lay.breaks, total = b.length - 1, height = b[b.length - 1], pages = [], chain = Promise.resolve();
+      for (var i = 0; i < total; i++) (function (i) {
+        chain = chain.then(function () { return pdfPage(lay.xml, height, b[i], b[i + 1], i + 1, total); }).then(function (p) { pages.push(p); });
+      })(i);
+      return chain.then(function () { return buildPdf(pages); });
+    }).then(function (bytes) { pdfBusy = false; return bytes; }, function (e) { pdfBusy = false; throw e; });
+  }
+  function bytesToB64(bytes) {
+    var s = '';
+    for (var i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
+    return btoa(s);
+  }
+  function pdfFailed(e) { if (!e || e.message !== 'busy') toast(t('rptPdfFailed')); }
+  // Zdieľanie PDF: systémové okno zdieľania (Messenger, WhatsApp, e-mail, Disk…).
+  function shareReport(days) {
+    makeReportPdf(days).then(function (bytes) {
+      var P = reportPlugin(), name = reportPdfName();
+      if (P) {
+        return P.share({ b64: bytesToB64(bytes), mime: 'application/pdf', fileName: name, title: t('shareFileName') }).catch(function () { toast(t('shareFailed')); });
+      }
+      var file = new File([bytes], name, { type: 'application/pdf' });
+      if (navigator.canShare && navigator.canShare({ files: [file] }) && navigator.share) {
+        return navigator.share({ title: t('shareFileName'), files: [file] }).catch(function () { /* zrušené používateľom */ });
+      }
+      downloadBlob(name, 'application/pdf', file);
+      if (!fsPlugin()) toast(t('fileDownloaded'));
+    }, pdfFailed);
+  }
+  // E-mail s PDF: adresa sa zapamätá, odoslanie potvrdí používateľ v e-mailovej aplikácii.
+  function mailReport(days) {
+    openForm(t('rptMailTitle'), [
+      { type: 'note', label: t('rptMailIntro') },
+      { name: 'to', label: t('logMailTo'), type: 'email', required: true, placeholder: 'meno@example.com' }
+    ], { to: getPref('rptMailTo') || getPref('logMailTo') || '' }, function (v) {
+      var to = String(v.to || '').trim();
+      if (!/^[^\s@,;]+@[^\s@,;]+\.[^\s@,;]+$/.test(to)) return t('logMailBad');
+      setPref('rptMailTo', to);
+      var subject = t('rptMailSubject', { name: profile && profile.name ? profile.name : '' }).replace(/\s*[–-]\s*$/, '');
+      var body = t('rptMailBody', { days: days });
+      makeReportPdf(days).then(function (bytes) {
+        var P = reportPlugin(), name = reportPdfName();
+        if (P && P.email) {
+          return P.email({ to: to, subject: subject, body: body, b64: bytesToB64(bytes), mime: 'application/pdf', fileName: name })
+            .catch(function () { toast(t('shareFailed')); });
+        }
+        downloadBlob(name, 'application/pdf', new Blob([bytes], { type: 'application/pdf' }));
+        location.href = 'mailto:' + encodeURIComponent(to) + '?subject=' + encodeURIComponent(subject) +
+          '&body=' + encodeURIComponent(body + '\n\n' + t('logMailAttach', { file: name }));
+      }, pdfFailed);
+      return null;
+    });
   }
 
-  function openReport() { setView('report'); }
+  var reportBack = 'doctor';
+  function openReport() { if (view !== 'report') reportBack = view; setView('report'); }
 
   // ---------- Prehľad záznamu aktivity (samostatná obrazovka, ako súhrn pre lekára) ----------
   function logFilterDefaults() { return { kind: '', med: '', doc: '', visit: '', q: '', limit: 200 }; }
@@ -4315,8 +4476,9 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
   // Prehľad pre lekára: samostatná obrazovka (nie je v spodných záložkách).
   views.report = function () {
     return '<div class="report-bar">' +
-      '<button type="button" class="btn small" data-act="report-back">' + icon('back') + esc(t('tabDoctor')) + '</button>' +
-      '<div class="stack inline"><button type="button" class="btn small primary" data-act="report-share">' + icon('share') + esc(t('shareBtn')) + '</button>' +
+      '<button type="button" class="btn small" data-act="report-back">' + icon('back') + esc(reportBack === 'doctor' ? t('tabDoctor') : t('logBack')) + '</button>' +
+      '<div class="stack inline"><button type="button" class="btn small primary" data-act="report-share" title="' + esc(t('rptShareHint')) + '">' + icon('share') + esc(t('rptSharePdf')) + '</button>' +
+      '<button type="button" class="btn small" data-act="report-mail">' + icon('mail') + esc(t('logMail')) + '</button>' +
       '<button type="button" class="btn small" data-act="report-print">' + icon('print') + esc(t('printBtn')) + '</button></div></div>' +
       '<div class="stack inline subtabs" role="tablist" aria-label="' + esc(t('fPeriod')) + '">' + [30, 90, 180].map(function (d) {
         return '<button type="button" class="chip' + (d === reportDays ? ' on' : '') + '" data-act="report-days" data-key="' + d + '" role="tab" aria-selected="' + (d === reportDays) + '" title="' + esc(t('period' + d)) + '">' + esc(t('rptDaysN', { n: d })) + '</button>';
@@ -4760,7 +4922,8 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
       case 'log-csv': exportLogCsv(); break;
       case 'log-mail': mailLog(); break;
       case 'log-more': logF.limit += 200; updateLogList(); break;
-      case 'report-back': setView('doctor'); break;
+      case 'report-back': setView(reportBack && views[reportBack] && reportBack !== 'report' ? reportBack : 'doctor'); break;
+      case 'report-mail': mailReport(reportDays); break;
       case 'report-days': reportDays = Number(el.dataset.key) || 90; setPref('rptDays', String(reportDays)); render(); break;
       case 'report-share': shareReport(reportDays); break;
       case 'report-print': printReport(reportDays); break;
@@ -5163,7 +5326,7 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
     AppP.addListener('backButton', function () {
       if (cdlg.open) { cdlg.close(); return; }
       if (dlg.open) { if (!mustUnlock) leaveForm(); return; }
-      if (view === 'report') { setView('doctor'); return; }
+      if (view === 'report') { handleAct('report-back'); return; }
       if (view === 'activity') { handleAct('log-back'); return; }
       if (view !== 'today') { setView('today'); return; }
       AppP.exitApp();

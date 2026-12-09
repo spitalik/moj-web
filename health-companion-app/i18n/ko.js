@@ -608,7 +608,7 @@ HCI18N.add('ko', {
   errImportVersion: '지원되지 않는 백업 버전입니다: {v}.',
 
   // 인쇄 보고서
-  rptTitle: '건강 상태 요약',
+  rptTitle: "건강 기록 요약",
   rptPeriod: '기간: {from} – {to} ({days}일). 작성일: {to}.',
   rptIce: '응급 정보',
   rptNoIce: '입력된 내용이 없습니다.',
@@ -937,4 +937,13 @@ HCI18N.add('ko', {
   emergencyCustomOpt: "다른 번호…",
   emergencyCustomLabel: "직접 입력한 긴급 번호",
   emergencyCustomBad: "올바른 전화번호를 입력하세요(숫자, +, *, #).",
+  rptSharePdf: "PDF 공유",
+  rptShareHint: "Messenger, WhatsApp, 이메일 등 다른 앱으로 PDF 보내기",
+  rptMailTitle: "요약을 이메일로 보내기",
+  rptMailIntro: "요약이 PDF로 저장되고 받는 사람이 입력된 상태로 이메일 앱이 열립니다. 이메일은 직접 확인하고 보내세요. 건강 데이터가 포함되어 있으니 의사나 신뢰하는 사람에게만 보내세요.",
+  rptMailSubject: "Spitalik Health – 건강 기록 요약 – {name}",
+  rptMailBody: "Spitalik Health의 최근 {days}일 건강 기록 요약을 첨부합니다.",
+  rptPdfBusy: "PDF 준비 중…",
+  rptPdfFailed: "PDF를 만들 수 없습니다.",
+  rptPdfPage: "{total}페이지 중 {n}페이지",
 });

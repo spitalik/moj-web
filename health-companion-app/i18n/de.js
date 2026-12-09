@@ -608,7 +608,7 @@ HCI18N.add('de', {
   errImportVersion: 'Nicht unterstützte Version der Sicherung: {v}.',
 
   // tlačová správa
-  rptTitle: 'Übersicht zum Gesundheitszustand',
+  rptTitle: "Übersicht der Gesundheitsaufzeichnungen",
   rptPeriod: 'Zeitraum: {from} – {to} ({days} Tage). Erstellt: {to}.',
   rptIce: 'Notfalldaten',
   rptNoIce: 'Nicht ausgefüllt.',
@@ -937,4 +937,13 @@ HCI18N.add('de', {
   emergencyCustomOpt: "Andere Nummer…",
   emergencyCustomLabel: "Eigene Notrufnummer",
   emergencyCustomBad: "Geben Sie eine gültige Telefonnummer ein (Ziffern, +, *, #).",
+  rptSharePdf: "PDF teilen",
+  rptShareHint: "Sendet das PDF über Messenger, WhatsApp, E-Mail und andere Apps",
+  rptMailTitle: "Übersicht per E-Mail senden",
+  rptMailIntro: "Die Übersicht wird als PDF gespeichert und Ihre E-Mail-App öffnet sich mit eingetragenem Empfänger. Sie prüfen und senden die E-Mail selbst. Sie enthält Gesundheitsdaten – senden Sie sie nur an Ihren Arzt oder eine Vertrauensperson.",
+  rptMailSubject: "Spitalik Health – Übersicht der Gesundheitsaufzeichnungen – {name}",
+  rptMailBody: "Im Anhang finden Sie die Übersicht der Gesundheitsaufzeichnungen aus Spitalik Health der letzten {days} Tage.",
+  rptPdfBusy: "PDF wird erstellt…",
+  rptPdfFailed: "Das PDF konnte nicht erstellt werden.",
+  rptPdfPage: "Seite {n} von {total}",
 });

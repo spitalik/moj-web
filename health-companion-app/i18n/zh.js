@@ -608,7 +608,7 @@ HCI18N.add('zh', {
   errImportVersion: '不支持的备份版本：{v}。',
 
   // 打印报告
-  rptTitle: '健康状况概要',
+  rptTitle: "健康记录概要",
   rptPeriod: '时间范围：{from} – {to}（{days} 天）。生成日期：{to}。',
   rptIce: '紧急信息',
   rptNoIce: '未填写。',
@@ -937,4 +937,13 @@ HCI18N.add('zh', {
   emergencyCustomOpt: "其他号码…",
   emergencyCustomLabel: "自定义急救号码",
   emergencyCustomBad: "请输入有效的电话号码（数字、+、*、#）。",
+  rptSharePdf: "分享 PDF",
+  rptShareHint: "通过 Messenger、WhatsApp、电子邮件等应用发送 PDF",
+  rptMailTitle: "通过电子邮件发送概要",
+  rptMailIntro: "概要将保存为 PDF，并打开已填好收件人的电子邮件应用。请自行检查并发送邮件。其中包含健康数据，请只发送给您的医生或信任的人。",
+  rptMailSubject: "Spitalik Health – 健康记录概要 – {name}",
+  rptMailBody: "附件是 Spitalik Health 最近 {days} 天的健康记录概要。",
+  rptPdfBusy: "正在生成 PDF…",
+  rptPdfFailed: "无法生成 PDF。",
+  rptPdfPage: "第 {n} 页，共 {total} 页",
 });

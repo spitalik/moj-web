@@ -608,7 +608,7 @@ HCI18N.add('ru', {
   errImportVersion: 'Неподдерживаемая версия резервной копии: {v}.',
 
   // печатный отчёт
-  rptTitle: 'Сводка о состоянии здоровья',
+  rptTitle: "Сводка записей о здоровье",
   rptPeriod: 'Период: {from} – {to} ({days} дн.). Создано: {to}.',
   rptIce: 'Экстренные данные',
   rptNoIce: 'Не заполнено.',
@@ -937,4 +937,13 @@ HCI18N.add('ru', {
   emergencyCustomOpt: "Другой номер…",
   emergencyCustomLabel: "Свой экстренный номер",
   emergencyCustomBad: "Введите правильный номер телефона (цифры, +, *, #).",
+  rptSharePdf: "Поделиться PDF",
+  rptShareHint: "Отправить PDF через Messenger, WhatsApp, e-mail и другие приложения",
+  rptMailTitle: "Отправить сводку по e-mail",
+  rptMailIntro: "Сводка сохраняется в PDF, и открывается ваше почтовое приложение с указанным получателем. Письмо вы проверяете и отправляете сами. Оно содержит данные о здоровье – отправляйте его только врачу или человеку, которому доверяете.",
+  rptMailSubject: "Spitalik Health – сводка записей о здоровье – {name}",
+  rptMailBody: "Во вложении сводка записей о здоровье из Spitalik Health за последние {days} дн.",
+  rptPdfBusy: "Готовлю PDF…",
+  rptPdfFailed: "Не удалось создать PDF.",
+  rptPdfPage: "Страница {n} из {total}",
 });

@@ -608,7 +608,7 @@ HCI18N.add('ja', {
   errImportVersion: 'サポートされていないバックアップのバージョン：{v}。',
 
   // 印刷用の概要
-  rptTitle: '健康状態の概要',
+  rptTitle: "健康記録の概要",
   rptPeriod: '期間：{from} – {to}（{days}日間）。作成日：{to}。',
   rptIce: '緊急情報',
   rptNoIce: '未入力です。',
@@ -937,4 +937,13 @@ HCI18N.add('ja', {
   emergencyCustomOpt: "その他の番号…",
   emergencyCustomLabel: "独自の緊急番号",
   emergencyCustomBad: "有効な電話番号を入力してください（数字、+、*、#）。",
+  rptSharePdf: "PDFを共有",
+  rptShareHint: "PDFをMessenger、WhatsApp、メールなどのアプリで送信",
+  rptMailTitle: "概要をメールで送信",
+  rptMailIntro: "概要がPDFとして保存され、宛先が入力された状態でメールアプリが開きます。メールの確認と送信はご自身で行ってください。健康データが含まれるため、医師または信頼できる人にのみ送信してください。",
+  rptMailSubject: "Spitalik Health – 健康記録の概要 – {name}",
+  rptMailBody: "Spitalik Healthの過去{days}日間の健康記録の概要を添付します。",
+  rptPdfBusy: "PDFを作成中…",
+  rptPdfFailed: "PDFを作成できませんでした。",
+  rptPdfPage: "{n} / {total} ページ",
 });

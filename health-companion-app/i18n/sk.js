@@ -608,7 +608,7 @@ HCI18N.add('sk', {
   errImportVersion: 'Nepodporovaná verzia zálohy: {v}.',
 
   // tlačová správa
-  rptTitle: 'Prehľad zdravotného stavu',
+  rptTitle: "Prehľad zdravotných záznamov",
   rptPeriod: 'Obdobie: {from} – {to} ({days} dní). Vytvorené: {to}.',
   rptIce: 'Núdzové údaje',
   rptNoIce: 'Nie sú vyplnené.',
@@ -937,4 +937,13 @@ HCI18N.add('sk', {
   emergencyCustomOpt: "Iné číslo…",
   emergencyCustomLabel: "Vlastné tiesňové číslo",
   emergencyCustomBad: "Zadajte platné telefónne číslo (číslice, +, *, #).",
+  rptSharePdf: "Zdieľať PDF",
+  rptShareHint: "Pošle PDF cez Messenger, WhatsApp, e-mail a ďalšie aplikácie",
+  rptMailTitle: "Poslať prehľad e-mailom",
+  rptMailIntro: "Prehľad sa uloží ako PDF a otvorí sa vaša e-mailová aplikácia s vyplneným adresátom. E-mail skontrolujete a odošlete sami. Obsahuje údaje o zdraví – posielajte ho len lekárovi alebo osobe, ktorej dôverujete.",
+  rptMailSubject: "Spitalik Health – prehľad zdravotných záznamov – {name}",
+  rptMailBody: "V prílohe je prehľad zdravotných záznamov zo Spitalik Health za posledných {days} dní.",
+  rptPdfBusy: "Pripravujem PDF…",
+  rptPdfFailed: "PDF sa nepodarilo vytvoriť.",
+  rptPdfPage: "Strana {n} z {total}",
 });

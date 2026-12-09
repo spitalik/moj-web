@@ -608,7 +608,7 @@ HCI18N.add('en', {
   errImportVersion: 'Unsupported backup version: {v}.',
 
   // printed report
-  rptTitle: 'Health status overview',
+  rptTitle: "Health records summary",
   rptPeriod: 'Period: {from} – {to} ({days} days). Created: {to}.',
   rptIce: 'Emergency information',
   rptNoIce: 'Not filled in.',
@@ -937,4 +937,13 @@ HCI18N.add('en', {
   emergencyCustomOpt: "Other number…",
   emergencyCustomLabel: "Custom emergency number",
   emergencyCustomBad: "Enter a valid phone number (digits, +, *, #).",
+  rptSharePdf: "Share PDF",
+  rptShareHint: "Send the PDF via Messenger, WhatsApp, e-mail and other apps",
+  rptMailTitle: "Send overview by e-mail",
+  rptMailIntro: "The overview is saved as a PDF and your e-mail app opens with the recipient filled in. You check and send the e-mail yourself. It contains health data – send it only to your doctor or someone you trust.",
+  rptMailSubject: "Spitalik Health – health records summary – {name}",
+  rptMailBody: "Attached is the health records summary from Spitalik Health for the last {days} days.",
+  rptPdfBusy: "Preparing PDF…",
+  rptPdfFailed: "Could not create the PDF.",
+  rptPdfPage: "Page {n} of {total}",
 });

@@ -608,7 +608,7 @@ HCI18N.add('tr', {
   errImportVersion: 'Desteklenmeyen yedek sürümü: {v}.',
 
   // tlačová správa
-  rptTitle: 'Sağlık durumu özeti',
+  rptTitle: "Sağlık kayıtları özeti",
   rptPeriod: 'Dönem: {from} – {to} ({days} gün). Oluşturulma: {to}.',
   rptIce: 'Acil durum bilgileri',
   rptNoIce: 'Doldurulmamış.',
@@ -937,4 +937,13 @@ HCI18N.add('tr', {
   emergencyCustomOpt: "Başka numara…",
   emergencyCustomLabel: "Özel acil durum numarası",
   emergencyCustomBad: "Geçerli bir telefon numarası girin (rakamlar, +, *, #).",
+  rptSharePdf: "PDF paylaş",
+  rptShareHint: "PDF’yi Messenger, WhatsApp, e-posta ve diğer uygulamalarla gönderin",
+  rptMailTitle: "Özeti e-postayla gönder",
+  rptMailIntro: "Özet PDF olarak kaydedilir ve alıcısı doldurulmuş şekilde e-posta uygulamanız açılır. E-postayı kendiniz kontrol edip gönderirsiniz. Sağlık verileri içerir – yalnızca doktorunuza veya güvendiğiniz birine gönderin.",
+  rptMailSubject: "Spitalik Health – sağlık kayıtları özeti – {name}",
+  rptMailBody: "Spitalik Health’ten son {days} güne ait sağlık kayıtları özeti ektedir.",
+  rptPdfBusy: "PDF hazırlanıyor…",
+  rptPdfFailed: "PDF oluşturulamadı.",
+  rptPdfPage: "Sayfa {n} / {total}",
 });

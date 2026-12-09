@@ -608,7 +608,7 @@ HCI18N.add('it', {
   errImportVersion: 'Versione del backup non supportata: {v}.',
 
   // tlačová správa
-  rptTitle: 'Riepilogo dello stato di salute',
+  rptTitle: "Riepilogo delle registrazioni sanitarie",
   rptPeriod: 'Periodo: {from} – {to} ({days} giorni). Creato il: {to}.',
   rptIce: 'Dati di emergenza',
   rptNoIce: 'Non compilati.',
@@ -937,4 +937,13 @@ HCI18N.add('it', {
   emergencyCustomOpt: "Altro numero…",
   emergencyCustomLabel: "Numero di emergenza personalizzato",
   emergencyCustomBad: "Inserisci un numero di telefono valido (cifre, +, *, #).",
+  rptSharePdf: "Condividi PDF",
+  rptShareHint: "Invia il PDF tramite Messenger, WhatsApp, e-mail e altre app",
+  rptMailTitle: "Invia riepilogo via e-mail",
+  rptMailIntro: "Il riepilogo viene salvato in PDF e si apre la tua app di posta con il destinatario compilato. Controlli e invii l’e-mail tu stesso. Contiene dati sanitari: invialo solo al tuo medico o a una persona di fiducia.",
+  rptMailSubject: "Spitalik Health – riepilogo delle registrazioni sanitarie – {name}",
+  rptMailBody: "In allegato il riepilogo delle registrazioni sanitarie di Spitalik Health degli ultimi {days} giorni.",
+  rptPdfBusy: "Preparazione del PDF…",
+  rptPdfFailed: "Impossibile creare il PDF.",
+  rptPdfPage: "Pagina {n} di {total}",
 });
