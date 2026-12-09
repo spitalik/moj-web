@@ -820,7 +820,8 @@ HCI18N.add('sk', {
   legal5: "Výpočty a prehľady (zásoby liekov, dodržiavanie liečby, priemery meraní, menštruačný cyklus, termíny prehliadok) sú len orientačné a nemusia zodpovedať skutočnosti.",
   legal6: "Údaje sa ukladajú iba v tomto zariadení. Za ich zálohovanie a ochranu (heslo, zámok telefónu) zodpovedá používateľ. Autor nezodpovedá za stratu údajov, napríklad po strate telefónu, odinštalovaní aplikácie alebo zabudnutí hesla.",
   legal7: "Aplikácia sa poskytuje „tak, ako je“, bez akýchkoľvek záruk. V rozsahu, ktorý dovoľujú právne predpisy, autor nezodpovedá za priamu ani nepriamu škodu vzniknutú jej používaním alebo nemožnosťou ju používať.",
-  legal8: "Používaním aplikácie potvrdzujete, že ste toto upozornenie prečítali a súhlasíte s ním.",
+  legal8: "Za kontrolu a nastavenie tiesňovej linky v aplikácii zodpovedá používateľ. Predvolené čísla podľa krajín sú len orientačné; pred použitím overte, že zobrazené číslo platí v mieste, kde sa nachádzate. Autor nezodpovedá za následky nesprávne nastaveného alebo neplatného čísla.",
+  legal9: "Používaním aplikácie potvrdzujete, že ste toto upozornenie prečítali a súhlasíte s ním.",
   legalAgree: "Používaním aplikácie súhlasíte s právnym upozornením.",
   privTitle: "Zásady ochrany súkromia",
   privBtn: "Zásady ochrany súkromia",
@@ -932,5 +933,8 @@ HCI18N.add('sk', {
   logMailBad: "Zadajte platnú e-mailovú adresu.",
   logMailSubject: "Spitalik Health – záznam aktivity – {name}",
   logMailBody: "V prílohe je záznam aktivity zo Spitalik Health ({n} položiek, {from} – {to}).",
-  logMailAttach: "Pripojte k e-mailu stiahnutý súbor {file}."
+  logMailAttach: "Pripojte k e-mailu stiahnutý súbor {file}.",
+  emergencyCustomOpt: "Iné číslo…",
+  emergencyCustomLabel: "Vlastné tiesňové číslo",
+  emergencyCustomBad: "Zadajte platné telefónne číslo (číslice, +, *, #).",
 });

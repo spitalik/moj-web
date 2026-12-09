@@ -820,7 +820,8 @@ HCI18N.add('en', {
   legal5: "Calculations and overviews (medication supplies, adherence, measurement averages, menstrual cycle, check-up dates) are indicative only and may not reflect reality.",
   legal6: "Data is stored only on this device. The user is responsible for backups and protection (password, phone lock). The author is not liable for data loss, e.g. after losing the phone, uninstalling the app or forgetting the password.",
   legal7: "The app is provided “as is”, without any warranty. To the extent permitted by law, the author is not liable for any direct or indirect damage arising from its use or inability to use it.",
-  legal8: "By using the app you confirm that you have read and agree with this notice.",
+  legal8: "The user is responsible for checking and setting the emergency number in the app. The default numbers by country are indicative only; before relying on it, verify that the number shown is valid where you are. The author is not liable for the consequences of an incorrectly set or invalid number.",
+  legal9: "By using the app you confirm that you have read and agree with this notice.",
   legalAgree: "By using the app you agree to the legal notice.",
   privTitle: "Privacy policy",
   privBtn: "Privacy policy",
@@ -932,5 +933,8 @@ HCI18N.add('en', {
   logMailBad: "Enter a valid email address.",
   logMailSubject: "Spitalik Health – activity log – {name}",
   logMailBody: "Attached is the activity log from Spitalik Health ({n} entries, {from} – {to}).",
-  logMailAttach: "Attach the downloaded file {file} to the email."
+  logMailAttach: "Attach the downloaded file {file} to the email.",
+  emergencyCustomOpt: "Other number…",
+  emergencyCustomLabel: "Custom emergency number",
+  emergencyCustomBad: "Enter a valid phone number (digits, +, *, #).",
 });

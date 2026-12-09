@@ -820,7 +820,8 @@ HCI18N.add('fr', {
   legal5: "Les calculs et synthèses (stocks, observance, moyennes des mesures, cycle menstruel, dates de contrôles) sont purement indicatifs et peuvent ne pas refléter la réalité.",
   legal6: "Les données sont enregistrées uniquement sur cet appareil. L’utilisateur est responsable des sauvegardes et de leur protection (mot de passe, verrouillage). L’auteur n’est pas responsable de la perte de données, p. ex. après la perte du téléphone, la désinstallation de l’app ou l’oubli du mot de passe.",
   legal7: "L’app est fournie « en l’état », sans aucune garantie. Dans la mesure permise par la loi, l’auteur n’est pas responsable des dommages directs ou indirects résultant de son utilisation ou de l’impossibilité de l’utiliser.",
-  legal8: "En utilisant l’app, vous confirmez avoir lu ces mentions et les accepter.",
+  legal8: "L’utilisateur est responsable de la vérification et du réglage du numéro d’urgence dans l’app. Les numéros par défaut selon le pays sont indicatifs ; avant de vous y fier, vérifiez que le numéro affiché est valable là où vous vous trouvez. L’auteur n’est pas responsable des conséquences d’un numéro mal réglé ou invalide.",
+  legal9: "En utilisant l’app, vous confirmez avoir lu ces mentions et les accepter.",
   legalAgree: "En utilisant l’app, vous acceptez les mentions légales.",
   privTitle: "Politique de confidentialité",
   privBtn: "Politique de confidentialité",
@@ -932,5 +933,8 @@ HCI18N.add('fr', {
   logMailBad: "Saisissez une adresse e-mail valide.",
   logMailSubject: "Spitalik Health – journal d’activité – {name}",
   logMailBody: "Ci-joint le journal d’activité de Spitalik Health ({n} entrées, {from} – {to}).",
-  logMailAttach: "Joignez à l’e-mail le fichier téléchargé {file}."
+  logMailAttach: "Joignez à l’e-mail le fichier téléchargé {file}.",
+  emergencyCustomOpt: "Autre numéro…",
+  emergencyCustomLabel: "Numéro d’urgence personnalisé",
+  emergencyCustomBad: "Saisissez un numéro de téléphone valide (chiffres, +, *, #).",
 });

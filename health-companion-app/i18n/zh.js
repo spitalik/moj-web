@@ -820,7 +820,8 @@ HCI18N.add('zh', {
   legal5: "计算和概览（药品库存、服药依从性、测量平均值、月经周期、检查日期）仅供参考，可能与实际不符。",
   legal6: "数据仅存储在本设备上。备份和保护（密码、屏幕锁）由用户负责。作者不对数据丢失负责，例如手机丢失、卸载应用或忘记密码之后。",
   legal7: "本应用按“现状”提供，不附带任何保证。在法律允许的范围内，作者不对因使用或无法使用本应用而造成的任何直接或间接损失负责。",
-  legal8: "使用本应用即表示您已阅读并同意本声明。",
+  legal8: "用户负责检查和设置应用中的急救号码。按国家预设的号码仅供参考；使用前请确认显示的号码在您所在地有效。对于号码设置错误或无效造成的后果，作者不承担责任。",
+  legal9: "使用本应用即表示您已阅读并同意本声明。",
   legalAgree: "使用本应用即表示您同意法律声明。",
   privTitle: "隐私政策",
   privBtn: "隐私政策",
@@ -932,5 +933,8 @@ HCI18N.add('zh', {
   logMailBad: "请输入有效的电子邮件地址。",
   logMailSubject: "Spitalik Health – 活动记录 – {name}",
   logMailBody: "附件是 Spitalik Health 的活动记录（{n} 条，{from} – {to}）。",
-  logMailAttach: "请将下载的文件 {file} 附加到邮件中。"
+  logMailAttach: "请将下载的文件 {file} 附加到邮件中。",
+  emergencyCustomOpt: "其他号码…",
+  emergencyCustomLabel: "自定义急救号码",
+  emergencyCustomBad: "请输入有效的电话号码（数字、+、*、#）。",
 });

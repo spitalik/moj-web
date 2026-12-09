@@ -107,6 +107,8 @@ main[data-tab="checkups"] { --sec: var(--c-checkups); }
 .card.flag-warn { border-color: var(--warn); }
 .card.flag-danger { border-color: var(--danger); }
 .ice-btn { display: flex; align-items: center; justify-content: center; width: 100%; border-color: var(--danger); color: var(--danger); font-weight: 700; gap: 8px; }
+.emerg-line { margin: 6px 0 0; text-align: center; font-size: .9em; }
+.setup-item .emerg-line { text-align: left; margin-top: 2px; }
 .ice-detail { gap: 10px; margin-bottom: 12px; }
 .card.ice { border-color: var(--danger); box-shadow: var(--shadow), inset 3px 0 0 var(--danger); }
 .card.hero { background: linear-gradient(140deg, color-mix(in srgb, var(--accent) 24%, var(--card)), var(--card) 70%); border-color: color-mix(in srgb, var(--accent) 45%, var(--line)); box-shadow: var(--shadow); }
@@ -1876,25 +1878,28 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
         '</div></section>';
     }
 
-    // Núdzové údaje: na Dnes len tlačidlo, údaje sa ukážu v samostatnom okne
-    if (hasICE()) html += '<button type="button" class="btn ice-btn" data-act="show-ice">' + icon('medical') + ' ' + t('iceTitle') + '</button>';
+    // Núdzové údaje: na Dnes len tlačidlo, údaje sa ukážu v samostatnom okne; hneď pod ním tiesňová linka.
+    // Bez núdzových údajov je tiesňová linka pri výzve na ich doplnenie, inak pod kartou nastavenia.
+    var emergLine = '<p class="muted emerg-line">' + esc(t('emergencyLine', { number: emergencyNow() })) + '</p>', emergShown = false;
+    if (hasICE()) { html += '<button type="button" class="btn ice-btn" data-act="show-ice">' + icon('medical') + ' ' + t('iceTitle') + '</button>' + emergLine; emergShown = true; }
 
     // Dokončite nastavenie: núdzové údaje, upozornenia a záloha v jednej karte; položky sa dajú skryť.
     var dis = state.settings.dismissed || {};
     function hiddenFor(k, days) { return !!dis[k] && (days == null || HC.daysBetween(dis[k], tod) < days); }
     var setup = [];
-    if (!hasICE() && !hiddenFor('ice')) setup.push({ k: 'ice', ico: 'medical', title: t('iceFillTitle'), text: t('iceFillText'), act: 'edit-ice', btn: t('iceFillBtn') });
+    if (!hasICE() && !hiddenFor('ice')) { setup.push({ k: 'ice', ico: 'medical', title: t('iceFillTitle'), text: t('iceFillText'), extra: t('emergencyLine', { number: emergencyNow() }), act: 'edit-ice', btn: t('iceFillBtn') }); emergShown = true; }
     if ('Notification' in window && Notification.permission === 'default' && !hiddenFor('notify')) setup.push({ k: 'notify', ico: 'bell', title: t('notifyTitle'), text: t('notifyText'), act: 'notify', btn: t('notifyBtn') });
     else if ('Notification' in window && Notification.permission === 'denied' && !hiddenFor('notify')) setup.push({ k: 'notify', ico: 'bell', title: t('notifyTitle'), text: t('notifyDenied') });
     if (HC.backupDue(state, state.settings.lastExport, tod) && !hiddenFor('backup', 7)) setup.push({ k: 'backup', ico: 'backup', title: t('backupTitle'),
       text: state.settings.lastExport ? t('backupLast', { date: fmtDate(state.settings.lastExport) }) : t('backupNone'), act: 'export-backup', btn: t('backupBtn') });
     if (setup.length) {
       html += '<section class="card setup"><h2>' + t('setupTitle') + '</h2>' + setup.map(function (it) {
-        return '<div class="setup-item">' + icon(it.ico) + '<div class="info"><strong>' + esc(it.title) + '</strong><div class="muted">' + esc(it.text) + '</div></div>' +
+        return '<div class="setup-item">' + icon(it.ico) + '<div class="info"><strong>' + esc(it.title) + '</strong><div class="muted">' + esc(it.text) + '</div>' + (it.extra ? '<div class="muted emerg-line">' + esc(it.extra) + '</div>' : '') + '</div>' +
           (it.act ? '<button class="btn small" data-act="' + it.act + '">' + esc(it.btn) + '</button>' : '') +
           '<button class="x" data-act="dismiss" data-key="' + it.k + '" aria-label="' + esc(t('setupHide')) + '" title="' + esc(t('setupHide')) + '">' + icon('close') + '</button></div>';
       }).join('') + '</section>';
     }
+    if (!emergShown) html += emergLine;
 
     html += '<section class="card"><div class="section-head"><h2>' + t('todayMeds') + '</h2><span class="muted">' + fmtDate(tod) + '</span></div>';
     if (!state.meds.length) {
@@ -1979,7 +1984,6 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
       }).join('') + '</div></section>';
     }
 
-    html += '<p class="muted">' + t('emergencyLine', { number: HC.emergencyNumber(state.settings.emergency) }) + '</p>';
     return html;
   };
 
@@ -3053,6 +3057,7 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
 
   // ---------- Nastavenia, profily, jazyk a údaje ----------
   // Zoznam krajín s tiesňovým číslom; názvy krajín podľa jazyka prehliadača (Intl.DisplayNames).
+  function emergencyNow() { return HC.emergencyNumber(state.settings.emergency, state.settings.emergencyNum); }
   function emergencyOptions() {
     var htmlLang = I18N.info(I18N.lang()).htmlLang;
     var dn = null;
@@ -3063,6 +3068,7 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
       return { value: code, label: name + ' – ' + HC.EMERGENCY_NUMBERS[code] };
     }).sort(function (a, b) { return a.label.localeCompare(b.label, htmlLang); });
     opts.unshift({ value: '', label: t('emergencyDefault') });
+    opts.push({ value: 'custom', label: t('emergencyCustomOpt') });
     return opts.map(function (o) {
       return '<option value="' + esc(o.value) + '"' + (o.value === cur ? ' selected' : '') + '>' + esc(o.label) + '</option>';
     }).join('');
@@ -3122,7 +3128,7 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
   }
   var PRIV_DATE = '2026-12-07';
   // Právne upozornenie (obmedzenie zodpovednosti autora): v okne O aplikácii a v úvodnom sprievodcovi.
-  var LEGAL_N = 8;
+  var LEGAL_N = 9;
   function legalList() {
     var li = '';
     for (var i = 1; i <= LEGAL_N; i++) li += '<li>' + esc(t('legal' + i)) + '</li>';
@@ -3245,6 +3251,8 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
           return '<option value="' + z + '"' + (z === fontScale() ? ' selected' : '') + '>' + esc(t(['fontNormal', 'fontLarge', 'fontXLarge'][i])) + '</option>';
         }).join('') + '</select></label>' +
         '<label>' + t('emergencyCountryLabel') + '<select id="d-emergency">' + emergencyOptions() + '</select></label>' +
+        (state.settings.emergency === 'custom' ? '<label>' + t('emergencyCustomLabel') + '<input id="d-emergency-num" type="tel" inputmode="tel" maxlength="20" autocomplete="off" value="' +
+          esc(state.settings.emergencyNum || '') + '" placeholder="112"></label>' : '') +
         '<h3 style="margin-top:6px">' + t('privacyTitle') + '</h3>' +
         '<p>' + t('dataLocal') + '</p>' +
         '<p class="muted">' + t('itemsStored', { n: count }) + '</p>' +
@@ -3938,6 +3946,14 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
     if (target.id === 'd-emergency') {
       commit(function () { state.settings.emergency = target.value || null; });
       openData();
+      if (target.value === 'custom') setTimeout(function () { var en = document.getElementById('d-emergency-num'); if (en) en.focus(); }, 50);
+      return;
+    }
+    if (target.id === 'd-emergency-num') {
+      var num = HC.cleanEmergency(target.value);
+      if (!num && target.value.trim()) { toast(t('emergencyCustomBad')); target.value = state.settings.emergencyNum || ''; return; }
+      commit(function () { state.settings.emergencyNum = num; });
+      target.value = num;
       return;
     }
     if (target.id !== 'd-import' || !target.files[0]) return;

@@ -820,7 +820,8 @@ HCI18N.add('tr', {
   legal5: "Hesaplamalar ve özetler (ilaç stoku, tedaviye uyum, ölçüm ortalamaları, adet döngüsü, kontrol tarihleri) yalnızca yol göstericidir ve gerçeği yansıtmayabilir.",
   legal6: "Veriler yalnızca bu cihazda saklanır. Yedekleme ve korumadan (şifre, ekran kilidi) kullanıcı sorumludur. Yazar, örneğin telefonun kaybı, uygulamanın kaldırılması veya şifrenin unutulması sonrasında oluşan veri kaybından sorumlu değildir.",
   legal7: "Uygulama hiçbir garanti olmaksızın “olduğu gibi” sunulur. Yasaların izin verdiği ölçüde yazar, kullanımından veya kullanılamamasından doğan doğrudan ya da dolaylı zararlardan sorumlu değildir.",
-  legal8: "Uygulamayı kullanarak bu uyarıyı okuduğunuzu ve kabul ettiğinizi onaylarsınız.",
+  legal8: "Uygulamadaki acil durum numarasının kontrol edilmesi ve ayarlanmasından kullanıcı sorumludur. Ülkelere göre varsayılan numaralar yalnızca bilgi amaçlıdır; numaraya güvenmeden önce bulunduğunuz yerde geçerli olduğunu doğrulayın. Yazar, yanlış ayarlanmış veya geçersiz bir numaranın sonuçlarından sorumlu değildir.",
+  legal9: "Uygulamayı kullanarak bu uyarıyı okuduğunuzu ve kabul ettiğinizi onaylarsınız.",
   legalAgree: "Uygulamayı kullanarak yasal uyarıyı kabul edersiniz.",
   privTitle: "Gizlilik politikası",
   privBtn: "Gizlilik politikası",
@@ -932,5 +933,8 @@ HCI18N.add('tr', {
   logMailBad: "Geçerli bir e-posta adresi girin.",
   logMailSubject: "Spitalik Health – etkinlik kaydı – {name}",
   logMailBody: "Ekte Spitalik Health etkinlik kaydı var ({n} kayıt, {from} – {to}).",
-  logMailAttach: "İndirilen {file} dosyasını e-postaya ekleyin."
+  logMailAttach: "İndirilen {file} dosyasını e-postaya ekleyin.",
+  emergencyCustomOpt: "Başka numara…",
+  emergencyCustomLabel: "Özel acil durum numarası",
+  emergencyCustomBad: "Geçerli bir telefon numarası girin (rakamlar, +, *, #).",
 });

@@ -922,13 +922,19 @@
     GB: '999', AU: '000', NZ: '111', US: '911', CA: '911', MX: '911', JP: '119', KR: '119', CN: '120', BR: '192'
   };
 
-  // Číslo pre zvolenú krajinu; bez voľby alebo neznámy kód -> 112.
-  function emergencyNumber(code) {
+  // Vlastné tiesňové číslo: číslice, +, *, # a medzery, 2–20 znakov; inak ''.
+  function cleanEmergency(v) {
+    v = String(v == null ? '' : v).replace(/\s+/g, ' ').trim();
+    return /^[0-9+*#][0-9*# ]{1,19}$/.test(v) && /[0-9]/.test(v) ? v : '';
+  }
+  // Číslo pre zvolenú krajinu alebo vlastné číslo ('custom'); bez voľby alebo neznámy kód -> 112.
+  function emergencyNumber(code, custom) {
+    if (code === 'custom') return cleanEmergency(custom) || EMERGENCY_DEFAULT;
     return (code && EMERGENCY_NUMBERS[code]) || EMERGENCY_DEFAULT;
   }
 
   var api = {
-    emergencyNumber: emergencyNumber, EMERGENCY_NUMBERS: EMERGENCY_NUMBERS, EMERGENCY_DEFAULT: EMERGENCY_DEFAULT,
+    emergencyNumber: emergencyNumber, cleanEmergency: cleanEmergency, EMERGENCY_NUMBERS: EMERGENCY_NUMBERS, EMERGENCY_DEFAULT: EMERGENCY_DEFAULT,
     isoDate: isoDate, parseISO: parseISO, isValidTime: isValidTime, addMonths: addMonths, addDays: addDays, daysBetween: daysBetween, addMinutes: addMinutes,
     medActiveOn: medActiveOn, medDosesOn: medDosesOn, doseStatus: doseStatus, setDoseStatus: setDoseStatus, setDoseTaken: setDoseTaken, missedDoses: missedDoses,
     setSnooze: setSnooze, reminderTime: reminderTime, SNOOZE_MINUTES: SNOOZE_MINUTES,

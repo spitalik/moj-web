@@ -820,7 +820,8 @@ HCI18N.add('de', {
   legal5: "Berechnungen und Übersichten (Medikamentenvorrat, Therapietreue, Messdurchschnitte, Menstruationszyklus, Vorsorgetermine) sind nur Richtwerte und entsprechen möglicherweise nicht der Wirklichkeit.",
   legal6: "Die Daten werden nur auf diesem Gerät gespeichert. Für Sicherungen und Schutz (Passwort, Displaysperre) ist der Nutzer verantwortlich. Der Autor haftet nicht für Datenverlust, z. B. nach Verlust des Telefons, Deinstallation der App oder vergessenem Passwort.",
   legal7: "Die App wird „wie besehen“ ohne jegliche Gewährleistung bereitgestellt. Soweit gesetzlich zulässig, haftet der Autor nicht für direkte oder indirekte Schäden aus ihrer Nutzung oder der Unmöglichkeit, sie zu nutzen.",
-  legal8: "Mit der Nutzung der App bestätigen Sie, diesen Hinweis gelesen zu haben und ihm zuzustimmen.",
+  legal8: "Für die Prüfung und Einstellung der Notrufnummer in der App ist der Nutzer verantwortlich. Die voreingestellten Nummern nach Land sind nur Richtwerte; prüfen Sie vor der Nutzung, ob die angezeigte Nummer an Ihrem Aufenthaltsort gilt. Der Autor haftet nicht für Folgen einer falsch eingestellten oder ungültigen Nummer.",
+  legal9: "Mit der Nutzung der App bestätigen Sie, diesen Hinweis gelesen zu haben und ihm zuzustimmen.",
   legalAgree: "Mit der Nutzung der App stimmen Sie dem rechtlichen Hinweis zu.",
   privTitle: "Datenschutzerklärung",
   privBtn: "Datenschutzerklärung",
@@ -932,5 +933,8 @@ HCI18N.add('de', {
   logMailBad: "Geben Sie eine gültige E-Mail-Adresse ein.",
   logMailSubject: "Spitalik Health – Aktivitätsprotokoll – {name}",
   logMailBody: "Im Anhang das Aktivitätsprotokoll aus Spitalik Health ({n} Einträge, {from} – {to}).",
-  logMailAttach: "Hängen Sie die heruntergeladene Datei {file} an die E-Mail an."
+  logMailAttach: "Hängen Sie die heruntergeladene Datei {file} an die E-Mail an.",
+  emergencyCustomOpt: "Andere Nummer…",
+  emergencyCustomLabel: "Eigene Notrufnummer",
+  emergencyCustomBad: "Geben Sie eine gültige Telefonnummer ein (Ziffern, +, *, #).",
 });

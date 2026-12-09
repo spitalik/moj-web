@@ -820,7 +820,8 @@ HCI18N.add('it', {
   legal5: "Calcoli e riepiloghi (scorte, aderenza, medie delle misurazioni, ciclo mestruale, date dei controlli) sono solo indicativi e possono non corrispondere alla realtà.",
   legal6: "I dati sono salvati solo su questo dispositivo. L’utente è responsabile dei backup e della protezione (password, blocco del telefono). L’autore non risponde della perdita di dati, ad es. dopo la perdita del telefono, la disinstallazione dell’app o l’oblio della password.",
   legal7: "L’app è fornita «così com’è», senza alcuna garanzia. Nei limiti consentiti dalla legge, l’autore non risponde di danni diretti o indiretti derivanti dal suo uso o dall’impossibilità di usarla.",
-  legal8: "Usando l’app confermi di aver letto queste note e di accettarle.",
+  legal8: "L’utente è responsabile del controllo e dell’impostazione del numero di emergenza nell’app. I numeri predefiniti per paese sono solo indicativi; prima di farvi affidamento, verifica che il numero mostrato sia valido dove ti trovi. L’autore non risponde delle conseguenze di un numero impostato in modo errato o non valido.",
+  legal9: "Usando l’app confermi di aver letto queste note e di accettarle.",
   legalAgree: "Usando l’app accetti le note legali.",
   privTitle: "Informativa sulla privacy",
   privBtn: "Informativa sulla privacy",
@@ -932,5 +933,8 @@ HCI18N.add('it', {
   logMailBad: "Inserisci un indirizzo e-mail valido.",
   logMailSubject: "Spitalik Health – registro attività – {name}",
   logMailBody: "In allegato il registro attività di Spitalik Health ({n} voci, {from} – {to}).",
-  logMailAttach: "Allega all’e-mail il file scaricato {file}."
+  logMailAttach: "Allega all’e-mail il file scaricato {file}.",
+  emergencyCustomOpt: "Altro numero…",
+  emergencyCustomLabel: "Numero di emergenza personalizzato",
+  emergencyCustomBad: "Inserisci un numero di telefono valido (cifre, +, *, #).",
 });

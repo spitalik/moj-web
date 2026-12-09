@@ -320,6 +320,12 @@ test('tiesňové číslo: predvolené 112, krajiny podľa zoznamu, neznáma kraj
   assert.strictEqual(HC.emergencyNumber('US'), '911');
   assert.strictEqual(HC.emergencyNumber('GB'), '999');
   assert.strictEqual(HC.emergencyNumber('XX'), '112');
+  assert.strictEqual(HC.emergencyNumber('custom', '155'), '155');
+  assert.strictEqual(HC.emergencyNumber('custom', ' +421  2 1234 '), '+421 2 1234');
+  assert.strictEqual(HC.emergencyNumber('custom', 'abc'), '112');
+  assert.strictEqual(HC.emergencyNumber('custom', ''), '112');
+  assert.strictEqual(HC.cleanEmergency('1'), '');
+  assert.strictEqual(HC.cleanEmergency('*#'), '');
 });
 
 test('cache verzia v sw.js zodpovedá obsahu appky (inak spustiť node tools/bump_cache.js)', () => {
