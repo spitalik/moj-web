@@ -924,5 +924,13 @@ HCI18N.add('tr', {
   logColTime: "Saat",
   logColArea: "Alan",
   logColEvent: "Olay",
-  logColChanges: "Değişiklikler"
+  logColChanges: "Değişiklikler",
+  logMail: "E-postayla gönder",
+  logMailTitle: "Kaydı e-postayla gönder",
+  logMailIntro: "Geçerli filtreye uyan {n} kayıt CSV dosyası olarak gönderilecek. E-posta uygulamanız açılır; e-postayı kendiniz kontrol edip gönderirsiniz. Kayıt sağlık verileri içerir – yalnızca güvendiğiniz birine gönderin.",
+  logMailTo: "E-posta adresi",
+  logMailBad: "Geçerli bir e-posta adresi girin.",
+  logMailSubject: "Spitalik Health – etkinlik kaydı – {name}",
+  logMailBody: "Ekte Spitalik Health etkinlik kaydı var ({n} kayıt, {from} – {to}).",
+  logMailAttach: "İndirilen {file} dosyasını e-postaya ekleyin."
 });

@@ -54,6 +54,48 @@ public class HcReportPlugin extends Plugin {
         });
     }
 
+    /**
+     * E-mail s prílohou: otvorí e-mailovú appku s vyplneným adresátom, predmetom, textom a súborom.
+     * Odošle ho používateľ sám. Ak e-mailová appka chýba, ponúkne bežné zdieľanie.
+     */
+    @PluginMethod
+    public void email(PluginCall call) {
+        String to = call.getString("to", "");
+        String subject = call.getString("subject", "Spitalik Health");
+        String body = call.getString("body", "");
+        String data = call.getString("data", "");
+        String mime = call.getString("mime", "text/plain");
+        String fileName = call.getString("fileName", "file.txt").replaceAll("[^A-Za-z0-9._-]", "_");
+        try {
+            File dir = new File(getContext().getCacheDir(), "share");
+            if (!dir.exists() && !dir.mkdirs()) throw new Exception("no cache dir");
+            File file = new File(dir, fileName);
+            try (FileOutputStream out = new FileOutputStream(file)) {
+                out.write(data.getBytes(StandardCharsets.UTF_8));
+            }
+            Uri uri = FileProvider.getUriForFile(getContext(), getContext().getPackageName() + ".fileprovider", file);
+            Intent send = new Intent(Intent.ACTION_SEND);
+            send.setType(mime);
+            if (to.length() > 0) send.putExtra(Intent.EXTRA_EMAIL, new String[] { to });
+            send.putExtra(Intent.EXTRA_SUBJECT, subject);
+            send.putExtra(Intent.EXTRA_TEXT, body);
+            send.putExtra(Intent.EXTRA_STREAM, uri);
+            send.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            // Len e-mailové appky (tie, ktoré vedia mailto:).
+            Intent mail = new Intent(send);
+            mail.setSelector(new Intent(Intent.ACTION_SENDTO, Uri.parse("mailto:")));
+            Intent pick = mail.resolveActivity(getContext().getPackageManager()) != null ? mail : send;
+            Intent chooser = Intent.createChooser(pick, subject);
+            chooser.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            getActivity().startActivity(chooser);
+            JSObject ret = new JSObject();
+            ret.put("ok", true);
+            call.resolve(ret);
+        } catch (Exception e) {
+            call.reject("email failed", e);
+        }
+    }
+
     @PluginMethod
     public void share(PluginCall call) {
         String html = call.getString("html", "");

@@ -924,5 +924,13 @@ HCI18N.add('ko', {
   logColTime: "시간",
   logColArea: "영역",
   logColEvent: "이벤트",
-  logColChanges: "변경"
+  logColChanges: "변경",
+  logMail: "이메일로 보내기",
+  logMailTitle: "기록을 이메일로 보내기",
+  logMailIntro: "현재 필터에 맞는 {n}개 항목을 CSV 파일로 보냅니다. 이메일 앱이 열리면 직접 확인하고 보내세요. 기록에는 건강 데이터가 포함되어 있으니 신뢰하는 사람에게만 보내세요.",
+  logMailTo: "이메일 주소",
+  logMailBad: "올바른 이메일 주소를 입력하세요.",
+  logMailSubject: "Spitalik Health – 활동 기록 – {name}",
+  logMailBody: "Spitalik Health 활동 기록을 첨부합니다({n}개 항목, {from} – {to}).",
+  logMailAttach: "다운로드한 파일 {file}을 이메일에 첨부하세요."
 });

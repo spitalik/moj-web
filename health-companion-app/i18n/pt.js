@@ -924,5 +924,13 @@ HCI18N.add('pt', {
   logColTime: "Hora",
   logColArea: "Área",
   logColEvent: "Evento",
-  logColChanges: "Alterações"
+  logColChanges: "Alterações",
+  logMail: "Enviar por e-mail",
+  logMailTitle: "Enviar registo por e-mail",
+  logMailIntro: "Serão enviados {n} registos do filtro atual como ficheiro CSV. A sua app de e-mail abre-se; verifica e envia a mensagem você mesmo. O registo contém dados de saúde – envie-o só a alguém de confiança.",
+  logMailTo: "Endereço de e-mail",
+  logMailBad: "Introduza um endereço de e-mail válido.",
+  logMailSubject: "Spitalik Health – registo de atividade – {name}",
+  logMailBody: "Em anexo, o registo de atividade do Spitalik Health ({n} registos, {from} – {to}).",
+  logMailAttach: "Anexe ao e-mail o ficheiro transferido {file}."
 });

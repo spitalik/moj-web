@@ -4203,16 +4203,46 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
   }
   // Export záznamu do CSV: všetky položky, ktoré zodpovedajú aktuálnemu filtru (nie len zobrazených 200).
   var LOG_GROUP_KEYS = { med: 'logKindMed', visit: 'logKindVisit', contact: 'logKindContact', notif: 'logKindNotif' };
-  function exportLogCsv() {
-    var list = logEntries();
-    if (!list.length) { toast(t('logNoMatch')); return; }
+  function logCsvText(list) {
     var rows = list.slice().reverse().map(function (e) {
       var d = new Date(e.at), g = HC.logGroup(e);
       return [localIso(d), ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2), LOG_GROUP_KEYS[g] ? t(LOG_GROUP_KEYS[g]) : '',
         logText(e), logChanges(e).join('\n')];
     });
-    var csv = HC.toCSV([t('logColDate'), t('logColTime'), t('logColArea'), t('logColEvent'), t('logColChanges')], rows);
-    downloadBlob('spitalik-health-zaznam-' + today() + '.csv', 'text/csv', '\ufeff' + csv);
+    return '\ufeff' + HC.toCSV([t('logColDate'), t('logColTime'), t('logColArea'), t('logColEvent'), t('logColChanges')], rows);
+  }
+  function logCsvName() { return 'spitalik-health-zaznam-' + today() + '.csv'; }
+  function exportLogCsv() {
+    var list = logEntries();
+    if (!list.length) { toast(t('logNoMatch')); return; }
+    downloadBlob(logCsvName(), 'text/csv', logCsvText(list));
+  }
+  // Odoslanie záznamu e-mailom: otvorí sa e-mailová appka s adresátom, textom a CSV v prílohe; odošle ho používateľ.
+  // Na webe sa príloha nedá pripojiť: CSV sa stiahne a otvorí sa nový e-mail (prílohu pripojí používateľ).
+  function mailLog() {
+    var list = logEntries();
+    if (!list.length) { toast(t('logNoMatch')); return; }
+    openForm(t('logMailTitle'), [
+      { type: 'note', label: t('logMailIntro', { n: list.length }) },
+      { name: 'to', label: t('logMailTo'), type: 'email', required: true, placeholder: 'meno@example.com' }
+    ], { to: getPref('logMailTo') || '' }, function (v) {
+      var to = String(v.to || '').trim();
+      if (!/^[^\s@,;]+@[^\s@,;]+\.[^\s@,;]+$/.test(to)) return t('logMailBad');
+      setPref('logMailTo', to);
+      var first = new Date(list[list.length - 1].at), last = new Date(list[0].at);
+      var subject = t('logMailSubject', { name: profile && profile.name ? profile.name : '' }).replace(/\s*[–-]\s*$/, '');
+      var body = t('logMailBody', { n: list.length, from: fmtDate(localIso(first)), to: fmtDate(localIso(last)) });
+      var P = reportPlugin();
+      if (P && P.email) {
+        P.email({ to: to, subject: subject, body: body, data: logCsvText(list), mime: 'text/csv', fileName: logCsvName() })
+          .catch(function () { toast(t('shareFailed')); });
+      } else {
+        downloadBlob(logCsvName(), 'text/csv', logCsvText(list));
+        location.href = 'mailto:' + encodeURIComponent(to) + '?subject=' + encodeURIComponent(subject) +
+          '&body=' + encodeURIComponent(body + '\n\n' + t('logMailAttach', { file: logCsvName() }));
+      }
+      return null;
+    });
   }
   function updateLogList() { var el = document.getElementById('log-list'); if (el) el.innerHTML = logListHtml(); }
   function logSel(kind, label, allLabel, opts, cur) {
@@ -4233,7 +4263,8 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
     var visOpts = state.visits.filter(function (v) { return !logF.doc || visitContactId(v) === logF.doc; }).sort(function (x, y) { return visitKey(x) < visitKey(y) ? 1 : -1; }).map(function (v) { return { value: v.id, label: visitLabel(v) }; });
     var kinds = [['', 'logAll'], ['med', 'logKindMed'], ['visit', 'logKindVisit'], ['contact', 'logKindContact'], ['notif', 'logKindNotif']];
     return '<div class="report-bar"><button type="button" class="btn small" data-act="log-back">' + icon('back') + esc(t('logBack')) + '</button>' +
-      ((state.log || []).length ? '<button type="button" class="btn small" data-act="log-csv">' + icon('download') + esc(t('logCsv')) + '</button>' : '') + '</div>' +
+      ((state.log || []).length ? '<span class="stack inline"><button type="button" class="btn small" data-act="log-csv">' + icon('download') + esc(t('logCsv')) + '</button>' +
+        '<button type="button" class="btn small" data-act="log-mail">' + icon('share') + esc(t('logMail')) + '</button></span>' : '') + '</div>' +
       '<div class="section-head"><h1>' + esc(t('logTitle')) + '</h1></div>' +
       '<p class="muted">' + esc(t('logIntro', { days: HC.LOG_DAYS })) + '</p>' +
       '<div class="stack inline subtabs" role="tablist">' + kinds.map(function (k) {
@@ -4690,6 +4721,7 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
       case 'log-back': setView(logBack && views[logBack] && logBack !== 'activity' ? logBack : 'today'); break;
       case 'log-kind': logF.kind = el.dataset.key || ''; logF.limit = 200; render(); break;
       case 'log-csv': exportLogCsv(); break;
+      case 'log-mail': mailLog(); break;
       case 'log-more': logF.limit += 200; updateLogList(); break;
       case 'report-back': setView('doctor'); break;
       case 'report-days': reportDays = Number(el.dataset.key) || 90; setPref('rptDays', String(reportDays)); render(); break;

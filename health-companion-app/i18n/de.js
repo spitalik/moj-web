@@ -924,5 +924,13 @@ HCI18N.add('de', {
   logColTime: "Uhrzeit",
   logColArea: "Bereich",
   logColEvent: "Ereignis",
-  logColChanges: "Änderungen"
+  logColChanges: "Änderungen",
+  logMail: "Per E-Mail senden",
+  logMailTitle: "Protokoll per E-Mail senden",
+  logMailIntro: "{n} Einträge des aktuellen Filters werden als CSV-Datei gesendet. Ihre E-Mail-App öffnet sich; Sie prüfen und senden die E-Mail selbst. Das Protokoll enthält Gesundheitsdaten – senden Sie es nur an Personen Ihres Vertrauens.",
+  logMailTo: "E-Mail-Adresse",
+  logMailBad: "Geben Sie eine gültige E-Mail-Adresse ein.",
+  logMailSubject: "Spitalik Health – Aktivitätsprotokoll – {name}",
+  logMailBody: "Im Anhang das Aktivitätsprotokoll aus Spitalik Health ({n} Einträge, {from} – {to}).",
+  logMailAttach: "Hängen Sie die heruntergeladene Datei {file} an die E-Mail an."
 });

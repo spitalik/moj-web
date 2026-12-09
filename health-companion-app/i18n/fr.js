@@ -924,5 +924,13 @@ HCI18N.add('fr', {
   logColTime: "Heure",
   logColArea: "Domaine",
   logColEvent: "Événement",
-  logColChanges: "Modifications"
+  logColChanges: "Modifications",
+  logMail: "Envoyer par e-mail",
+  logMailTitle: "Envoyer le journal par e-mail",
+  logMailIntro: "{n} entrées du filtre actuel seront envoyées sous forme de fichier CSV. Votre app de messagerie s’ouvre ; vous vérifiez et envoyez l’e-mail vous-même. Le journal contient des données de santé – ne l’envoyez qu’à une personne de confiance.",
+  logMailTo: "Adresse e-mail",
+  logMailBad: "Saisissez une adresse e-mail valide.",
+  logMailSubject: "Spitalik Health – journal d’activité – {name}",
+  logMailBody: "Ci-joint le journal d’activité de Spitalik Health ({n} entrées, {from} – {to}).",
+  logMailAttach: "Joignez à l’e-mail le fichier téléchargé {file}."
 });

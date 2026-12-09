@@ -924,5 +924,13 @@ HCI18N.add('en', {
   logColTime: "Time",
   logColArea: "Area",
   logColEvent: "Event",
-  logColChanges: "Changes"
+  logColChanges: "Changes",
+  logMail: "Send by email",
+  logMailTitle: "Send log by email",
+  logMailIntro: "{n} entries matching the current filter will be sent as a CSV file. Your email app opens; you check and send the email yourself. The log contains health data – send it only to someone you trust.",
+  logMailTo: "Email address",
+  logMailBad: "Enter a valid email address.",
+  logMailSubject: "Spitalik Health – activity log – {name}",
+  logMailBody: "Attached is the activity log from Spitalik Health ({n} entries, {from} – {to}).",
+  logMailAttach: "Attach the downloaded file {file} to the email."
 });

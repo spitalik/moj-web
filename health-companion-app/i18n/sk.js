@@ -924,5 +924,13 @@ HCI18N.add('sk', {
   logColTime: "Čas",
   logColArea: "Oblasť",
   logColEvent: "Udalosť",
-  logColChanges: "Zmeny"
+  logColChanges: "Zmeny",
+  logMail: "Poslať e-mailom",
+  logMailTitle: "Poslať záznam e-mailom",
+  logMailIntro: "Odošle sa {n} položiek podľa aktuálneho filtra ako súbor CSV. Otvorí sa vaša e-mailová aplikácia, e-mail skontrolujete a odošlete sami. Záznam obsahuje údaje o zdraví – posielajte ho len osobe, ktorej dôverujete.",
+  logMailTo: "E-mailová adresa",
+  logMailBad: "Zadajte platnú e-mailovú adresu.",
+  logMailSubject: "Spitalik Health – záznam aktivity – {name}",
+  logMailBody: "V prílohe je záznam aktivity zo Spitalik Health ({n} položiek, {from} – {to}).",
+  logMailAttach: "Pripojte k e-mailu stiahnutý súbor {file}."
 });

@@ -924,5 +924,13 @@ HCI18N.add('zh', {
   logColTime: "时间",
   logColArea: "类别",
   logColEvent: "事件",
-  logColChanges: "更改"
+  logColChanges: "更改",
+  logMail: "通过邮件发送",
+  logMailTitle: "通过邮件发送记录",
+  logMailIntro: "将以 CSV 文件发送符合当前筛选的 {n} 条记录。将打开你的邮件应用，由你检查并自行发送。记录包含健康数据——只发送给你信任的人。",
+  logMailTo: "电子邮件地址",
+  logMailBad: "请输入有效的电子邮件地址。",
+  logMailSubject: "Spitalik Health – 活动记录 – {name}",
+  logMailBody: "附件是 Spitalik Health 的活动记录（{n} 条，{from} – {to}）。",
+  logMailAttach: "请将下载的文件 {file} 附加到邮件中。"
 });

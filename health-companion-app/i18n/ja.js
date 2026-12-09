@@ -924,5 +924,13 @@ HCI18N.add('ja', {
   logColTime: "時刻",
   logColArea: "区分",
   logColEvent: "出来事",
-  logColChanges: "変更"
+  logColChanges: "変更",
+  logMail: "メールで送信",
+  logMailTitle: "記録をメールで送信",
+  logMailIntro: "現在の絞り込みに一致する{n}件をCSVファイルとして送信します。メールアプリが開くので、内容を確認してご自身で送信してください。記録には健康データが含まれます。信頼できる相手にだけ送ってください。",
+  logMailTo: "メールアドレス",
+  logMailBad: "有効なメールアドレスを入力してください。",
+  logMailSubject: "Spitalik Health – アクティビティ記録 – {name}",
+  logMailBody: "Spitalik Health のアクティビティ記録を添付します（{n}件、{from}～{to}）。",
+  logMailAttach: "ダウンロードしたファイル {file} をメールに添付してください。"
 });
