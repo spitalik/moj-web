@@ -1,6 +1,6 @@
 /* Service worker Spitalik Health: offline režim a inštalovateľnosť.
    Pri zmene súborov zvýš verziu CACHE, inak si používatelia načítajú starú verziu. */
-const CACHE = 'health-companion-93254f4b';
+const CACHE = 'health-companion-e1cdbd4c';
 const ASSETS = [
   './',
   './index.html',

@@ -90,6 +90,15 @@ public class HcAlarmPlugin extends Plugin {
         call.resolve(r);
     }
 
+    /** Udalosti budíka (zazvonil, tlačidlá, nevypnutý) pre záznam aktivity. */
+    @PluginMethod
+    public void takeEvents(PluginCall call) {
+        JSObject r = new JSObject();
+        try { r.put("events", new JSArray(AlarmStore.takeEvents(getContext()).toString())); }
+        catch (Exception e) { r.put("events", new JSArray()); }
+        call.resolve(r);
+    }
+
     private JSObject status() {
         JSObject r = new JSObject();
         r.put("exact", AlarmStore.canExact(getContext()));

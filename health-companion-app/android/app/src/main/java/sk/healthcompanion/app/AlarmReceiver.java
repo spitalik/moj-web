@@ -23,6 +23,7 @@ public class AlarmReceiver extends BroadcastReceiver {
         if (json == null) return;
         if (AlarmStore.ACTION_FIRE.equals(act)) {
             try { AlarmStore.remove(c, new JSONObject(json).optInt("id")); } catch (Exception ignored) {}
+            AlarmStore.pushEvent(c, "fired", json);
             Intent s = new Intent(c, AlarmService.class).putExtra("alarm", json);
             ContextCompat.startForegroundService(c, s);
             // Budík zo setAlarmClock smie otvoriť obrazovku aj z pozadia; notifikácia cez celú obrazovku je záloha.
@@ -39,6 +40,8 @@ public class AlarmReceiver extends BroadcastReceiver {
     /** Spoločné spracovanie tlačidiel (notifikácia aj obrazovka budíka). */
     static void handle(Context c, String act, String json) {
         AlarmService.stop(c);
+        AlarmStore.pushEvent(c, ACTION_TAKEN.equals(act) ? "taken" : ACTION_OPEN.equals(act) ? "open"
+                : ACTION_SNOOZE.equals(act) ? "snooze" : "dismiss", json);
         JSONObject a;
         try { a = new JSONObject(json); } catch (Exception e) { return; }
         if (ACTION_TAKEN.equals(act) || ACTION_OPEN.equals(act)) {

@@ -60,6 +60,31 @@ final class AlarmStore {
         prefs(c).edit().putString("actions", q.toString()).apply();
     }
 
+    /** Udalosť budíka pre záznam aktivity v appke: fired, taken, open, snooze, dismiss, missed. Najviac 500 čakajúcich. */
+    static synchronized void pushEvent(Context c, String ev, String alarmJson) {
+        try {
+            JSONObject a = new JSONObject(alarmJson);
+            JSONObject e = new JSONObject();
+            e.put("ev", ev);
+            e.put("at", System.currentTimeMillis());
+            e.put("id", a.optInt("id"));
+            e.put("extra", a.optJSONObject("extra"));
+            JSONArray q;
+            try { q = new JSONArray(prefs(c).getString("events", "[]")); } catch (Exception x) { q = new JSONArray(); }
+            q.put(e);
+            JSONArray out = new JSONArray();
+            for (int i = Math.max(0, q.length() - 500); i < q.length(); i++) out.put(q.get(i));
+            prefs(c).edit().putString("events", out.toString()).apply();
+        } catch (Exception ignored) {}
+    }
+
+    static synchronized JSONArray takeEvents(Context c) {
+        JSONArray q;
+        try { q = new JSONArray(prefs(c).getString("events", "[]")); } catch (Exception e) { q = new JSONArray(); }
+        prefs(c).edit().putString("events", "[]").apply();
+        return q;
+    }
+
     static synchronized JSONArray takeActions(Context c) {
         JSONArray q;
         try { q = new JSONArray(prefs(c).getString("actions", "[]")); } catch (Exception e) { q = new JSONArray(); }

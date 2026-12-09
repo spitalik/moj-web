@@ -444,6 +444,15 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
 .swatches button:hover { transform: scale(1.08); }
 .swatches button[aria-pressed="true"] { outline: 2px solid var(--fg); outline-offset: 2px; }
 #print-root { display: none; }
+.log-row { display: flex; gap: 10px; align-items: flex-start; padding: 9px 0; border-bottom: 1px solid var(--line); }
+.log-row:last-child { border-bottom: 0; }
+.log-time { flex: none; min-width: 42px; font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; padding-top: 1px; }
+.log-ico { flex: none; color: var(--muted); }
+.log-ico .ico { width: 18px; height: 18px; }
+.log-row .info { min-width: 0; overflow-wrap: anywhere; }
+.log-ch { font-size: 12.5px; color: var(--muted); margin-top: 2px; }
+.log-search { width: 100%; margin: 12px 0 2px; }
+.log-filters { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 0 12px; }
 .report-bar { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; margin-top: 4px; }
 .report-bar .btn { display: inline-flex; align-items: center; gap: 6px; }
 .report-paper { --fg: #15171c; --muted: #5a6070; --line: #d5d8e0; --card: #fff; --card-2: #f1f3f7; --accent: #1f5fbf; --danger: #b3261e; --ok: #1d7a4b; --warn: #9a6400;
@@ -1156,6 +1165,55 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
     });
   }
   function visitLabel(v) { return v ? fmtDate(v.date) + (v.time ? ' ' + v.time : '') + ' – ' + (v.doctor || v.specialty || '') : ''; }
+
+  // ---------- Záznam aktivity ----------
+  // Zapisuje sa do profilu (aj do zálohy a šifrovania). logPush len pridá položku; uloží ju commit/save volajúceho.
+  var MED_LOG_KEYS = ['name', 'dose', 'repeat', 'weekdays', 'everyDays', 'times', 'alarms', 'stock', 'startDate', 'endDate', 'active', 'remindersOff', 'notes', 'photo'];
+  var CONTACT_LOG_KEYS = ['name', 'specialty', 'phone', 'address', 'week', 'hours', 'notes'];
+  // Ordinačné hodiny bez vyplneného dňa = žiadne (aby sa prázdna tabuľka nepočítala ako zmena).
+  function contactForLog(c) { var o = Object.assign({}, c || {}); if (!hasWeek(o.week)) o.week = null; return o; }
+  var VISIT_LOG_KEYS = ['date', 'time', 'doctor', 'reason', 'diagnosis', 'prescriptions', 'nextVisit', 'nextVisitTime', 'notes', 'remDay', 'remBefore', 'remAlarm'];
+  function logPush(e) {
+    e.id = HC.newId();
+    if (typeof e.at !== 'number') e.at = Date.now();
+    if (!Array.isArray(state.log)) state.log = [];
+    state.log.push(e);
+    if (state.log.length > HC.LOG_MAX + 100) state.log = HC.pruneLog(state.log, Date.now());
+  }
+  // Starý liek/návšteva s doplnenými predvolenými hodnotami, aby sa za zmenu nepovažovalo len doplnenie poľa.
+  function medForLog(m) { return Object.assign({ active: true, remindersOff: false, alarms: [], repeat: 'daily' }, m || {}); }
+  function visitForLog(v) { return Object.assign({ remDay: HC.VISIT_REM_DAY, remBefore: HC.VISIT_REM_BEFORE, remAlarm: false }, v || {}); }
+  function doseLogBase(st, date, key) {
+    var p = String(key || '').split('|'), med = findBy(st.meds, p[0]);
+    return { medId: p[0], name: med ? med.name : '', date: date, time: p[1] || '' };
+  }
+  function visitLogBase(v, id) {
+    if (!v) return { visitId: id || null, name: '' };
+    return { visitId: v.id, contactId: visitContactId(v) || null, name: v.doctor || v.specialty || '', date: v.date, time: v.time || '' };
+  }
+  // Udalosti mimo appky (doručená notifikácia, budík) môžu patriť inému či zamknutému profilu: čakajú vo fronte
+  // v zariadení (len ID, bez názvov) a zapíšu sa, keď je ich profil otvorený.
+  function queueLog(q) {
+    if (!q || (q.what !== 'dose' && q.what !== 'visit')) return;
+    var a = getPref('logQueue') || [];
+    a.push(q);
+    setPref('logQueue', a.length > 1000 ? a.slice(-1000) : a);
+  }
+  function flushLogQueue() {
+    if (!profile || (profile.encrypted && !encKey)) return;
+    var a = getPref('logQueue') || [];
+    if (!a.length) return;
+    var mine = a.filter(function (q) { return q.pid === profile.id; });
+    if (!mine.length) return;
+    setPref('logQueue', a.filter(function (q) { return q.pid !== profile.id; }));
+    mine.forEach(function (q) {
+      var b = q.what === 'dose' ? doseLogBase(state, q.date, q.key) : visitLogBase(findBy(state.visits, q.visitId), q.visitId);
+      logPush(Object.assign(b, { ev: q.ev, via: q.via, what: q.what, action: q.action || null, at: q.at }));
+    });
+    state.log = HC.pruneLog(state.log, Date.now());
+    save();
+    if (view === 'activity') render();
+  }
   var visitCtx = null; // otvorený formulár návštevy (pre pridanie nového lekára)
   // Lekár návštevy zo zoznamu: podľa contactId, pri starších návštevách podľa zhodného mena.
   function visitContactId(v) {
@@ -1940,6 +1998,7 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
     commit(function () {
       state.prnLog.push({ id: HC.newId(), medId: m.id, date: today(), time: tm });
       if (typeof m.stock === 'number') m.stock = Math.max(0, m.stock - 1);
+      logPush({ ev: 'prn', medId: m.id, name: m.name, date: today(), time: tm });
     });
     toast(t('prnSaved', { name: m.name, time: tm }));
   }
@@ -2514,9 +2573,16 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
         };
         var err = HC.validateMed(obj);
         if (err) return err;
+        var ch = HC.diffFields(isEdit ? medForLog(m) : {}, obj, MED_LOG_KEYS, ['photo']);
         commit(function () {
-          if (isEdit) Object.assign(m, obj);
-          else state.meds.push(Object.assign({ id: HC.newId() }, obj));
+          if (isEdit) {
+            Object.assign(m, obj);
+            if (ch.length) logPush({ ev: 'med-edit', medId: m.id, name: obj.name, ch: ch });
+          } else {
+            var nm = Object.assign({ id: HC.newId() }, obj);
+            state.meds.push(nm);
+            logPush({ ev: 'med-add', medId: nm.id, name: nm.name, ch: ch });
+          }
         });
         toast(isEdit ? t('medUpdated') : t('medAdded'));
         if (obj.alarms.length) checkAlarmPerms();
@@ -2617,9 +2683,16 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
         };
         var err = HC.validateVisit(obj);
         if (err) return err;
+        var ch = HC.diffFields(isEdit ? visitForLog(v0) : {}, obj, VISIT_LOG_KEYS);
         commit(function () {
-          if (isEdit) Object.assign(v0, obj);
-          else state.visits.push(Object.assign({ id: HC.newId() }, obj));
+          if (isEdit) {
+            Object.assign(v0, obj);
+            if (ch.length) logPush(Object.assign(visitLogBase(v0), { ev: 'visit-edit', ch: ch }));
+          } else {
+            var nv = Object.assign({ id: HC.newId() }, obj);
+            state.visits.push(nv);
+            logPush(Object.assign(visitLogBase(nv), { ev: 'visit-add', ch: ch }));
+          }
         });
         if (obj.remAlarm && HCAlarm) checkAlarmPerms();
         return null;
@@ -2865,11 +2938,16 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
         var err = HC.validateContact(obj) || weekError(obj.week);
         if (err) return err;
         var saved = isEdit ? c : Object.assign({ id: HC.newId() }, obj);
+        var ch = HC.diffFields(isEdit ? contactForLog(c) : {}, contactForLog(obj), CONTACT_LOG_KEYS);
         commit(function () {
           if (isEdit) {
+            if (ch.length) logPush({ ev: 'contact-edit', contactId: c.id, name: obj.name, ch: ch });
             Object.assign(c, obj);
             state.visits.forEach(function (x) { if (x.contactId === c.id) { x.doctor = c.name; x.specialty = c.specialty || ''; } });
-          } else state.contacts.push(saved);
+          } else {
+            state.contacts.push(saved);
+            logPush({ ev: 'contact-add', contactId: saved.id, name: saved.name, ch: ch });
+          }
         });
         toast(t('contactSaved'));
         if (onSaved) setTimeout(function () { onSaved(saved); }, 0); // po zatvorení tohto formulára
@@ -3173,6 +3251,7 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
         '<p class="muted">' + persistText + '</p>' +
         '<p class="muted">' + (state.settings.lastExport ? t('lastExport', { date: fmtDate(state.settings.lastExport) }) : t('noExport')) + '</p>' +
         '<div class="stack"><button type="button" class="btn" id="d-ice">' + t('formIce') + '</button>' +
+        '<button type="button" class="btn" id="d-log">' + icon('timer') + ' ' + t('logTitle') + '</button>' +
         '<button type="button" class="btn" id="d-export">' + t('btnExport') + '</button>' +
         '<button type="button" class="btn" id="d-restore">' + t('btnImport') + '</button>' +
         '<input type="file" accept="application/json,.json" id="d-import" hidden>' +
@@ -3413,6 +3492,7 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
     else if (id === 'd-restore') openRestore();
     else if (id === 'd-restore-back') openData();
     else if (id === 'd-ice') forms.ice();
+    else if (id === 'd-log') { dlg.close(); openActivity(); }
     else if (id === 'd-prof-new') forms.profileNew();
     else if (id === 'd-prof-rename') forms.profileRename();
     else if (id === 'd-prof-del') {
@@ -4028,6 +4108,131 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
 
   function openReport() { setView('report'); }
 
+  // ---------- Prehľad záznamu aktivity (samostatná obrazovka, ako súhrn pre lekára) ----------
+  function logFilterDefaults() { return { kind: '', med: '', doc: '', visit: '', q: '', limit: 200 }; }
+  var logF = logFilterDefaults(), logBack = 'today';
+  function openActivity(f) {
+    if (view !== 'activity') logBack = view;
+    logF = Object.assign(logFilterDefaults(), f || {});
+    setView('activity');
+  }
+  var LOG_LABELS = { name: 'fMedName', dose: 'fDose', repeat: 'fRepeat', weekdays: 'fWeekdays', everyDays: 'fEveryDays', times: 'fTimes', alarms: 'logFAlarms',
+    stock: 'fStock', startDate: 'fStart', endDate: 'fEnd', active: 'fMedPaused', remindersOff: 'fRemindersOff', notes: 'fNotesGeneric', photo: 'fMedPhoto',
+    date: 'fVisitDate', time: 'fVisitTime', doctor: 'fVisitDoctor', reason: 'fReason', diagnosis: 'fDiagnosis', prescriptions: 'fPrescriptions',
+    nextVisit: 'fNextVisit', nextVisitTime: 'fNextVisitTime', remDay: 'fRemDay', remBefore: 'fRemBefore', remAlarm: 'logFRemAlarm' };
+  var LOG_LABELS_C = { name: 'fCName', specialty: 'fSpecialty', phone: 'fPhone', address: 'fAddress', week: 'fHours', hours: 'fHoursNote', notes: 'fNotesGeneric' };
+  function logLabel(k, ev) { if (/^contact/.test(ev || '') && LOG_LABELS_C[k]) return t(LOG_LABELS_C[k]).replace(/\s*\(.*\)\s*$/, ''); return LOG_LABELS[k] ? t(LOG_LABELS[k]).replace(/\s*\(.*\)\s*$/, '') : k; }
+  function logVal(k, v) {
+    if (k === 'active' && typeof v === 'boolean') v = !v; // zobrazuje sa ako „Liek je pozastavený“
+    if (v === null || v === undefined) return '—';
+    if (k === 'photo') return t('logPhoto');
+    if (typeof v === 'boolean') return t(v ? 'logYes' : 'logNo');
+    if (k === 'repeat') return t('rep_' + v);
+    if (k === 'week') return (v || []).map(function (d, i) { return d ? dayName(i, 'short') + ' ' + d.from + '–' + d.to : ''; }).filter(Boolean).join(', ');
+    if (k === 'weekdays') return (v || []).slice().sort().map(function (i) { return dayName(i, 'short'); }).join(', ');
+    if (k === 'remBefore') return remDurLabel(+v);
+    if (/^(startDate|endDate|date|nextVisit)$/.test(k)) return fmtDate(v);
+    if (Array.isArray(v)) return v.join(', ');
+    return String(v);
+  }
+  // Riadky zmien: pri pridaní len nastavené hodnoty, pri úprave „staré → nové“.
+  function logChanges(e) {
+    var add = /-add$/.test(e.ev);
+    return (e.ch || []).filter(function (c) { return !(add && (c[2] === false || (c[0] === 'active' && c[2] === true))); }).map(function (c) {
+      return logLabel(c[0], e.ev) + ': ' + (add ? logVal(c[0], c[2]) : logVal(c[0], c[1]) + ' → ' + logVal(c[0], c[2]));
+    });
+  }
+  function logWhen(e) { return e.date ? fmtDate(e.date) + (e.time ? ' ' + e.time : '') : ''; }
+  function logSubject(e) {
+    var nm = e.name || t('logUnknown');
+    return e.what === 'visit' || /^visit/.test(e.ev) ? nm + (e.date ? ', ' + logWhen(e) : '') : nm + (e.time ? ' (' + e.time + ')' : '');
+  }
+  function logText(e) {
+    var nm = e.name || t('logUnknown'), p = { name: nm, time: e.time || '', date: e.date ? fmtDate(e.date) : '', when: logWhen(e), until: e.until || '', what: logSubject(e) };
+    switch (e.ev) {
+      case 'med-add': return t('ev_med_add', p);
+      case 'med-edit': return t('ev_med_edit', p);
+      case 'med-del': return t('ev_med_del', p);
+      case 'dose': return t(e.st === 'taken' ? 'ev_dose_taken' : e.st === 'skipped' ? 'ev_dose_skipped' : 'ev_dose_undo', p);
+      case 'snooze': return t('ev_snooze', p);
+      case 'prn': return t('ev_prn', p);
+      case 'prn-del': return t('ev_prn_del', p);
+      case 'visit-add': return t('ev_visit_add', p);
+      case 'visit-edit': return t('ev_visit_edit', p);
+      case 'visit-del': return t('ev_visit_del', p);
+      case 'visit-next': return t('ev_visit_next', p);
+      case 'notif': return t((e.via === 'alarm' ? 'ev_alarm_' : 'ev_notif_') + (e.what === 'visit' ? 'visit' : 'dose'), p);
+      case 'click': p.action = t('act_' + (e.action || 'tap')); return t(e.via === 'alarm' ? 'ev_click_alarm' : 'ev_click_notif', p);
+      case 'missed': return t('ev_missed', p);
+      case 'contact-add': return t('ev_contact_add', p);
+      case 'contact-edit': return t('ev_contact_edit', p);
+      case 'contact-del': return t('ev_contact_del', p);
+    }
+    return e.ev;
+  }
+  function logIcon(e) {
+    var g = HC.logGroup(e);
+    return icon(g === 'notif' ? (e.via === 'alarm' ? 'alarm' : 'bell') : g === 'visit' ? 'medical' : g === 'contact' ? 'phone' : 'pill');
+  }
+  function localIso(d) { return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); }
+  function logEntries() {
+    var f = { kind: logF.kind, medId: logF.med, contactId: logF.doc, visitId: logF.visit, q: logF.q };
+    return (state.log || []).slice().sort(function (a, b) { return b.at - a.at; }).filter(function (e) {
+      return HC.logMatches(e, f, logText(e) + ' ' + logChanges(e).join(' '));
+    });
+  }
+  function logListHtml() {
+    if (!(state.log || []).length) return '<div class="empty">' + esc(t('logEmpty')) + '</div>';
+    var all = logEntries();
+    if (!all.length) return '<div class="empty">' + esc(t('logNoMatch')) + '</div>';
+    var shown = all.slice(0, logF.limit), html = '', day = '';
+    shown.forEach(function (e) {
+      var d = new Date(e.at), iso = localIso(d);
+      if (iso !== day) {
+        if (day) html += '</section>';
+        day = iso;
+        html += '<h3 class="group-title">' + esc(fmtDate(iso)) + '</h3><section class="card">';
+      }
+      html += '<div class="log-row"><span class="log-time">' + ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2) + '</span>' +
+        '<span class="log-ico">' + logIcon(e) + '</span><div class="info"><div>' + esc(logText(e)) + '</div>' +
+        logChanges(e).map(function (c) { return '<div class="log-ch">' + esc(c) + '</div>'; }).join('') + '</div></div>';
+    });
+    html += '</section>';
+    if (all.length > shown.length) html += '<button type="button" class="btn block" data-act="log-more">' + esc(t('logMore', { n: all.length - shown.length })) + '</button>';
+    return html;
+  }
+  function updateLogList() { var el = document.getElementById('log-list'); if (el) el.innerHTML = logListHtml(); }
+  function logSel(kind, label, allLabel, opts, cur) {
+    return '<label class="filter-line">' + esc(label) + '<select data-change="' + kind + '"><option value="">' + esc(allLabel) + '</option>' +
+      opts.map(function (o) { return '<option value="' + esc(o.value) + '"' + (cur === o.value ? ' selected' : '') + '>' + esc(o.label) + '</option>'; }).join('') + '</select></label>';
+  }
+  views.activity = function () {
+    // Lieky aj zmazané (meno z posledného záznamu), lekári, návštevy (najnovšie hore).
+    var medNames = {}, medOpts = [];
+    state.meds.forEach(function (m) { medNames[m.id] = m.name; });
+    (state.log || []).slice().reverse().forEach(function (e) { if (e.medId && !(e.medId in medNames) && e.name) medNames[e.medId] = null, medOpts.push({ value: e.medId, label: e.name + ' (' + t('logDeleted') + ')' }); });
+    medOpts = sortBy(state.meds, 'name').map(function (m) { return { value: m.id, label: m.name }; }).concat(medOpts);
+    var docNames = {}, docDel = [];
+    state.contacts.forEach(function (c) { docNames[c.id] = true; });
+    (state.log || []).slice().reverse().forEach(function (e) { if (e.contactId && !docNames[e.contactId] && e.name) { docNames[e.contactId] = true; docDel.push({ value: e.contactId, label: e.name + ' (' + t('logDeleted') + ')' }); } });
+    var docOpts = sortBy(state.contacts, 'name').map(function (c) { return { value: c.id, label: c.name + (c.specialty ? ' – ' + c.specialty : '') }; }).concat(docDel);
+    // Pri vybranom lekárovi len jeho návštevy.
+    var visOpts = state.visits.filter(function (v) { return !logF.doc || visitContactId(v) === logF.doc; }).sort(function (x, y) { return visitKey(x) < visitKey(y) ? 1 : -1; }).map(function (v) { return { value: v.id, label: visitLabel(v) }; });
+    var kinds = [['', 'logAll'], ['med', 'logKindMed'], ['visit', 'logKindVisit'], ['contact', 'logKindContact'], ['notif', 'logKindNotif']];
+    return '<div class="report-bar"><button type="button" class="btn small" data-act="log-back">' + icon('back') + esc(t('logBack')) + '</button></div>' +
+      '<div class="section-head"><h1>' + esc(t('logTitle')) + '</h1></div>' +
+      '<p class="muted">' + esc(t('logIntro', { days: HC.LOG_DAYS })) + '</p>' +
+      '<div class="stack inline subtabs" role="tablist">' + kinds.map(function (k) {
+        return '<button type="button" class="chip' + (logF.kind === k[0] ? ' on' : '') + '" data-act="log-kind" data-key="' + k[0] + '" role="tab" aria-selected="' + (logF.kind === k[0]) + '">' + esc(t(k[1])) + '</button>';
+      }).join('') + '</div>' +
+      '<input type="search" id="log-q" class="log-search" autocomplete="off" placeholder="' + esc(t('logSearchPh')) + '" value="' + esc(logF.q) + '">' +
+      '<div class="log-filters">' +
+        (medOpts.length ? logSel('log-med', t('logFilterMed'), t('filterAll'), medOpts, logF.med) : '') +
+        (docOpts.length ? logSel('log-doc', t('filterDoctor'), t('filterAllDoctors'), docOpts, logF.doc) : '') +
+        (visOpts.length ? logSel('log-visit', t('filterVisit'), t('filterAll'), visOpts, logF.visit) : '') +
+      '</div><div id="log-list">' + logListHtml() + '</div>';
+  };
+
   // Prehľad pre lekára: samostatná obrazovka (nie je v spodných záložkách).
   views.report = function () {
     return '<div class="report-bar">' +
@@ -4210,7 +4415,21 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
     if (!dlg.open) dlg.showModal();
   }
   // Zmena výberu v obsahu záložky (obdobie grafu).
+  document.getElementById('view').addEventListener('input', function (e) {
+    if (e.target.id === 'log-q') { logF.q = e.target.value; logF.limit = 200; updateLogList(); }
+  });
   document.getElementById('view').addEventListener('change', function (e) {
+    if (e.target.dataset && /^log-(med|doc|visit)$/.test(e.target.dataset.change || '')) {
+      var lk = e.target.dataset.change.slice(4);
+      logF[lk] = e.target.value; logF.limit = 200;
+      if (lk === 'doc') {
+        // Zmena lekára: návšteva iného lekára sa z filtra zruší a ponuka návštev sa prekreslí.
+        var lv = logF.visit && findBy(state.visits, logF.visit);
+        if (logF.doc && lv && visitContactId(lv) !== logF.doc) logF.visit = '';
+        render(); return;
+      }
+      updateLogList(); return;
+    }
     if (e.target.dataset && e.target.dataset.change === 'vfilter') { vFilter = e.target.value; showAllPast = false; render(); return; }
     if (e.target.dataset && e.target.dataset.change === 'qfilter') { qFilter = e.target.value; render(); return; }
     if (e.target.dataset && e.target.dataset.change === 'afilter') { attFilter = e.target.value; render(); return; }
@@ -4273,10 +4492,14 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
       if (curStatus === 'taken' && next !== 'taken') med.stock = med.stock + 1;
     }
   }
-  function setDose(date, key, next) {
+  // src: 'notif' / 'alarm' = z notifikácie či budíka (to už je v zázname ako ťuknutie), inak zmena v appke.
+  function setDose(date, key, next, src) {
     justTaken = next === 'taken' ? key + '|' + date : null;
     if (next === 'taken') haptic('light');
-    commit(function () { doseOn(state, date, key, next); });
+    commit(function () {
+      doseOn(state, date, key, next);
+      if (!src) logPush(Object.assign(doseLogBase(state, date, key), { ev: 'dose', st: next || 'none' }));
+    });
   }
   function handleAct(act, id, el) {
     var m, s, p, v, q, c, added;
@@ -4295,12 +4518,16 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
           state.prnLog = removeBy(state.prnLog, id);
           var pm = findBy(state.meds, pu.medId);
           if (pm && typeof pm.stock === 'number') pm.stock += 1;
+          logPush({ ev: 'prn-del', medId: pu.medId, name: pm ? pm.name : '', date: pu.date, time: pu.time });
         });
         break;
       case 'snooze-dose':
         var sk = el.dataset.key, sd = el.dataset.date;
         var until = HC.addMinutes(nowTime(), HC.SNOOZE_MINUTES);
-        commit(function () { state.snoozes = HC.setSnooze(state.snoozes, sd, sk, until); });
+        commit(function () {
+          state.snoozes = HC.setSnooze(state.snoozes, sd, sk, until);
+          logPush(Object.assign(doseLogBase(state, sd, sk), { ev: 'snooze', until: until }));
+        });
         toast(t('snoozedTo', { time: until }));
         break;
       case 'notify':
@@ -4319,7 +4546,13 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
       case 'med-photo': openMedPhoto(findBy(state.meds, id)); break;
       case 'med-history': openMedHistory(id, 30); break;
       case 'del-med':
-        confirmDelete(t('confirmDeleteMed')).then(function (ok) { if (ok) commit(function () { state.meds = removeBy(state.meds, id); }); }); break;
+        confirmDelete(t('confirmDeleteMed')).then(function (ok) {
+          if (ok) commit(function () {
+            var dm = findBy(state.meds, id);
+            state.meds = removeBy(state.meds, id);
+            if (dm) logPush({ ev: 'med-del', medId: id, name: dm.name });
+          });
+        }); break;
       case 'add-symptom': forms.symptom(null); break;
       case 'add-symptom-like': forms.symptom(null, symName); break;
       case 'goto-symptom': setView('symptoms'); flashEl('sym-' + id); break;
@@ -4366,6 +4599,8 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
       case 'edit-contact': forms.contact(findBy(state.contacts, id)); break;
       case 'del-contact':
         confirmDelete(t('confirmDeleteContact')).then(function (ok) { if (ok) commit(function () {
+          var dc = findBy(state.contacts, id);
+          if (dc) logPush({ ev: 'contact-del', contactId: id, name: dc.name });
           state.contacts = removeBy(state.contacts, id);
           state.attachments.forEach(function (x) { if (x.contactId === id) x.contactId = null; });
         }); }); break;
@@ -4385,6 +4620,8 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
       case 'del-visit':
         confirmDelete(t('confirmDeleteVisit')).then(function (ok) {
           if (ok) commit(function () {
+            var dv = findBy(state.visits, id);
+            if (dv) logPush(Object.assign(visitLogBase(dv), { ev: 'visit-del' }));
             state.visits = removeBy(state.visits, id);
             // otázky, ktoré patrili k zmazanej návšteve, zostanú ako nepriradené
             state.questions.forEach(function (x) { if (x.visitId === id) x.visitId = null; });
@@ -4427,7 +4664,7 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
         if (!v || !v.nextVisit || nextVisitCreated(v)) break;
         var nv = { id: HC.newId(), date: v.nextVisit, time: v.nextVisitTime || '', contactId: v.contactId || null, doctor: v.doctor, specialty: v.specialty,
           reason: '', diagnosis: '', prescriptions: '', nextVisit: null, nextVisitTime: '', notes: '' };
-        commit(function () { state.visits.push(nv); v.nextVisitId = nv.id; });
+        commit(function () { state.visits.push(nv); v.nextVisitId = nv.id; logPush(Object.assign(visitLogBase(nv), { ev: 'visit-next' })); });
         haptic('light');
         toast(t('nextVisitCreatedToast', { date: fmtDate(nv.date) + (nv.time ? ' ' + nv.time : '') }));
         break;
@@ -4436,6 +4673,9 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
         showText(t('prepTitle'), HC.prepSummary(state, v, today()));
         break;
       case 'report': openReport(); break;
+      case 'log-back': setView(logBack && views[logBack] && logBack !== 'activity' ? logBack : 'today'); break;
+      case 'log-kind': logF.kind = el.dataset.key || ''; logF.limit = 200; render(); break;
+      case 'log-more': logF.limit += 200; updateLogList(); break;
       case 'report-back': setView('doctor'); break;
       case 'report-days': reportDays = Number(el.dataset.key) || 90; setPref('rptDays', String(reportDays)); render(); break;
       case 'report-share': shareReport(reportDays); break;
@@ -4565,12 +4805,23 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
       // Akcia pre iný profil sa vybaví hneď; pre aktívny až keď je odomknutý.
       if ((ppid && ppid !== profile.id) || !(profile.encrypted && !encKey)) { pendingNotif = null; setTimeout(function () { onNotifAction(pe); }, 0); }
     }
+    flushLogQueue();
     if (!LN) { clearDoneWeb(); return Promise.resolve(); }
     if (HCAlarm && profile) {
       HCAlarm.takeActions().then(function (r) {
         (r.actions || []).forEach(function (a) {
-          if (a && a.extra) onNotifAction({ notification: { extra: a.extra }, actionId: a.action });
+          if (a && a.extra) onNotifAction({ notification: { extra: a.extra }, actionId: a.action, fromAlarm: true });
         });
+      }).catch(function () {});
+      // Budík: zazvonenie, tlačidlá (Užité, Odložiť, Vypnúť, Zobraziť) a nevypnutý budík.
+      if (HCAlarm.takeEvents) HCAlarm.takeEvents().then(function (r) {
+        (r.events || []).forEach(function (e) {
+          var x = e && e.extra;
+          if (!x || (x.kind !== 'dose' && x.kind !== 'visit')) return;
+          queueLog({ pid: x.pid, at: e.at, via: 'alarm', what: x.kind, date: x.date, key: x.key, visitId: x.visitId,
+            ev: e.ev === 'fired' ? 'notif' : e.ev === 'missed' ? 'missed' : 'click', action: e.ev });
+        });
+        flushLogQueue();
       }).catch(function () {});
     }
     nativeChain = nativeChain.then(scheduleNativeNow, scheduleNativeNow);
@@ -4631,6 +4882,9 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
   function scheduleNativeNow() {
     return reminderSources().then(function (src) {
       var now = new Date(), tod = today(), list = [];
+      var plan = getPref('notifPlan') || [];
+      plan.forEach(function (p) { if (p.at <= now.getTime()) queueLog(Object.assign({ ev: 'notif', via: 'notif' }, p)); });
+      setPref('notifPlan', []);
       var base = { channelId: NATIVE_CHANNEL, sound: NATIVE_SOUND, autoCancel: true };
       function add(o) { list.push(Object.assign({}, base, o)); }
       var alarms = [], doneAlarms = [];
@@ -4721,7 +4975,14 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
           ] }] }).catch(function () {});
         }).then(function () { return cancelNative(src.keep); }).then(function () {
           return list.length ? LN.schedule({ notifications: list }) : null;
-        }).then(function () { setPref('remindUntil', until || ''); return clearDoneDoses(src, list, tod); });
+        }).then(function () {
+          // Plán pre záznam: notifikácie k dávkam a návštevám (bez názvov, len ID).
+          setPref('notifPlan', list.filter(function (n) { return n.extra && (n.extra.kind === 'dose' || n.extra.kind === 'visit'); }).map(function (n) {
+            var x = n.extra;
+            return { at: n.schedule.at.getTime(), pid: x.pid, what: x.kind, date: x.date || null, key: x.key || null, visitId: x.visitId || null };
+          }));
+          flushLogQueue();
+          setPref('remindUntil', until || ''); return clearDoneDoses(src, list, tod); });
       });
     }).catch(function () { /* bez oprávnenia sa nič neplánuje */ });
   }
@@ -4761,6 +5022,13 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
     if (x.pid && x.pid !== profile.id) { notifOtherProfile(ev); return; }
     if (profile.encrypted && !encKey) { pendingNotif = ev; return; }
     pendingNotif = null;
+    // Ťuknutie na notifikáciu (budík zapisuje svoje tlačidlá sám, cez HCAlarm.takeEvents).
+    if (!ev._logged && !ev.fromAlarm && (x.kind === 'dose' || x.kind === 'visit')) {
+      ev._logged = true;
+      var lb = x.kind === 'dose' ? doseLogBase(state, x.date, x.key) : visitLogBase(findBy(state.visits, x.visitId), x.visitId);
+      logPush(Object.assign(lb, { ev: 'click', via: 'notif', what: x.kind, action: ev.actionId || 'tap' }));
+      save();
+    }
     if (x.kind === 'visit') {
       if (findBy(state.visits, x.visitId)) handleAct('open-visit', x.visitId); else setView('doctor');
       return;
@@ -4768,7 +5036,7 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
     if (x.kind === 'dose') {
       view = 'today';
       if (ev.actionId === 'taken') {
-        setDose(x.date, x.key, 'taken');
+        setDose(x.date, x.key, 'taken', ev.fromAlarm ? 'alarm' : 'notif');
         toast(t('notifTakenDone'));
       } else if (ev.actionId === 'snooze') {
         var until = HC.addMinutes(nowTime(), HC.SNOOZE_MINUTES);
@@ -4812,6 +5080,7 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
       if (cdlg.open) { cdlg.close(); return; }
       if (dlg.open) { if (!mustUnlock) leaveForm(); return; }
       if (view === 'report') { setView('doctor'); return; }
+      if (view === 'activity') { handleAct('log-back'); return; }
       if (view !== 'today') { setView('today'); return; }
       AppP.exitApp();
     });
@@ -4859,6 +5128,10 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
       if (notified[k]) return;
       notified[k] = true;
       showReminder(title, { body: body, tag: k, icon: 'icons/icon-192.png', data: data || null });
+      if (data && (data.kind === 'dose' || data.kind === 'visit')) {
+        queueLog({ pid: data.pid, at: Date.now(), ev: 'notif', via: 'notif', what: data.kind, date: data.date || null, key: data.key || null, visitId: data.visitId || null });
+        setTimeout(flushLogQueue, 0);
+      }
     }
     reminderSources().then(function (src) {
       src.list.forEach(function (S) {

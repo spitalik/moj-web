@@ -37,6 +37,29 @@ test('medDosesOn: budík len pri zvolených časoch', () => {
   assert.strictEqual(HC.medDosesOn([{ id: 'o', name: 'Starý', times: ['09:00'] }], {}, '2026-12-07')[0].alarm, false);
 });
 
+test('záznam: zmeny polí, filter, čistenie a zlúčenie', () => {
+  const ch = HC.diffFields({ name: 'A', dose: '1', times: ['08:00'], notes: '', photo: 'data:x' }, { name: 'A', dose: '2', times: ['08:00', '20:00'], notes: null, photo: 'data:y' }, ['name', 'dose', 'times', 'notes', 'photo'], ['photo']);
+  assert.deepStrictEqual(ch, [['dose', '1', '2'], ['times', ['08:00'], ['08:00', '20:00']], ['photo', true, true]]);
+  assert.deepStrictEqual(HC.diffFields({}, { name: 'B', stock: null }, ['name', 'stock']), [['name', null, 'B']]);
+  const day = 86400000, now = Date.UTC(2026, 11, 9);
+  const pr = HC.pruneLog([{ at: now - 500 * day, ev: 'dose' }, { at: now, ev: 'dose' }, { at: now - day, ev: 'med-add' }], now);
+  assert.deepStrictEqual(pr.map(e => e.at), [now - day, now]);
+  const e1 = { ev: 'dose', medId: 'm1', name: 'Flektor' }, e2 = { ev: 'notif', what: 'visit', visitId: 'v1', contactId: 'c1', name: 'MUDr. Makara' };
+  assert.strictEqual(HC.logMatches(e1, { kind: 'med', medId: 'm1' }), true);
+  assert.strictEqual(HC.logMatches(e1, { kind: 'visit' }), false);
+  assert.strictEqual(HC.logMatches(e2, { kind: 'visit', contactId: 'c1' }), true);
+  assert.strictEqual(HC.logMatches(e2, { kind: 'notif' }), true);
+  assert.strictEqual(HC.logMatches(e2, { q: 'makara' }), true);
+  const e3 = { ev: 'contact-edit', contactId: 'c1', name: 'MUDr. Makara' };
+  assert.strictEqual(HC.logGroup(e3), 'contact');
+  assert.strictEqual(HC.logMatches(e3, { kind: 'contact', contactId: 'c1' }), true);
+  assert.strictEqual(HC.logMatches(e3, { kind: 'visit' }), false);
+  assert.strictEqual(HC.logMatches(e2, { kind: 'contact' }), false);
+  assert.strictEqual(HC.logMatches(e1, { q: 'budík' }, 'Budík zazvonil: Flektor'), true);
+  const m = HC.mergeState({ log: [{ id: 'a', at: 2 }] }, { log: [{ id: 'a', at: 2 }, { id: 'b', at: 1 }] });
+  assert.deepStrictEqual(m.log.map(e => e.id), ['b', 'a']);
+});
+
 test('visitRemindersOn: deň vopred, pred časom, bez času, cez polnoc', () => {
   const f = (v, d) => HC.visitRemindersOn(Object.assign({ id: 'v' }, v), d).map(r => r.kind + '@' + r.time + (r.alarm ? '!' : ''));
   assert.deepStrictEqual(f({ date: '2026-12-08', time: '10:00' }, '2026-12-07'), ['day@18:00']);

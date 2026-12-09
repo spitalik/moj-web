@@ -762,8 +762,70 @@
         flow: x.flow || '', pains: (x.pains || []).slice(), pms: (x.pms || []).slice(), heavy: (x.unusual || []).indexOf('heavy') >= 0 };
     });
   }
+  // ---- Záznam aktivity (lieky, návštevy, notifikácie a budíky) ----
+  // Položka: { id, at (ms), ev, ... }. Uchováva sa LOG_DAYS dní, najviac LOG_MAX položiek.
+  var LOG_MAX = 5000, LOG_DAYS = 400;
+  function pruneLog(log, nowMs) {
+    var min = nowMs - LOG_DAYS * 86400000;
+    var a = (log || []).filter(function (e) { return e && typeof e.at === 'number' && e.at >= min; });
+    a.sort(function (x, y) { return x.at - y.at; });
+    return a.length > LOG_MAX ? a.slice(a.length - LOG_MAX) : a;
+  }
+  // Zmeny polí keys medzi starým a novým záznamom: [[pole, staré, nové], ...]. Prázdne hodnoty ('', [], null) sú rovnaké.
+  // blobKeys (napr. fotka): namiesto obsahu sa zapíše len true (je) / null (nie je).
+  function diffFields(oldObj, newObj, keys, blobKeys) {
+    blobKeys = blobKeys || [];
+    function norm(v) {
+      if (v === undefined || v === null || v === '' || (Array.isArray(v) && !v.length)) return null;
+      if (typeof v === 'number' && !isFinite(v)) return null;
+      if (typeof v === 'string' && v.length > 300) return v.slice(0, 300) + '…';
+      return v;
+    }
+    var out = [];
+    keys.forEach(function (k) {
+      var a = (oldObj || {})[k], b = (newObj || {})[k];
+      if (blobKeys.indexOf(k) >= 0) {
+        if ((a || null) !== (b || null)) out.push([k, a ? true : null, b ? true : null]);
+        return;
+      }
+      a = norm(a); b = norm(b);
+      if (JSON.stringify(a) !== JSON.stringify(b)) out.push([k, a, b]);
+    });
+    return out;
+  }
+  // Skupina udalosti: 'med' (liek a dávky), 'visit', 'notif' (notifikácia, budík, ťuknutie).
+  var LOG_MED = ['med-add', 'med-edit', 'med-del', 'dose', 'snooze', 'prn', 'prn-del'];
+  var LOG_VISIT = ['visit-add', 'visit-edit', 'visit-del', 'visit-next'];
+  var LOG_NOTIF = ['notif', 'click', 'missed'];
+  var LOG_CONTACT = ['contact-add', 'contact-edit', 'contact-del'];
+  function logGroup(e) {
+    if (LOG_MED.indexOf(e.ev) >= 0) return 'med';
+    if (LOG_VISIT.indexOf(e.ev) >= 0) return 'visit';
+    if (LOG_NOTIF.indexOf(e.ev) >= 0) return 'notif';
+    if (LOG_CONTACT.indexOf(e.ev) >= 0) return 'contact';
+    return '';
+  }
+  // Filter: { kind: 'med'|'visit'|'notif'|'contact'|'', medId, contactId, visitId, q }. hay = zobrazený text položky (na hľadanie).
+  // Pri kind 'med'/'visit' patria k lieku/návšteve aj jej notifikácie a budíky.
+  function logMatches(e, f, hay) {
+    f = f || {};
+    if (f.kind) {
+      var g = logGroup(e);
+      if (f.kind === 'notif' || f.kind === 'contact' ? g !== f.kind : !(g === f.kind || (g === 'notif' && e.what === (f.kind === 'med' ? 'dose' : 'visit')))) return false;
+    }
+    if (f.medId && e.medId !== f.medId) return false;
+    if (f.contactId && e.contactId !== f.contactId) return false;
+    if (f.visitId && e.visitId !== f.visitId) return false;
+    if (f.q) {
+      var words = String(f.q).toLowerCase().split(/\s+/).filter(Boolean);
+      var text = [hay || '', e.name || '', JSON.stringify(e.ch || [])].join(' ').toLowerCase();
+      if (!words.every(function (w) { return text.indexOf(w) >= 0; })) return false;
+    }
+    return true;
+  }
+
   function emptyState() {
-    var s = { taken: {}, snoozes: {}, settings: {} };
+    var s = { taken: {}, snoozes: {}, settings: {}, log: [] };
     COLLECTIONS.forEach(function (k) { s[k] = []; });
     return s;
   }
@@ -777,6 +839,7 @@
     if (raw.taken && typeof raw.taken === 'object') s.taken = raw.taken;
     if (raw.snoozes && typeof raw.snoozes === 'object') s.snoozes = raw.snoozes;
     if (raw.settings && typeof raw.settings === 'object') s.settings = raw.settings;
+    if (Array.isArray(raw.log)) s.log = raw.log.filter(function (e) { return e && typeof e === 'object' && typeof e.at === 'number'; });
     return s;
   }
 
@@ -805,6 +868,9 @@
       out.snoozes[date] = Object.assign({}, a.snoozes[date], b.snoozes[date]);
     });
     out.settings = Object.assign({}, b.settings, a.settings);
+    var seenLog = {};
+    out.log = a.log.concat(b.log).filter(function (e) { if (!e.id || seenLog[e.id]) return !e.id; seenLog[e.id] = true; return true; })
+      .sort(function (x, y) { return x.at - y.at; });
     return out;
   }
 
@@ -872,7 +938,7 @@
     measureStats: measureStats, bpHighCount: bpHighCount, outsideCount: outsideCount,
     displayUnit: displayUnit, toDisplay: toDisplay, fromDisplay: fromDisplay, bmi: bmi, ageYears: ageYears, measureRemindersFor: measureRemindersFor,
     labStatus: labStatus, labNames: labNames, labSeries: labSeries,
-    validateMed: validateMed, validateSymptom: validateSymptom, validateVisit: validateVisit, visitRemindersOn: visitRemindersOn, VISIT_REM_OPTIONS: VISIT_REM_OPTIONS, VISIT_REM_DAY: VISIT_REM_DAY, VISIT_REM_BEFORE: VISIT_REM_BEFORE, validateCheckup: validateCheckup,
+    validateMed: validateMed, validateSymptom: validateSymptom, validateVisit: validateVisit, pruneLog: pruneLog, diffFields: diffFields, logGroup: logGroup, logMatches: logMatches, LOG_MAX: LOG_MAX, LOG_DAYS: LOG_DAYS, visitRemindersOn: visitRemindersOn, VISIT_REM_OPTIONS: VISIT_REM_OPTIONS, VISIT_REM_DAY: VISIT_REM_DAY, VISIT_REM_BEFORE: VISIT_REM_BEFORE, validateCheckup: validateCheckup,
     validateMeasurement: validateMeasurement, validateLab: validateLab, validateVaccination: validateVaccination,
     validateContact: validateContact, validateFile: validateFile, MAX_ATTACHMENT_BYTES: MAX_ATTACHMENT_BYTES,
     openQuestionsFor: openQuestionsFor, questionsText: questionsText, prepSummary: prepSummary,

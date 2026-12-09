@@ -178,6 +178,7 @@ public class AlarmService extends Service {
         String json = current;
         finishRinging();
         if (json == null) return;
+        AlarmStore.pushEvent(this, "missed", json);
         try {
             JSONObject a = new JSONObject(json);
             Intent open = new Intent(this, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
