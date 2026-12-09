@@ -4244,6 +4244,23 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
       return null;
     });
   }
+  // Ktoré výbery dávajú pri danom druhu záznamu zmysel. Liek sa s lekárom/návštevou nekombinuje
+  // (žiadna položka nemá oboje), preto zvolený liek skryje lekára a návštevu a naopak.
+  function logShown() {
+    var k = logF.kind;
+    return {
+      med: (k === '' || k === 'med' || k === 'notif') && !logF.doc && !logF.visit,
+      doc: (k === '' || k === 'visit' || k === 'contact' || k === 'notif') && !logF.med,
+      visit: (k === '' || k === 'visit' || k === 'notif') && !logF.med
+    };
+  }
+  // Skrytý výber sa zruší, aby nefiltroval potajomky.
+  function logFixFilters() {
+    var sh = logShown();
+    if (!sh.med) logF.med = '';
+    if (!sh.doc) logF.doc = '';
+    if (!sh.visit) logF.visit = '';
+  }
   function updateLogList() { var el = document.getElementById('log-list'); if (el) el.innerHTML = logListHtml(); }
   function logSel(kind, label, allLabel, opts, cur) {
     return '<label class="filter-line">' + esc(label) + '<select data-change="' + kind + '"><option value="">' + esc(allLabel) + '</option>' +
@@ -4261,6 +4278,7 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
     var docOpts = sortBy(state.contacts, 'name').map(function (c) { return { value: c.id, label: c.name + (c.specialty ? ' – ' + c.specialty : '') }; }).concat(docDel);
     // Pri vybranom lekárovi len jeho návštevy.
     var visOpts = state.visits.filter(function (v) { return !logF.doc || visitContactId(v) === logF.doc; }).sort(function (x, y) { return visitKey(x) < visitKey(y) ? 1 : -1; }).map(function (v) { return { value: v.id, label: visitLabel(v) }; });
+    var sh = logShown();
     var kinds = [['', 'logAll'], ['med', 'logKindMed'], ['visit', 'logKindVisit'], ['contact', 'logKindContact'], ['notif', 'logKindNotif']];
     return '<div class="report-bar"><button type="button" class="btn small" data-act="log-back">' + icon('back') + esc(t('logBack')) + '</button>' +
       ((state.log || []).length ? '<span class="stack inline"><button type="button" class="btn small" data-act="log-csv">' + icon('download') + esc(t('logCsv')) + '</button>' +
@@ -4272,9 +4290,9 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
       }).join('') + '</div>' +
       '<input type="search" id="log-q" class="log-search" autocomplete="off" placeholder="' + esc(t('logSearchPh')) + '" value="' + esc(logF.q) + '">' +
       '<div class="log-filters">' +
-        (medOpts.length ? logSel('log-med', t('logFilterMed'), t('filterAll'), medOpts, logF.med) : '') +
-        (docOpts.length ? logSel('log-doc', t('filterDoctor'), t('filterAllDoctors'), docOpts, logF.doc) : '') +
-        (visOpts.length ? logSel('log-visit', t('filterVisit'), t('filterAll'), visOpts, logF.visit) : '') +
+        (sh.med && medOpts.length ? logSel('log-med', t('logFilterMed'), t('filterAll'), medOpts, logF.med) : '') +
+        (sh.doc && docOpts.length ? logSel('log-doc', t('filterDoctor'), t('filterAllDoctors'), docOpts, logF.doc) : '') +
+        (sh.visit && visOpts.length ? logSel('log-visit', t('filterVisit'), t('filterAll'), visOpts, logF.visit) : '') +
       '</div><div id="log-list">' + logListHtml() + '</div>';
   };
 
@@ -4471,9 +4489,12 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
         // Zmena lekára: návšteva iného lekára sa z filtra zruší a ponuka návštev sa prekreslí.
         var lv = logF.visit && findBy(state.visits, logF.visit);
         if (logF.doc && lv && visitContactId(lv) !== logF.doc) logF.visit = '';
-        render(); return;
       }
-      updateLogList(); return;
+      // Výber môže skryť alebo ukázať iné výbery (liek ↔ lekár a návšteva).
+      render();
+      var back = document.querySelector('[data-change="log-' + lk + '"]');
+      if (back) back.focus();
+      return;
     }
     if (e.target.dataset && e.target.dataset.change === 'vfilter') { vFilter = e.target.value; showAllPast = false; render(); return; }
     if (e.target.dataset && e.target.dataset.change === 'qfilter') { qFilter = e.target.value; render(); return; }
@@ -4719,7 +4740,7 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
         break;
       case 'report': openReport(); break;
       case 'log-back': setView(logBack && views[logBack] && logBack !== 'activity' ? logBack : 'today'); break;
-      case 'log-kind': logF.kind = el.dataset.key || ''; logF.limit = 200; render(); break;
+      case 'log-kind': logF.kind = el.dataset.key || ''; logF.limit = 200; logFixFilters(); render(); break;
       case 'log-csv': exportLogCsv(); break;
       case 'log-mail': mailLog(); break;
       case 'log-more': logF.limit += 200; updateLogList(); break;
