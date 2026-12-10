@@ -946,4 +946,7 @@ HCI18N.add('ko', {
   rptPdfBusy: "PDF 준비 중…",
   rptPdfFailed: "PDF를 만들 수 없습니다.",
   rptPdfPage: "{total}페이지 중 {n}페이지",
+  logDate: "날짜",
+  logDateClear: "날짜 지우기",
+  qDoctorWord: "의사:",
 });

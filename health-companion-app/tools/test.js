@@ -56,6 +56,11 @@ test('záznam: zmeny polí, filter, čistenie a zlúčenie', () => {
   assert.strictEqual(HC.logMatches(e3, { kind: 'visit' }), false);
   assert.strictEqual(HC.logMatches(e2, { kind: 'contact' }), false);
   assert.strictEqual(HC.logMatches(e1, { q: 'budík' }, 'Budík zazvonil: Flektor'), true);
+  const e4 = { ev: 'dose', medId: 'm1', at: new Date(2026, 11, 5, 23, 30).getTime() };
+  assert.strictEqual(HC.logMatches(e4, { from: '2026-12-05', to: '2026-12-05' }), true);
+  assert.strictEqual(HC.logMatches(e4, { from: '2026-12-06' }), false);
+  assert.strictEqual(HC.logMatches(e4, { to: '2026-12-04' }), false);
+  assert.strictEqual(HC.logMatches(e4, { from: '2026-12-01', to: '2026-12-10', kind: 'med' }), true);
   assert.strictEqual(HC.toCSV(['a', 'b'], [['x "y"', null], [1, 'z\nw']]), '"a","b"\n"x ""y""",""\n"1","z\nw"');
   const m = HC.mergeState({ log: [{ id: 'a', at: 2 }] }, { log: [{ id: 'a', at: 2 }, { id: 'b', at: 1 }] });
   assert.deepStrictEqual(m.log.map(e => e.id), ['b', 'a']);

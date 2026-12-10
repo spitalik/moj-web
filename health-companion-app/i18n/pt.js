@@ -946,4 +946,7 @@ HCI18N.add('pt', {
   rptPdfBusy: "A preparar o PDF…",
   rptPdfFailed: "Não foi possível criar o PDF.",
   rptPdfPage: "Página {n} de {total}",
+  logDate: "Data",
+  logDateClear: "Limpar data",
+  qDoctorWord: "Médico:",
 });

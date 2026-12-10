@@ -821,6 +821,12 @@
     if (f.medId && e.medId !== f.medId) return false;
     if (f.contactId && e.contactId !== f.contactId) return false;
     if (f.visitId && e.visitId !== f.visitId) return false;
+    // Dátum od – do (vrátane), podľa miestneho dňa záznamu.
+    if (f.from || f.to) {
+      var day = isoDate(new Date(e.at));
+      if (f.from && day < f.from) return false;
+      if (f.to && day > f.to) return false;
+    }
     if (f.q) {
       var words = String(f.q).toLowerCase().split(/\s+/).filter(Boolean);
       var text = [hay || '', e.name || '', JSON.stringify(e.ch || [])].join(' ').toLowerCase();

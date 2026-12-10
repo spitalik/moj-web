@@ -946,4 +946,7 @@ HCI18N.add('de', {
   rptPdfBusy: "PDF wird erstellt…",
   rptPdfFailed: "Das PDF konnte nicht erstellt werden.",
   rptPdfPage: "Seite {n} von {total}",
+  logDate: "Datum",
+  logDateClear: "Datum löschen",
+  qDoctorWord: "Arzt:",
 });

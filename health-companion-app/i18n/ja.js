@@ -946,4 +946,7 @@ HCI18N.add('ja', {
   rptPdfBusy: "PDFを作成中…",
   rptPdfFailed: "PDFを作成できませんでした。",
   rptPdfPage: "{n} / {total} ページ",
+  logDate: "日付",
+  logDateClear: "日付をクリア",
+  qDoctorWord: "医師:",
 });

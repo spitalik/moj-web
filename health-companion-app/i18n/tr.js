@@ -946,4 +946,7 @@ HCI18N.add('tr', {
   rptPdfBusy: "PDF hazırlanıyor…",
   rptPdfFailed: "PDF oluşturulamadı.",
   rptPdfPage: "Sayfa {n} / {total}",
+  logDate: "Tarih",
+  logDateClear: "Tarihi temizle",
+  qDoctorWord: "Doktor:",
 });

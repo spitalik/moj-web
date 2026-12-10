@@ -946,4 +946,7 @@ HCI18N.add('zh', {
   rptPdfBusy: "正在生成 PDF…",
   rptPdfFailed: "无法生成 PDF。",
   rptPdfPage: "第 {n} 页，共 {total} 页",
+  logDate: "日期",
+  logDateClear: "清除日期",
+  qDoctorWord: "医生：",
 });

@@ -455,6 +455,11 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
 .log-ch { font-size: 12.5px; color: var(--muted); margin-top: 2px; }
 .log-search { width: 100%; margin: 12px 0 2px; }
 .log-filters { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 0 12px; }
+.log-dates { flex-wrap: wrap; gap: 4px 6px; }
+.log-dates > .lbl { flex: 0 0 100%; }
+.log-dates .log-date { display: flex; align-items: center; gap: 6px; flex: 1 1 0; min-width: 0; color: var(--muted); }
+.log-dates input[type="date"] { flex: 1; min-width: 0; width: auto; padding: 6px 4px 6px 8px; font-size: 14px; }
+.log-dates .x { flex: none; width: 32px; height: 32px; border: 0; border-radius: 50%; background: var(--card-2); color: var(--muted); display: grid; place-items: center; padding: 0; }
 .report-bar { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; margin-top: 4px; }
 .report-bar .btn { display: inline-flex; align-items: center; gap: 6px; }
 .report-paper { --fg: #15171c; --muted: #5a6070; --line: #d5d8e0; --card: #fff; --card-2: #f1f3f7; --accent: #1f5fbf; --danger: #b3261e; --ok: #1d7a4b; --warn: #9a6400;
@@ -2341,6 +2346,7 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
   var vFilter = '';  // filter návštev podľa lekára zo zoznamu ('' = všetci)
   var qFilter = '', attFilter = '';  // filter podľa návštevy ('' = všetky, '__none' = bez návštevy)
   var attDoc = '';  // filter príloh podľa lekára ('' = všetci)
+  var qDoc = '';  // filter otázok podľa lekára ('' = všetci)
   function visitAtts(v) { return state.attachments.filter(function (x) { return x.visitId === v.id; }); }
   // Lekár prílohy: priamo priradený, inak lekár jej návštevy.
   function attContactId(x) {
@@ -2349,6 +2355,18 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
     return v ? visitContactId(v) : null;
   }
   function contactAtts(c) { return state.attachments.filter(function (x) { return attContactId(x) === c.id; }); }
+  // Lekár otázky (ako pri prílohe): priamo priradený lekár, inak lekár priradenej návštevy.
+  function questionContactId(q) {
+    if (q.contactId && findBy(state.contacts, q.contactId)) return q.contactId;
+    var v = q.visitId && findBy(state.visits, q.visitId);
+    return v ? visitContactId(v) : null;
+  }
+  function doctorFilterSel(kind, cur) {
+    return '<label class="filter-line">' + esc(t('filterDoctor')) + '<select data-change="' + kind + '">' +
+      '<option value="">' + esc(t('filterAllDoctors')) + '</option>' +
+      sortBy(state.contacts, 'name').map(function (c) { return '<option value="' + esc(c.id) + '"' + (cur === c.id ? ' selected' : '') + '>' + esc(c.name + (c.specialty ? ' – ' + c.specialty : '')) + '</option>'; }).join('') +
+      '</select></label>';
+  }
   function visitQs(v) { return state.questions.filter(function (q) { return !q.done && q.visitId === v.id; }); }
   function pastVisits() {
     var td = today();
@@ -2391,8 +2409,9 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
         sortBy(state.contacts, 'name').map(function (c) { return '<option value="' + esc(c.id) + '"' + (vFilter === c.id ? ' selected' : '') + '>' + esc(c.name + (c.specialty ? ' – ' + c.specialty : '')) + '</option>'; }).join('') +
         '</select></label>';
     }
-    var vis = function (v) { return !vFilter || visitContactId(v) === vFilter; };
-    if (vFilter && !state.visits.some(vis)) return html + '<div class="empty">' + t('filterEmpty') + '</div>';
+    html += docDateBox('v', state.visits.map(function (v) { return v.date; }));
+    var vis = function (v) { return (!vFilter || visitContactId(v) === vFilter) && inDates(v.date, 'v'); };
+    if ((vFilter || datesOn('v')) && !state.visits.some(vis)) return html + '<div class="empty">' + t('filterEmpty') + '</div>';
     var planned = state.visits.filter(vis).filter(function (v) { return v.date >= td; }).sort(function (x, y) { return visitKey(x) < visitKey(y) ? -1 : visitKey(x) > visitKey(y) ? 1 : 0; });
     var past = pastVisits().filter(vis);
     html += '<h3 class="group-title">' + t('visitsPlanned') + '</h3>';
@@ -2404,9 +2423,38 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
     }
     return html;
   }
+  // Filter dátum od – do (vrátane): r = { from, to } v tvare RRRR-MM-DD, lo/hi = hranice výberu.
+  function dateRangeBox(chFrom, chTo, r, lo, hi, clearAttrs) {
+    return '<div class="filter-line log-dates" role="group" aria-label="' + esc(t('logDate')) + '"><span class="lbl">' + esc(t('logDate')) + '</span>' +
+      '<span class="log-date"><input type="date" data-change="' + chFrom + '" min="' + esc(lo) + '" max="' + esc(r.to || hi) + '" value="' + esc(r.from) + '" aria-label="' + esc(t('logDate') + ' ' + t('hoursFrom')) + '"></span>' +
+      '<span class="log-date">–<input type="date" data-change="' + chTo + '" min="' + esc(r.from || lo) + '" max="' + esc(hi) + '" value="' + esc(r.to) + '" aria-label="' + esc(t('logDate') + ' ' + t('hoursTo')) + '"></span>' +
+      (r.from || r.to ? '<button type="button" class="x" ' + clearAttrs + ' aria-label="' + esc(t('logDateClear')) + '" title="' + esc(t('logDateClear')) + '">' + icon('close') + '</button>' : '') +
+      '</div>';
+  }
+  // Dátumy na záložke Lekár: v = návštevy, q = otázky, a = prílohy.
+  var docDates = { v: { from: '', to: '' }, q: { from: '', to: '' }, a: { from: '', to: '' } };
+  function resetDocDates() { ['v', 'q', 'a'].forEach(function (k) { docDates[k] = { from: '', to: '' }; }); }
+  function datesOn(k) { return !!(docDates[k].from || docDates[k].to); }
+  // Položka bez dátumu pri zapnutom filtri nevyhovuje.
+  function inDates(d, k) {
+    var r = docDates[k];
+    if (!r.from && !r.to) return true;
+    if (!d) return false;
+    return (!r.from || d >= r.from) && (!r.to || d <= r.to);
+  }
+  function docDateBox(k, dates) {
+    dates = dates.filter(Boolean).sort();
+    if (!dates.length) return '';
+    var tod = today(), hi = dates[dates.length - 1] > tod ? dates[dates.length - 1] : tod;
+    return dateRangeBox('dr-' + k + '-from', 'dr-' + k + '-to', docDates[k], dates[0] < tod ? dates[0] : tod, hi, 'data-act="dr-clear" data-key="' + k + '"');
+  }
+  // Dátum otázky: dátum priradenej návštevy, inak deň vytvorenia otázky.
+  function questionDate(q) { var v = q.visitId && findBy(state.visits, q.visitId); return v ? v.date : (q.date || ''); }
   // Filter podľa návštevy (Otázky, Prílohy).
-  function visitFilterSel(kind, cur) {
-    var vs = state.visits.slice().sort(function (x, y) { return visitKey(x) < visitKey(y) ? 1 : visitKey(x) > visitKey(y) ? -1 : 0; });
+  // doc: ponúknu sa len návštevy tohto lekára.
+  function visitFilterSel(kind, cur, doc) {
+    var vs = state.visits.filter(function (v) { return !doc || visitContactId(v) === doc; })
+      .sort(function (x, y) { return visitKey(x) < visitKey(y) ? 1 : visitKey(x) > visitKey(y) ? -1 : 0; });
     return '<label class="filter-line">' + esc(t('filterVisit')) + '<select data-change="' + kind + '">' +
       '<option value="">' + esc(t('filterAll')) + '</option>' +
       '<option value="__none"' + (cur === '__none' ? ' selected' : '') + '>' + esc(t('noVisit')) + '</option>' +
@@ -2419,20 +2467,30 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
     return x.visitId === f;
   }
   function validFilter(f) { return !f || f === '__none' || findBy(state.visits, f) ? f : ''; }
+  // Vybraná návšteva iného lekára sa pri zmene lekára zruší.
+  function visitOfDoc(f, doc) {
+    if (!doc || !f || f === '__none') return f;
+    var v = findBy(state.visits, f);
+    return v && visitContactId(v) === doc ? f : '';
+  }
   function questionLine(q) {
     var v = findBy(state.visits, q.visitId);
     return '<div class="question-line"><button class="check' + (q.done ? ' on' : '') + '" data-act="toggle-question" data-id="' + esc(q.id) + '" aria-pressed="' + !!q.done + '" aria-label="' + t('markQuestionDone') + '">' + (q.done ? CHECK_SVG : '') + '</button>' +
       '<div class="info"><div style="' + (q.done ? 'color:var(--muted);text-decoration:line-through' : '') + '">' + esc(q.text) + '</div>' +
-      (v ? '<div class="muted">' + t('visitWord') + ' ' + esc(visitLabel(v)) + '</div>' : '') +
+      (v ? '<div class="muted">' + t('visitWord') + ' ' + esc(visitLabel(v)) + '</div>' :
+        (q.contactId && findBy(state.contacts, q.contactId) ? '<div class="muted">' + esc(t('qDoctorWord')) + ' ' + esc(findBy(state.contacts, q.contactId).name) + '</div>' : '')) +
       (q.answer ? '<div class="muted">' + t('answerWord') + ' ' + esc(q.answer) + '</div>' : '') +
       '<div class="form-actions q-actions">' + editDelBtns('question', q.id) + '</div></div></div>';
   }
   function docQuestions() {
     var html = '<div class="section-head"><h2>' + t('questionsTitle') + '</h2><div class="stack inline"><button class="btn small" data-act="copy-questions">' + t('copy') + '</button>' + roundAdd('add-question', t('addQuestion')) + '</div></div>';
     if (!state.questions.length) return html + '<div class="empty">' + t('questionsEmpty') + '</div>';
-    qFilter = validFilter(qFilter);
-    html += visitFilterSel('qfilter', qFilter);
-    var list = state.questions.filter(function (q) { return matchVisit(q, qFilter); });
+    if (qDoc && !findBy(state.contacts, qDoc)) qDoc = '';
+    qFilter = visitOfDoc(validFilter(qFilter), qDoc);
+    if (state.contacts.length) html += doctorFilterSel('qdfilter', qDoc);
+    html += visitFilterSel('qfilter', qFilter, qDoc);
+    html += docDateBox('q', state.questions.map(questionDate));
+    var list = state.questions.filter(function (q) { return matchVisit(q, qFilter) && (!qDoc || questionContactId(q) === qDoc) && inDates(questionDate(q), 'q'); });
     if (!list.length) return html + '<div class="empty">' + t('filterEmpty') + '</div>';
     var open = list.filter(function (q) { return !q.done; });
     var done = list.filter(function (q) { return q.done; });
@@ -2472,16 +2530,12 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
   function docAtts() {
     var html = '<div class="section-head"><h2>' + t('attTitle') + '</h2>' + roundAdd('add-att', t('addAtt')) + '</div>';
     if (!state.attachments.length) return html + '<div class="empty">' + t('attEmpty') + '</div>';
-    attFilter = validFilter(attFilter);
     if (attDoc && !findBy(state.contacts, attDoc)) attDoc = '';
-    if (state.contacts.length) {
-      html += '<label class="filter-line">' + esc(t('filterDoctor')) + '<select data-change="adfilter">' +
-        '<option value="">' + esc(t('filterAllDoctors')) + '</option>' +
-        sortBy(state.contacts, 'name').map(function (c) { return '<option value="' + esc(c.id) + '"' + (attDoc === c.id ? ' selected' : '') + '>' + esc(c.name + (c.specialty ? ' – ' + c.specialty : '')) + '</option>'; }).join('') +
-        '</select></label>';
-    }
-    html += visitFilterSel('afilter', attFilter);
-    var atts = sortBy(state.attachments, 'date', true).filter(function (x) { return matchVisit(x, attFilter) && (!attDoc || attContactId(x) === attDoc); });
+    attFilter = visitOfDoc(validFilter(attFilter), attDoc);
+    if (state.contacts.length) html += doctorFilterSel('adfilter', attDoc);
+    html += visitFilterSel('afilter', attFilter, attDoc);
+    html += docDateBox('a', state.attachments.map(function (x) { return x.date; }));
+    var atts = sortBy(state.attachments, 'date', true).filter(function (x) { return matchVisit(x, attFilter) && (!attDoc || attContactId(x) === attDoc) && inDates(x.date, 'a'); });
     if (!atts.length) return html + '<div class="empty">' + t('attFilterEmpty') + '</div>';
     return html + atts.map(function (x) {
       var v = findBy(state.visits, x.visitId);
@@ -2704,7 +2758,7 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
       });
       visitCtx = { v0: v0 };
     },
-    question: function (q, preVisit) {
+    question: function (q, preVisit, preDoc) {
       var isEdit = !!q;
       // Len plánované návštevy (od dnes), najbližšia prvá; pri úprave ostane aj už priradená staršia.
       var td = today();
@@ -2713,18 +2767,22 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
       var visitOptions = [{ value: '', label: t('noVisit') }].concat(qVisits.map(function (v) {
         return { value: v.id, label: visitLabel(v) };
       }));
+      var docOptions = [{ value: '', label: t('noDoctor') }].concat(sortBy(state.contacts, 'name').map(function (c) {
+        return { value: c.id, label: c.name + (c.specialty ? ' – ' + c.specialty : '') };
+      }));
       openForm(isEdit ? t('formQEdit') : t('formQNew'), [
         { name: 'text', label: t('fQuestion'), type: 'textarea', required: true, placeholder: t('phQuestion') },
+        { name: 'contactId', label: t('fAttDoctor'), type: 'select', options: docOptions },
         { name: 'visitId', label: t('fQVisit'), type: 'select', options: visitOptions },
         { name: 'answer', label: t('fAnswer'), type: 'textarea' },
         { name: 'done', label: t('fDoneQ'), type: 'checkbox' }
-      ], isEdit ? q : { visitId: preVisit || '' },
+      ], isEdit ? Object.assign({}, q, { contactId: q.contactId || '' }) : { visitId: preVisit || '', contactId: preDoc || '' },
       function (v) {
         if (!v.text) return t('errQuestionEmpty');
-        var obj = { text: v.text, visitId: v.visitId || null, answer: v.answer, done: !!v.done };
+        var obj = { text: v.text, visitId: v.visitId || null, contactId: v.contactId || null, answer: v.answer, done: !!v.done };
         commit(function () {
           if (isEdit) Object.assign(q, obj);
-          else state.questions.push(Object.assign({ id: HC.newId() }, obj));
+          else state.questions.push(Object.assign({ id: HC.newId(), date: today() }, obj));
         });
         return null;
       });
@@ -4286,7 +4344,7 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
   function openReport() { if (view !== 'report') reportBack = view; setView('report'); }
 
   // ---------- Prehľad záznamu aktivity (samostatná obrazovka, ako súhrn pre lekára) ----------
-  function logFilterDefaults() { return { kind: '', med: '', doc: '', visit: '', q: '', limit: 200 }; }
+  function logFilterDefaults() { return { kind: '', med: '', doc: '', visit: '', from: '', to: '', q: '', limit: 200 }; }
   var logF = logFilterDefaults(), logBack = 'today';
   function openActivity(f) {
     if (view !== 'activity') logBack = view;
@@ -4353,7 +4411,7 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
   }
   function localIso(d) { return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); }
   function logEntries() {
-    var f = { kind: logF.kind, medId: logF.med, contactId: logF.doc, visitId: logF.visit, q: logF.q };
+    var f = { kind: logF.kind, medId: logF.med, contactId: logF.doc, visitId: logF.visit, from: logF.from, to: logF.to, q: logF.q };
     return (state.log || []).slice().sort(function (a, b) { return b.at - a.at; }).filter(function (e) {
       return HC.logMatches(e, f, logText(e) + ' ' + logChanges(e).join(' '));
     });
@@ -4443,6 +4501,12 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
     return '<label class="filter-line">' + esc(label) + '<select data-change="' + kind + '"><option value="">' + esc(allLabel) + '</option>' +
       opts.map(function (o) { return '<option value="' + esc(o.value) + '"' + (cur === o.value ? ' selected' : '') + '>' + esc(o.label) + '</option>'; }).join('') + '</select></label>';
   }
+  // Dátum od – do: hranice podľa najstaršieho záznamu a dneška.
+  function logDateFilter() {
+    if (!(state.log || []).length) return '';
+    var oldest = localIso(new Date(Math.min.apply(null, state.log.map(function (e) { return e.at; }))));
+    return dateRangeBox('log-from', 'log-to', logF, oldest, today(), 'data-act="log-date-clear"');
+  }
   views.activity = function () {
     // Lieky aj zmazané (meno z posledného záznamu), lekári, návštevy (najnovšie hore).
     var medNames = {}, medOpts = [];
@@ -4470,7 +4534,7 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
         (sh.med && medOpts.length ? logSel('log-med', t('logFilterMed'), t('filterAll'), medOpts, logF.med) : '') +
         (sh.doc && docOpts.length ? logSel('log-doc', t('filterDoctor'), t('filterAllDoctors'), docOpts, logF.doc) : '') +
         (sh.visit && visOpts.length ? logSel('log-visit', t('filterVisit'), t('filterAll'), visOpts, logF.visit) : '') +
-      '</div><div id="log-list">' + logListHtml() + '</div>';
+      '</div>' + logDateFilter() + '<div id="log-list">' + logListHtml() + '</div>';
   };
 
   // Prehľad pre lekára: samostatná obrazovka (nie je v spodných záložkách).
@@ -4556,9 +4620,9 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
       case 'problem': setView('symptoms'); flashEl('prob-' + id); break;
       case 'symptom': setView('symptoms'); flashEl('sym-' + id); break;
       case 'visit': handleAct('open-visit', id); break;
-      case 'contact': docTab = 'doctors'; setPref('docTab', docTab); openContacts[id] = true; setView('doctor'); flashEl('contact-' + id); break;
-      case 'question': docTab = 'questions'; setPref('docTab', docTab); qFilter = ''; setView('doctor'); break;
-      case 'att': docTab = 'att'; setPref('docTab', docTab); attFilter = ''; attDoc = ''; setView('doctor'); break;
+      case 'contact': docTab = 'doctors'; setPref('docTab', docTab); resetDocDates(); openContacts[id] = true; setView('doctor'); flashEl('contact-' + id); break;
+      case 'question': docTab = 'questions'; setPref('docTab', docTab); resetDocDates(); qFilter = ''; qDoc = ''; setView('doctor'); break;
+      case 'att': docTab = 'att'; setPref('docTab', docTab); resetDocDates(); attFilter = ''; attDoc = ''; setView('doctor'); break;
       case 'checkup': setView('checkups'); flashEl('chk-' + id); break;
       case 'vacc': setView('checkups'); flashEl('vac-' + id); break;
       case 'lab': measureType = 'labs'; setView('measure'); break;
@@ -4660,6 +4724,28 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
     if (e.target.id === 'log-q') { logF.q = e.target.value; logF.limit = 200; updateLogList(); }
   });
   document.getElementById('view').addEventListener('change', function (e) {
+    var drm = e.target.dataset && /^dr-([vqa])-(from|to)$/.exec(e.target.dataset.change || '');
+    if (drm) {
+      var dr = docDates[drm[1]];
+      dr[drm[2]] = /^\d{4}-\d{2}-\d{2}$/.test(e.target.value) ? e.target.value : '';
+      if (dr.from && dr.to && dr.from > dr.to) { var dsw = dr.from; dr.from = dr.to; dr.to = dsw; }
+      if (drm[1] === 'v') showAllPast = false;
+      render();
+      var drb = document.querySelector('[data-change="' + e.target.dataset.change + '"]');
+      if (drb) drb.focus();
+      return;
+    }
+    if (e.target.dataset && /^log-(from|to)$/.test(e.target.dataset.change || '')) {
+      var dk = e.target.dataset.change.slice(4);
+      logF[dk] = /^\d{4}-\d{2}-\d{2}$/.test(e.target.value) ? e.target.value : '';
+      // Prehodené hranice sa vymenia.
+      if (logF.from && logF.to && logF.from > logF.to) { var sw = logF.from; logF.from = logF.to; logF.to = sw; }
+      logF.limit = 200;
+      render();
+      var db = document.querySelector('[data-change="log-' + dk + '"]');
+      if (db) db.focus();
+      return;
+    }
     if (e.target.dataset && /^log-(med|doc|visit)$/.test(e.target.dataset.change || '')) {
       var lk = e.target.dataset.change.slice(4);
       logF[lk] = e.target.value; logF.limit = 200;
@@ -4675,9 +4761,17 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
       return;
     }
     if (e.target.dataset && e.target.dataset.change === 'vfilter') { vFilter = e.target.value; showAllPast = false; render(); return; }
-    if (e.target.dataset && e.target.dataset.change === 'qfilter') { qFilter = e.target.value; render(); return; }
-    if (e.target.dataset && e.target.dataset.change === 'afilter') { attFilter = e.target.value; render(); return; }
-    if (e.target.dataset && e.target.dataset.change === 'adfilter') { attDoc = e.target.value; render(); return; }
+    if (e.target.dataset && /^(qfilter|qdfilter|afilter|adfilter)$/.test(e.target.dataset.change || '')) {
+      var fk = e.target.dataset.change;
+      if (fk === 'qfilter') qFilter = e.target.value;
+      else if (fk === 'qdfilter') qDoc = e.target.value;
+      else if (fk === 'afilter') attFilter = e.target.value;
+      else attDoc = e.target.value;
+      render();
+      var fb = document.querySelector('[data-change="' + fk + '"]');
+      if (fb) fb.focus();
+      return;
+    }
     if (e.target.dataset && e.target.dataset.change === 'symname') { symName = e.target.value; render(); return; }
     if (e.target.dataset && e.target.dataset.change === 'symperiod') { symPeriod = e.target.value; render(); return; }
     if (e.target.dataset && e.target.dataset.change === 'birth') {
@@ -4873,23 +4967,23 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
           });
         }); break;
       case 'doc-tab':
-        docTab = el.dataset.key; setPref('docTab', docTab); qFilter = ''; attFilter = ''; attDoc = ''; vFilter = ''; render(); window.scrollTo(0, 0); break;
+        docTab = el.dataset.key; setPref('docTab', docTab); resetDocDates(); qFilter = ''; qDoc = ''; attFilter = ''; attDoc = ''; vFilter = ''; render(); window.scrollTo(0, 0); break;
       case 'doctor-history': openVisitHistory(id, 3); break;
       case 'doctor-visits':
-        docTab = 'visits'; setPref('docTab', docTab); vFilter = id; showAllPast = false; setView('doctor'); break;
+        docTab = 'visits'; setPref('docTab', docTab); resetDocDates(); vFilter = id; showAllPast = false; setView('doctor'); break;
       case 'visit-questions':
-        docTab = 'questions'; setPref('docTab', docTab); qFilter = id; setView('doctor'); break;
+        docTab = 'questions'; setPref('docTab', docTab); resetDocDates(); qFilter = id; qDoc = ''; setView('doctor'); break;
       case 'visit-atts':
-        docTab = 'att'; setPref('docTab', docTab); attFilter = id; attDoc = ''; setView('doctor'); break;
+        docTab = 'att'; setPref('docTab', docTab); resetDocDates(); attFilter = id; attDoc = ''; setView('doctor'); break;
       case 'doctor-atts':
-        docTab = 'att'; setPref('docTab', docTab); attFilter = ''; attDoc = id; setView('doctor'); window.scrollTo(0, 0); break;
+        docTab = 'att'; setPref('docTab', docTab); resetDocDates(); attFilter = ''; attDoc = id; setView('doctor'); window.scrollTo(0, 0); break;
       case 'toggle-visit': openVisits[id] = !openVisits[id]; render(); break;
       case 'toggle-contact': openContacts[id] = !openContacts[id]; render(); break;
       case 'toggle-answered': showAnswered = !showAnswered; render(); break;
       case 'show-older': showAllPast = true; render(); break;
       case 'noop': break; // odkaz (napr. Zavolať) – nech neklikne na rozbaľovací riadok
       case 'open-visit':
-        docTab = 'visits'; setPref('docTab', 'visits'); vFilter = '';
+        docTab = 'visits'; setPref('docTab', 'visits'); resetDocDates(); vFilter = '';
         v = findBy(state.visits, id);
         if (v && v.date < today()) {
           openVisits[id] = true;
@@ -4918,6 +5012,8 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
         break;
       case 'report': openReport(); break;
       case 'log-back': setView(logBack && views[logBack] && logBack !== 'activity' ? logBack : 'today'); break;
+      case 'dr-clear': if (docDates[el.dataset.key]) docDates[el.dataset.key] = { from: '', to: '' }; render(); break;
+      case 'log-date-clear': logF.from = ''; logF.to = ''; logF.limit = 200; render(); break;
       case 'log-kind': logF.kind = el.dataset.key || ''; logF.limit = 200; logFixFilters(); render(); break;
       case 'log-csv': exportLogCsv(); break;
       case 'log-mail': mailLog(); break;
@@ -4927,7 +5023,7 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
       case 'report-days': reportDays = Number(el.dataset.key) || 90; setPref('rptDays', String(reportDays)); render(); break;
       case 'report-share': shareReport(reportDays); break;
       case 'report-print': printReport(reportDays); break;
-      case 'add-question': forms.question(null, view === 'doctor' && docTab === 'questions' && qFilter !== '__none' ? qFilter : ''); break;
+      case 'add-question': forms.question(null, view === 'doctor' && docTab === 'questions' && qFilter !== '__none' ? qFilter : '', view === 'doctor' && docTab === 'questions' ? qDoc : ''); break;
       case 'edit-question': forms.question(findBy(state.questions, id)); break;
       case 'toggle-question':
         q = findBy(state.questions, id); commit(function () { q.done = !q.done; }); break;

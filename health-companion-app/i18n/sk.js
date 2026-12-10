@@ -946,4 +946,7 @@ HCI18N.add('sk', {
   rptPdfBusy: "Pripravujem PDF…",
   rptPdfFailed: "PDF sa nepodarilo vytvoriť.",
   rptPdfPage: "Strana {n} z {total}",
+  logDate: "Dátum",
+  logDateClear: "Zrušiť dátum",
+  qDoctorWord: "Lekár:",
 });

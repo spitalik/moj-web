@@ -946,4 +946,7 @@ HCI18N.add('ru', {
   rptPdfBusy: "Готовлю PDF…",
   rptPdfFailed: "Не удалось создать PDF.",
   rptPdfPage: "Страница {n} из {total}",
+  logDate: "Дата",
+  logDateClear: "Сбросить дату",
+  qDoctorWord: "Врач:",
 });
