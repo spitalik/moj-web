@@ -161,6 +161,7 @@ html[data-font="xlarge"] :is(#view, .sheet > :not(.sheet-top), .modal-card) { zo
 .chart .b-on { fill: var(--lamp); }
 .chart .b-off { fill: var(--bar); }
 .chart .b-exp { fill: var(--good); }
+.chart .b-talk { fill: var(--mid); }
 .chart .hit { fill: transparent; cursor: pointer; }
 .chart .sel { fill: var(--fg); opacity: .22; pointer-events: none; }
 .chart .grid { stroke: var(--line); stroke-width: 1; stroke-dasharray: 2 3; }
@@ -233,6 +234,10 @@ button.hist-row:first-child { border-top: 0; }
 .opts { display: flex; flex-direction: column; gap: 10px; }
 .opt { background: var(--dusk); border: 1px solid transparent; border-radius: 16px; padding: 15px 16px; text-align: left; display: flex; align-items: center; gap: 14px; font-size: 16px; }
 .opt:hover, .opt.sug { border-color: var(--lamp); }
+/* minúty (zaspávanie, bdenie v noci): kompaktná mriežka namiesto dlhého zoznamu */
+.opts.mins { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+.opts.mins .opt { justify-content: center; text-align: center; padding: 12px 4px; font-size: 15px; flex-direction: column; gap: 2px; }
+.opts.mins .opt .n { display: none; }
 ul.plain { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 4px; }
 /* Prehľad pre lekára: na obrazovke v karte, pri tlači sám na bielom papieri */
 .rep { display: flex; flex-direction: column; gap: 8px; font-size: 13px; }
@@ -244,6 +249,10 @@ ul.plain { margin: 0; padding-left: 18px; display: flex; flex-direction: column;
 .rep-wide { overflow-x: auto; }
 .rep-wide td, .rep-wide th { white-space: nowrap; }
 .rep-note { color: var(--muted); font-size: 12px; }
+#ci-sug .btn { display: block; width: 100%; margin-top: 10px; }
+.dgrid { display: block; width: 100%; max-width: 520px; font: 11px var(--f-mono, monospace); }
+.dgrid text { fill: var(--muted); } .dgrid .g-ax { stroke: var(--line); stroke-width: .5; }
+.dgrid .g-bed { fill: var(--fg); opacity: .25; } .dgrid .g-sleep { fill: var(--lamp); }
 @media print {
   @page { margin: 14mm; }
   html, body { background: #fff !important; color: #000 !important; padding: 0 !important; }
@@ -251,6 +260,7 @@ ul.plain { margin: 0; padding-left: 18px; display: flex; flex-direction: column;
   #print[hidden] { display: block !important; }
   .print { --line: #999; --muted: #333; color: #000; font-size: 10.5pt; }
   .print .rep { font-size: 10.5pt; }
+  .print .dgrid text { fill: #333; } .print .dgrid .g-bed { fill: #c8cfdf; opacity: 1; } .print .dgrid .g-sleep { fill: #2b3a67; }
   .print h1 { font-size: 16pt; } .print h2 { font-size: 12pt; margin-top: 10px; }
   .print table { page-break-inside: auto; } .print tr { page-break-inside: avoid; }
 }
@@ -272,7 +282,7 @@ ul.plain { margin: 0; padding-left: 18px; display: flex; flex-direction: column;
 .night-clock { font-family: var(--f-display); font-size: 68px; line-height: 1; color: #a9aec4; font-variant-numeric: tabular-nums; }
 .night-lvl { width: 180px; height: 4px; border-radius: 2px; background: #15182a; overflow: hidden; }
 .night-lvl i { display: block; height: 100%; width: 0; background: #4d5577; transition: width .1s linear; }
-.night-stats { display: flex; gap: 32px; margin-top: 10px; }
+.night-stats { display: flex; gap: 28px; margin-top: 10px; }
 .night-stats div { display: flex; flex-direction: column; gap: 2px; }
 .night-stats b { font-family: var(--f-display); font-size: 24px; color: #a9aec4; font-variant-numeric: tabular-nums; }
 .night-stats span { font-size: 12px; }

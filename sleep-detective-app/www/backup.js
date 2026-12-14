@@ -68,9 +68,12 @@ function csvText() {
   const rows = [L("csvHead").slice()];
   [...dates].sort().forEach(d => {
     const n = D.nights.find(x => x.date === d) || {}, ev = D.evenings[addDays(d, -1)], s = D.sounds[d];
-    rows.push([d, num(n.quality), num(n.duration), n.bed || "", n.up || "", num(n.latency), num(n.wakes), num(n.energy),
+    const sp = n.bed && n.up ? ciSpan(n) : null;
+    rows.push([d, num(n.quality), num(n.duration), n.bed || "", n.off || "", n.wake || "", n.up || "",
+      sp && !sp.bad ? num(Math.round(sp.tib / 60 * 100) / 100) : "", num(n.latency), num(n.wakes), num(n.waso), num(n.early), num(n.energy),
       ev ? FACTORS.filter(F => ev.f[F.k]).map(F => F.name).join(", ") || L("nothingSpecial") : "",
-      s ? num(s.snoreMin) : "", s ? num(s.noise) : "", wt[d] != null ? num(wt[d]) : ""]);
+      ev && ev.aid ? "1" : "", ev && ev.napMin ? num(ev.napMin) : "",
+      s ? num(s.snoreMin) : "", s ? num(s.noise) : "", s ? num(s.talk || 0) : "", wt[d] != null ? num(wt[d]) : ""]);
   });
   return String.fromCharCode(0xfeff) + rows.map(r => r.map(cell).join(sep)).join("\r\n") + "\r\n";
 }
@@ -98,6 +101,11 @@ function reportHtml(days) {
     row(L("m.latency"), avg("latency", v => min(Math.round(v)))) +
     row(L("repWakes"), avg("wakes", dec)) +
     row(L("repEnergy"), avg("energy", dec));
+  const exact = nights.filter(n => n.v === 2), spans = exact.map(n => ciSpan(n)).filter(sp => sp && !sp.bad), effs = exact.map(nightEff).filter(v => v !== null);
+  if (spans.length) h += row(L("repTib"), hmShort(mean(spans.map(sp => sp.tib)) / 60) + " h");
+  if (effs.length) h += row(L("repEff"), Math.round(mean(effs)) + " %");
+  if (exact.length) h += row(L("repWaso"), min(Math.round(mean(exact.map(n => n.waso || 0))))) +
+    row(L("repEarly"), L("repOf", { n: exact.filter(n => n.early > 0).length, of: exact.length }));
   const rr = rhythmRows(from, to);
   if (rr.length >= 3) {
     const st = rhythmStats(rr), pm = v => " (± " + L("unitMin", { n: Math.round(v) }) + ")";
@@ -105,6 +113,7 @@ function reportHtml(days) {
       row(L("repRhythm"), L(RHYTHM_PILL[st.level][1]) + (st.shift !== null ? ", " + L("repShift", { h: (st.shift >= 0 ? "+" : "−") + hmShort(Math.abs(st.shift) / 60) }) : ""));
   }
   h += "</tbody></table>";
+  h += diaryGrid(to);
   if (sk.length) {
     const sn = sk.map(k => D.sounds[k].snoreMin || 0);
     h += "<h2>" + L("repSnore") + "</h2><table><tbody>" +
@@ -112,7 +121,9 @@ function reportHtml(days) {
       row(L("repSnoreAvg"), min(Math.round(mean(sn)))) +
       row(L("repSnore30"), sn.filter(v => v >= 30).length) +
       row(L("repSnoreMax"), min(Math.max(...sn))) +
-      row(L("repNoiseAvg"), dec(mean(sk.map(k => D.sounds[k].noise || 0)))) + "</tbody></table>";
+      row(L("repNoiseAvg"), dec(mean(sk.map(k => D.sounds[k].noise || 0)))) +
+      row(L("repTalkNights"), sk.filter(k => D.sounds[k].talk > 0).length) +
+      row(L("repTalkEp"), sk.reduce((a, k) => a + (D.sounds[k].talk || 0), 0)) + "</tbody></table>";
   }
   const bi = bodyInfo();
   if (bi) {
@@ -132,16 +143,51 @@ function reportHtml(days) {
     const counts = FACTORS.map(F => ({ F, n: evs.filter(d => D.evenings[d].f[F.k]).length })).filter(c => c.n);
     h += "<h2>" + L("repEvenings", { evenings: Ln("pl.eveningsN", evs.length) }) + "</h2>" +
       (counts.length ? "<p>" + counts.map(c => c.F.name + ": " + c.n + "×").join(", ") + ".</p>" : "<p>" + L("repNoFactor") + "</p>");
+    const aids = evs.filter(d => D.evenings[d].aid).length, naps = evs.map(d => D.evenings[d].napMin).filter(Boolean);
+    if (aids) h += "<p>" + L("evAid") + ": " + aids + "×.</p>";
+    if (naps.length) h += "<p>" + L("repNapLen", { m: Math.round(mean(naps)) }) + "</p>";
   }
   if (D.closed.length) h += "<h2>" + L("repClosed") + "</h2><ul>" + D.closed.slice(0, 8).map(closedView).map(c => "<li>" + c.name + " (" + c.when + "): " + c.label + ".</li>").join("") + "</ul>";
   const dates = [...new Set(nights.map(n => n.date).concat(sk))].sort();
   h += "<h2>" + L("repByNight") + '</h2><div class="rep-wide"><table><thead><tr>' + L("repCols").map(c => "<th>" + c + "</th>").join("") + "</tr></thead><tbody>" +
     dates.map(d => {
-      const n = D.nights.find(x => x.date === d), s = D.sounds[d];
-      return "<tr><td>" + short(d) + "</td><td>" + (n ? n.quality : "") + "</td><td>" + (n ? hmShort(n.duration) : "") + "</td><td>" + (n ? min(n.latency) : "") +
-        "</td><td>" + (n ? n.wakes : "") + "</td><td>" + (n ? n.energy : "") + "</td><td>" + (s ? min(s.snoreMin) : "") + "</td><td>" + (s ? s.noise : "") + "</td></tr>";
+      const n = D.nights.find(x => x.date === d), s = D.sounds[d], ev = D.evenings[addDays(d, -1)];
+      const td = v => "<td>" + (v === undefined || v === null ? "" : v) + "</td>";
+      return "<tr>" + td(short(d) + (ev && ev.aid ? " 💊" : "")) + (n ? td(n.quality) + td(n.bed && n.up ? esc(n.bed) + "–" + esc(n.up) : "") +
+        td(approx(n) + hmShort(n.duration)) + td(approx(n) + min(n.latency)) + td(wakesText(n)) + td(n.wakes && typeof n.waso === "number" ? min(n.waso) : "") +
+        td(n.early ? min(n.early) : "") + td(n.energy) : td("").repeat(8)) + td(s ? min(s.snoreMin) : "") + td(s ? s.talk || 0 : "") + td(s ? s.noise : "") + "</tr>";
     }).join("") + "</tbody></table></div>";
   return h + '<p class="rep-note">' + L("repNote") + "</p></div>";
+}
+// Spánkový denník za posledných 14 rán: riadok = noc, os od 18:00 do 12:00 (čas pred 18:00 sa oreže). Svetlý pás = čas v posteli,
+// tmavý = od zaspania po posledné prebudenie. Vpravo dĺžka spánku, 💊 liek na spanie a 💤 šlofík deň pred nocou.
+const GRID_DAYS = 14;
+function diaryGrid(to) {
+  const ds = Array.from({ length: GRID_DAYS }, (_, i) => addDays(to, i - GRID_DAYS + 1));
+  const nf = Object.fromEntries(nightsF().map(n => [n.date, n]));
+  if (!ds.some(d => nf[d] && nf[d].bed && nf[d].up)) return "";
+  const LW = 38, CW = 240, RW = 86, RH = 17, TOP = 16, SPAN = 1080, W = LW + CW + RW, H = TOP + ds.length * RH + 2;
+  let s = '<svg class="dgrid" viewBox="0 0 ' + W + " " + H + '" role="img" aria-label="' + L("repGrid") + '">';
+  for (let hh = 0; hh <= 18; hh += 3) {
+    const x = (LW + hh / 18 * CW).toFixed(1);
+    s += '<line class="g-ax" x1="' + x + '" y1="' + (TOP - 3) + '" x2="' + x + '" y2="' + (H - 2) + '"/>' +
+      '<text x="' + x + '" y="10" text-anchor="middle">' + (hh + 18) % 24 + "</text>";
+  }
+  ds.forEach((d, i) => {
+    const y = TOP + i * RH, n = nf[d];
+    s += '<text x="0" y="' + (y + 12) + '">' + short(d) + "</text>";
+    const sp = n && n.bed && n.up ? ciSpan(n) : null;
+    if (sp && !sp.bad) {
+      let base = (hmMin(n.bed) - 1080 + 1440) % 1440;   // minúty od 18:00; uloženie medzi 12:00 a 18:00 je pred osou
+      if (base > SPAN) base -= 1440;
+      const px = r => LW + clamp(base + r, 0, SPAN) / SPAN * CW;
+      const rect = (cls, a, z, pad) => z > a ? '<rect class="' + cls + '" x="' + px(a).toFixed(1) + '" y="' + (y + pad) + '" width="' + Math.max(1, px(z) - px(a)).toFixed(1) + '" height="' + (RH - 2 * pad - 1) + '" rx="1"/>' : "";
+      s += rect("g-bed", 0, sp.tib, 2) + rect("g-sleep", sp.o + (n.latency || 0), sp.w, 4);
+    }
+    const marks = n ? (n.aid ? " 💊" : "") + (n.f && n.f.nap ? " 💤" : "") : "";
+    s += '<text x="' + (LW + CW + 5) + '" y="' + (y + 12) + '">' + (n && typeof n.duration === "number" ? approx(n) + hmShort(n.duration) + " h" : "–") + marks + "</text>";
+  });
+  return "<h2>" + L("repGrid") + "</h2>" + s + '</svg><p class="rep-note">' + L("repGridLegend") + "</p>";
 }
 function openReport() {
   const days = repDays();
@@ -161,7 +207,8 @@ function reportDoc() {
     "body{font:15px/1.45 system-ui,sans-serif;color:#000;background:#fff;margin:0 auto;max-width:760px;padding:16px}" +
     "h1{font-size:22px;margin:0 0 6px}h2{font-size:17px;margin:18px 0 6px}p{margin:4px 0}" +
     "table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}th,td{text-align:left;padding:4px 6px;border-bottom:1px solid #999;vertical-align:top}" +
-    "th{font-weight:500;color:#333}.rep-wide{overflow-x:auto}.rep-wide td,.rep-wide th{white-space:nowrap}.rep-note{color:#333;font-size:13px;margin-top:14px}" +
+    "th{font-weight:500;color:#333}.dgrid{display:block;width:100%;max-width:520px;font:11px system-ui,sans-serif}.dgrid text{fill:#333}.dgrid .g-ax{stroke:#ccc;stroke-width:.5}" +
+    ".dgrid .g-bed{fill:#c8cfdf}.dgrid .g-sleep{fill:#2b3a67}.rep-wide{overflow-x:auto}.rep-wide td,.rep-wide th{white-space:nowrap}.rep-note{color:#333;font-size:13px;margin-top:14px}" +
     "@media print{@page{margin:14mm}body{padding:0}}</style></head><body>" + reportHtml(repDays()) + "</body></html>";
 }
 function printReport() {

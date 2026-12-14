@@ -36,8 +36,8 @@ function el(name) {
     addEventListener(t, f) { this['on' + t] = f; },
     querySelector() { return { focus() {}, scrollTop: 0, disabled: false, textContent: '' }; } };
 }
-const els = { '#night': el('night'), '#n-clock': el('nc'), '#n-sub': el('ns'), '#n-lvl': Object.assign(el('nl'), { style: {} }), '#n-snore': el('nsn'), '#n-noise': el('nno'), '#n-tip': el('nt'), '#view': el('view'), '#sheet': el('sheet'), '#modal': el('modal'), '#toast': el('toast'), '#theme-color': el('tc') };
-['set-auto-from', 'set-auto-to', 'err-auto', 'set-clipn-snore', 'set-clips-snore', 'set-clipn-noise', 'set-clips-noise', 'err-snore', 'err-noise', 'set-rem-morning', 'set-rem-evening', 'err-rem'].forEach(id => { els['#' + id] = Object.assign(el(id), { id, value: '' }); });
+const els = { '#night': el('night'), '#n-clock': el('nc'), '#n-sub': el('ns'), '#n-lvl': Object.assign(el('nl'), { style: {} }), '#n-snore': el('nsn'), '#n-noise': el('nno'), '#n-talk': el('nta'), '#n-tip': el('nt'), '#view': el('view'), '#sheet': el('sheet'), '#modal': el('modal'), '#toast': el('toast'), '#theme-color': el('tc') };
+['ci-bed', 'ci-off', 'ci-wake', 'ci-up', 'err-ci', 'ci-sug', 'ci-num', 'err-num', 'set-auto-from', 'set-auto-to', 'err-auto', 'set-clipn-snore', 'set-clips-snore', 'set-clipn-noise', 'set-clips-noise', 'set-clipn-talk', 'set-clips-talk', 'err-snore', 'err-noise', 'err-talk', 'set-rem-morning', 'set-rem-evening', 'err-rem'].forEach(id => { els['#' + id] = Object.assign(el(id), { id, value: '' }); });
 const listeners = {};
 const store = {};
 global.localStorage = {
@@ -73,7 +73,8 @@ global.AudioContext = function () {
   this.createGain = () => ({ gain: { value: 1 }, connect() {} });
   if (global.workletOn) { this.audioWorklet = { addModule: async () => {} }; }
   this.createAnalyser = () => ({ fftSize: 2048, frequencyBinCount: 1024, smoothingTimeConstant: 0,
-    getFloatTimeDomainData(a) { a.fill(mic.amp); },
+    // s mic.f0 hlas (pílovitý priebeh s danou výškou), inak stály signál
+    getFloatTimeDomainData(a) { if (mic.f0) for (let i = 0; i < a.length; i++) a[i] = mic.amp * 2 * ((i * mic.f0 / 48000) % 1 - 0.5); else a.fill(mic.amp); },
     getFloatFrequencyData(a) { a.fill(-120); a[mic.low ? 9 : 60] = -20; } });
 };
 global.window.AudioContext = global.AudioContext;
@@ -150,10 +151,22 @@ function evening(coffee) {
   if (coffee) click({ chip: 'coffee' });
   click({ act: 'saveEvening' });
 }
+// Ranný check-in: kvalita, dĺžka spánku (možnosť bez časov, null = Ďalej s časmi), zaspávanie (možnosť alebo presne
+// v minútach), prebudenia, bdenie v noci (len ak boli prebudenia), skoré prebudenie a energia.
+function answers(q, dur, lat, wakes, en, o) {
+  o = o || {};
+  click({ ans: String(q) });
+  if (dur === null) click({ act: 'ciNext' }); else click({ ans: String(dur) });
+  if ([5, 10, 15, 20, 30, 45, 60, 90].includes(lat)) click({ ans: String(lat) }); else { type('ci-num', String(lat)); click({ act: 'ciNext' }); }
+  click({ ans: String(wakes) });
+  if (wakes) click({ ans: String(o.waso || 10) });
+  click({ ans: String(o.early || 0) });
+  click({ ans: String(en) });
+}
 function morning(lat) {
   hour = 8;
   click({ act: 'checkin' });
-  [4, 7.5, lat, 0, 4].forEach(v => click({ ans: String(v) }));
+  answers(4, 7.5, lat, 0, 4);
   assert.ok(sheet().includes('stopa je v spise'), 'check-in sa nedokončil');
   click({ act: 'close' });
 }
@@ -161,7 +174,7 @@ function morning(lat) {
 t('prvý check-in bez večerného záznamu sa pýta na včerajšok', () => {
   hour = 8;
   click({ act: 'checkin' });
-  [3, 6.5, 22, 1, 3].forEach(v => click({ ans: String(v) }));
+  answers(3, 6.5, 22, 1, 3);
   assert.ok(sheet().includes('Čo platilo včera?'));
   click({ act: 'ciFactorsDone' });
   assert.ok(sheet().includes('stopa je v spise'));
@@ -304,7 +317,7 @@ async function asyncTests() {
   await at('ranný check-in ukáže zvuk noci a Záznam zoznam nocí', async () => {
     fakeNow = new RealDate(2026, 11, 2, 7, 30, 0).getTime();
     click({ act: 'checkin' });
-    [4, 7.5, 10, 0, 4].forEach(v => click({ ans: String(v) }));
+    answers(4, 7.5, 10, 0, 4);
     if (sheet().includes('Čo platilo včera?')) click({ act: 'ciFactorsDone' });
     assert.ok(sheet().includes('Zvuk v noci'), 'check-in neukazuje zvuk');
     click({ act: 'close' });
@@ -341,9 +354,9 @@ async function asyncTests() {
   await at('nastavenia citlivosti a ukážok', async () => {
     click({ act: 'settings' });
     assert.ok(sheet().includes('Nočný záznam zvuku'));
-    assert.ok(sheet().includes('Ukážky chrápania') && sheet().includes('Ukážky hluku'));
+    assert.ok(sheet().includes('Ukážky chrápania') && sheet().includes('Ukážky hluku') && sheet().includes('Ukážky rozprávania zo spánku'));
     assert.ok(sheet().includes('id="set-clipn-snore"') && sheet().includes('inputmode="numeric"'));
-    click({ sens: 'high' }); type('set-clipn-snore', '2'); type('set-clips-snore', '5'); type('set-clipn-noise', '0');
+    click({ sens: 'high' }); type('set-clipn-snore', '2'); type('set-clips-snore', '5'); type('set-clipn-noise', '0'); type('set-clipn-talk', '0');
     // neplatné hodnoty sa neuložia a ukáže sa chyba
     type('set-clips-noise', 'abc');
     assert.strictEqual(els['#err-noise'].hidden, false); assert.ok(els['#err-noise'].textContent.includes('Dĺžka'));
@@ -461,7 +474,7 @@ async function asyncTests() {
     check('set-audio', true);
     assert.ok(sheet().includes('id="set-full" type="checkbox">'), 'celá noc má byť predvolene vypnutá');
     check('set-full', true);
-    type('set-clipn-snore', '2'); type('set-clipn-noise', '2');
+    type('set-clipn-snore', '2'); type('set-clipn-noise', '2'); type('set-clipn-talk', '0');
     click({ act: 'close' });
     const st = JSON.parse(store['sleepDetective.settings.v1']);
     assert.strictEqual(st.soundAudio, true); assert.strictEqual(st.soundFull, true);
@@ -784,18 +797,18 @@ async function asyncTests() {
   await at('doplnenie včerajšieho rána a oprava dnešného', async () => {
     setData({});
     fakeNow = day(10, 8);
-    click({ act: 'checkin' }); [4, 7.5, 10, 0, 4].forEach(v => click({ ans: String(v) })); click({ act: 'ciFactorsDone' }); click({ act: 'close' });
+    click({ act: 'checkin' }); answers(4, 7.5, 10, 0, 4); click({ act: 'ciFactorsDone' }); click({ act: 'close' });
     click({ tab: 'log' }); click({ mode: 'morning' });
     assert.ok(view().includes('Doplniť včerajšie ráno'), 'chýba doplnenie včerajška');
     assert.ok(view().includes('Opraviť dnešný záznam'));
     click({ act: 'checkinFor', date: iso2(9) });
     assert.ok(sheet().includes('ráno 9. 1.'), 'otázka neukazuje dátum doplňovaného rána');
-    [2, 5.5, 45, 2, 2].forEach(v => click({ ans: String(v) })); click({ act: 'ciFactorsDone' });
+    answers(2, 5.5, 45, 2, 2); click({ act: 'ciFactorsDone' });
     assert.ok(sheet().includes('Zapísané · 9. 1.'));
     click({ act: 'close' });
     assert.deepStrictEqual(data().nights.map(n => n.date), [iso2(9), iso2(10)], 'noci nie sú zoradené');
     click({ act: 'checkinFor', date: iso2(10) });
-    [5, 8.5, 10, 0, 5].forEach(v => click({ ans: String(v) }));
+    answers(5, 8.5, 10, 0, 5);
     assert.ok(sheet().includes('Opravené'));
     click({ act: 'close' });
     assert.strictEqual(data().nights.length, 2);
@@ -897,7 +910,7 @@ async function asyncTests() {
     click({ tab: 'exp' });
     assert.ok(view().includes('class="day broke"'), 'zabudnutý večer nie je porušenie pravidla');
     fakeNow = day(23, 8);
-    click({ act: 'checkin' }); [4, 7.5, 10, 0, 4].forEach(x => click({ ans: String(x) }));
+    click({ act: 'checkin' }); answers(4, 7.5, 10, 0, 4);
     assert.ok(sheet().includes('naozaj ti pomáha spať'), 'chýba verdikt spojenca: ' + sheet());
     click({ act: 'close' });
     const D3 = data();
@@ -941,7 +954,8 @@ async function asyncTests() {
     click({ act: 'nightDetail', date: iso2(9) });
     const s = sheet();
     assert.ok(s.includes('Ráno 9. 1.') && s.includes('Ranné odpovede') && s.includes('Večer pred tým (8. 1.)'), 'detail noci: nadpisy');
-    assert.ok(s.includes('Ako sa ti spalo?') && s.includes('4 – Dobre'), 'detail noci: kvalita');
+    assert.ok(s.includes('Kvalita spánku') && s.includes('4 – Dobre'), 'detail noci: kvalita');
+    assert.ok(s.includes('≈ 22 min') && s.includes('≈ 7:30 h') && !s.includes('Bdenie v noci'), 'detail noci: starší záznam má byť označený ako odhad');
     assert.ok(s.includes('Káva po 14:00') && s.includes('Pohyb vonku cez deň'), 'detail noci: faktory večera');
     assert.ok(s.includes('Zvuk v noci') && s.includes('12'), 'detail noci: zvuk');
     assert.ok(!s.includes('Zvuková stopa →') && !s.includes('data-act="soundReport"'), 'detail noci: zvuková stopa má byť priamo v detaile, nie za odkazom');
@@ -961,8 +975,11 @@ async function asyncTests() {
     setData({ sounds: { [iso2(10)]: { rec: day(9, 23), start: day(9, 23), end: day(10, 6, 45), snoreMin: 0, noise: 2, partial: false, clips: [], segs: [], timeline: [] } } });
     fakeNow = day(10, 8);
     click({ act: 'checkin' }); click({ ans: '4' });
-    assert.ok(sheet().includes('Nočný záznam bežal 7:45 h'), 'chýba info o dĺžke záznamu');
-    assert.ok(/opt sug" type="button" data-ans="7.5"/.test(sheet()), 'navrhnutá nie je možnosť 7 až 8 h');
+    assert.ok(sheet().includes('value="23:00"') && sheet().includes('value="06:45"') && sheet().includes('predvyplnené z nočného záznamu'), 'časy sa nepredvyplnili zo záznamu');
+    assert.ok(sheet().includes('V posteli 7:45 h') && sheet().includes('data-act="ciNext"') && !sheet().includes('data-ans="7.5"'), 's časmi sa nemá pýtať na dĺžku spánku');
+    // bez časov: návrh dĺžky spánku z dĺžky záznamu
+    type('ci-bed', ''); type('ci-up', '');
+    assert.ok(els['#ci-sug'].innerHTML.includes('Nočný záznam bežal 7:45 h') && /opt sug" type="button" data-ans="7.5"/.test(els['#ci-sug'].innerHTML), 'navrhnutá nie je možnosť 7 až 8 h');
     click({ act: 'close' });
   });
 
@@ -1021,8 +1038,8 @@ async function asyncTests() {
     assert.deepStrictEqual([...bytes.slice(0, 3)], [0xef, 0xbb, 0xbf], 'CSV bez BOM (Excel zle zobrazí diakritiku)');
     const lines = (await blobs[0].text()).trim().split(/\r\n/);
     assert.ok(lines[0].startsWith('Ráno;Kvalita'));
-    assert.ok(lines.includes('2027-01-06;3;6,5;;;22;1;3;Káva po 14:00;;;'), 'riadok s faktorom: ' + lines.join(' | '));
-    assert.ok(lines.includes('2027-01-07;3;6,5;;;22;1;3;;12;3;'), 'riadok so zvukom');
+    assert.ok(lines.includes('2027-01-06;3;6,5;;;;;;22;1;;;3;Káva po 14:00;;;;;;'), 'riadok s faktorom: ' + lines.join(' | '));
+    assert.ok(lines.includes('2027-01-07;3;6,5;;;;;;22;1;;;3;;;;12;3;0;'), 'riadok so zvukom');
     click({ act: 'close' });
   });
 
@@ -1043,32 +1060,58 @@ async function asyncTests() {
   });
 
   await at('pravidelnosť: čas uloženia a vstávania v rannom zázname, karta v spise, CSV, prehľad a podvrhnuté časy', async () => {
-    ['ci-bed', 'ci-up', 'err-ci', 'ci-sug'].forEach(id => { els['#' + id] = Object.assign(el(id), { id, value: '' }); });
     // časy sa predvyplnia z nočného záznamu a ich zmena prepočíta návrh dĺžky spánku
     setData({ sounds: { [iso2(10)]: { rec: day(9, 23), start: day(9, 23), end: day(10, 6, 45), snoreMin: 0, noise: 2, partial: false, clips: [], segs: [], timeline: [] } } });
     fakeNow = day(10, 8);
     click({ act: 'checkin' }); click({ ans: '4' });
     assert.ok(sheet().includes('id="ci-bed"') && sheet().includes('value="23:00"') && sheet().includes('value="06:45"'), 'časy sa nepredvyplnili zo záznamu');
-    assert.ok(sheet().includes('Nočný záznam bežal 7:45 h'), 'bez zmeny časov má platiť návrh zo záznamu');
+    assert.ok(sheet().includes('id="ci-off"') && sheet().includes('id="ci-wake"'), 'chýba zhasnuté alebo posledné prebudenie');
     type('ci-bed', '22.15');
-    assert.ok(els['#ci-sug'].innerHTML.includes('Od uloženia po vstávanie je 8:30 h') && /opt sug" type="button" data-ans="8.5"/.test(els['#ci-sug'].innerHTML), 'návrh sa neprepočítal z časov');
+    assert.ok(els['#ci-sug'].innerHTML.includes('V posteli 8:30 h'), 'čas v posteli sa neprepočítal');
     type('ci-up', '7:9x');
     assert.ok(!els['#err-ci'].hidden && els['#err-ci'].textContent.includes('HH:MM'), 'chybný čas nehlási chybu');
     type('ci-up', '6:45');
     assert.ok(els['#err-ci'].hidden, 'chyba ostala po oprave');
-    [7.5, 10, 0, 4].forEach(v => click({ ans: String(v) }));
+    // časy musia ísť po sebe: zhasnuté po poslednom prebudení je chyba a Ďalej nepustí
+    type('ci-off', '23:00'); type('ci-wake', '22:50');
+    assert.ok(!els['#err-ci'].hidden && els['#err-ci'].textContent.includes('po sebe'), 'nezmyselné poradie časov nehlási chybu');
+    click({ act: 'ciNext' });
+    assert.ok(sheet().includes('id="ci-bed"'), 'Ďalej pustilo chybné časy');
+    type('ci-wake', '06:15');
+    assert.ok(els['#err-ci'].hidden && els['#ci-sug'].innerHTML.includes('data-act="ciNext"'), 'po oprave poradia ostala chyba');
+    click({ act: 'ciNext' });
+    // zaspávanie presne v minútach (neplatné číslo sa neprijme), 2 prebudenia, 25 min hore, o pol hodiny skôr
+    assert.ok(sheet().includes('Ako dlho ti trvalo zaspať?') && sheet().includes('id="ci-num"'), 'chýba zaspávanie v minútach');
+    type('ci-num', '9999'); click({ act: 'ciNext' });
+    assert.ok(!els['#err-num'].hidden && sheet().includes('Ako dlho ti trvalo zaspať?'), 'neplatné minúty prešli');
+    type('ci-num', '25'); click({ act: 'ciNext' });
+    click({ ans: '2' });
+    assert.ok(sheet().includes('Koľko minút si bol v noci spolu hore?'), 'chýba bdenie v noci');
+    type('ci-num', '25'); click({ act: 'ciNext' });
+    assert.ok(sheet().includes('Zobudil si sa skôr, ako si chcel?'), 'chýba skoré prebudenie');
+    click({ ans: '30' }); click({ ans: '4' });
     if (sheet().includes('data-act="ciFactorsDone"')) click({ act: 'ciFactorsDone' });
     let n = data().nights.find(x => x.date === iso2(10));
-    assert.strictEqual(n.bed, '22:15'); assert.strictEqual(n.up, '06:45');
+    assert.deepStrictEqual([n.bed, n.off, n.wake, n.up, n.latency, n.wakes, n.waso, n.early, n.v], ['22:15', '23:00', '06:15', '06:45', 25, 2, 25, 30, 2]);
+    // spánok = od zhasnutia (23:00) po posledné prebudenie (6:15) mínus zaspávanie a bdenie = 7:15 − 50 min = 6:25 h
+    assert.strictEqual(Math.round(n.duration * 60), 385, 'dĺžka spánku sa nevypočítala z časov: ' + n.duration);
     click({ act: 'close' });
-    // bez záznamu a bez zadaných časov sa nič neuloží
+    click({ tab: 'log' }); click({ mode: 'morning' });
+    click({ act: 'nightDetail', date: iso2(10) });
+    assert.ok(sheet().includes('Zhasnuté</span><b>23:00') && sheet().includes('Posledné prebudenie</span><b>06:15') && sheet().includes('Čas v posteli</span><b>8:30 h') &&
+      sheet().includes('Spánok</span><b>6:25 h') && sheet().includes('Podiel spánku z času v posteli</span><b>75 %') && sheet().includes('Bdenie v noci</span><b>25 min') && sheet().includes('o 30 min skôr'), 'detail noci nemá údaje spánkového denníka');
+    assert.ok(!sheet().includes('≈'), 'presný záznam je označený ako odhad');
+    click({ act: 'close' });
+    // bez záznamu a bez zadaných časov sa nič neuloží a dĺžka spánku sa len odhadne
     fakeNow = day(11, 8);
     click({ act: 'checkin' }); click({ ans: '3' });
-    assert.ok(sheet().includes('value=""') && !sheet().includes('Od uloženia'), 'prázdne časy alebo návrh bez údajov');
-    [6.5, 10, 0, 3].forEach(v => click({ ans: String(v) }));
+    assert.ok(sheet().includes('value=""') && sheet().includes('Nepamätáš si časy') && !sheet().includes('data-act="ciNext"'), 'prázdne časy alebo Ďalej bez časov');
+    click({ ans: '6.5' }); click({ ans: '10' }); click({ ans: '0' });
+    assert.ok(sheet().includes('Zobudil si sa skôr'), 'bez prebudení sa nemá pýtať na bdenie v noci');
+    click({ ans: '0' }); click({ ans: '3' });
     if (sheet().includes('data-act="ciFactorsDone"')) click({ act: 'ciFactorsDone' });
     n = data().nights.find(x => x.date === iso2(11));
-    assert.ok(!('bed' in n) && !('up' in n), 'uložili sa prázdne časy');
+    assert.ok(!('bed' in n) && !('up' in n) && n.duration === 6.5 && n.waso === 0 && n.early === 0, 'uložili sa prázdne časy');
     click({ act: 'close' });
 
     // karta v spise len z ranných časov (bez nahrávania): cez týždeň 23:00–6:30, cez víkend 1:00–9:30
@@ -1087,14 +1130,14 @@ async function asyncTests() {
     assert.ok(!v.includes('začiatok a koniec nočného záznamu'), 'poznámka o zázname pri nociach bez záznamu');
     assert.ok(!v.includes('<b>') || !/<title>[^<]*<b>/.test(v), 'podvrhnutý čas sa dostal do stránky');
     click({ act: 'nightDetail', date: iso2(6) });
-    assert.ok(sheet().includes('Do postele – vstávanie') && sheet().includes('23:00 – 06:30'), 'detail noci nemá časy');
+    assert.ok(sheet().includes('Do postele</span><b>23:00') && sheet().includes('Vstávanie</span><b>06:30') && sheet().includes('Čas v posteli</span><b>7:30 h'), 'detail noci nemá časy');
     click({ act: 'close' });
     click({ act: 'report' });
     assert.ok(sheet().includes('Do postele (priemer)') && sheet().includes('Pravidelnosť') && sheet().includes('víkendový posun +'), 'prehľad pre lekára nemá pravidelnosť');
     click({ act: 'close' });
     blobs = [];
     click({ act: 'settings' }); click({ act: 'exportCsv' }); await settle();
-    assert.ok((await blobs[blobs.length - 1].text()).includes(iso2(6) + ';3;7,5;23:00;06:30;10'), 'CSV nemá časy');
+    assert.ok((await blobs[blobs.length - 1].text()).includes(iso2(6) + ';3;7,5;23:00;;;06:30;7,5;10'), 'CSV nemá časy');
     click({ act: 'close' });
   });
 
@@ -1130,6 +1173,56 @@ async function asyncTests() {
     click({ act: 'close' });
   });
 
+  await at('spánkový denník: liek na spanie, dĺžka šlofíka, 14-dňová mriežka v prehľade a podvrhnuté údaje', async () => {
+    setData({});
+    fakeNow = day(14, 21);
+    click({ tab: 'log' }); click({ mode: 'evening' });
+    assert.ok(view().includes('Liek alebo prípravok na spanie') && !view().includes('Ako dlho trval šlofík?'), 'večer: chýba liek alebo sa ukazuje dĺžka šlofíka bez šlofíka');
+    click({ aid: '1' });
+    click({ chip: 'nap' });
+    assert.ok(view().includes('Ako dlho trval šlofík?') && view().includes('Do 30 minút'), 'po zaškrtnutí šlofíka chýba jeho dĺžka');
+    click({ nap: '45' }); click({ nap: '999' });   // neznáma dĺžka sa ignoruje
+    click({ act: 'saveEvening' });
+    let ev = data().evenings[iso2(14)];
+    assert.ok(ev.aid === true && ev.napMin === 45 && ev.f.nap === true && !('aid' in ev.f), 'liek alebo šlofík sa neuložil: ' + JSON.stringify(ev));
+    click({ chip: 'nap' });
+    assert.ok(!('napMin' in data().evenings[iso2(14)]), 'bez šlofíka ostala jeho dĺžka');
+    click({ chip: 'nap' }); click({ nap: '20' }); click({ act: 'saveEvening' });
+    // liek sa nevyhodnocuje ako faktor ani z neho nevznikne experiment (appka neradí vynechať liek)
+    assert.ok(!view().includes('data-chip="aid"') && !view().includes('data-chip="sleepAid"'), 'liek je medzi faktormi');
+    // ráno s časmi
+    fakeNow = day(15, 8);
+    click({ act: 'checkin' }); click({ ans: '4' });
+    type('ci-bed', '23:00'); type('ci-up', '07:00'); click({ act: 'ciNext' });
+    click({ ans: '15' }); click({ ans: '0' }); click({ ans: '0' }); click({ ans: '4' });
+    assert.ok(sheet().includes('7:45'), 'súhrn nemá vypočítaný spánok: ' + sheet().slice(0, 600));
+    click({ act: 'close' });
+    click({ tab: 'log' }); click({ mode: 'morning' });
+    assert.ok(view().includes('aria-label="Liek alebo prípravok na spanie">💊'), 'v zozname nocí chýba liek');
+    click({ act: 'nightDetail', date: iso2(15) });
+    assert.ok(sheet().includes('Liek alebo prípravok na spanie') && sheet().includes('Šlofík do 30 minút'), 'detail noci nemá liek alebo šlofík');
+    click({ act: 'close' });
+    // prehľad pre lekára: mriežka 14 dní, nové riadky, liek a šlofík
+    click({ act: 'report' });
+    let r = sheet();
+    assert.ok(r.includes('Spánkový denník – posledných 14 dní') && r.includes('<svg class="dgrid"') && r.includes('class="g-bed"') && r.includes('class="g-sleep"'), 'prehľad nemá mriežku spánkového denníka');
+    assert.ok(r.includes('Čas v posteli (priemer)') && r.includes('Bdenie v noci (priemer)') && r.includes('Rána so skorším prebudením') && r.includes('0 z 1'), 'prehľad nemá údaje denníka');
+    assert.ok(r.includes('Liek alebo prípravok na spanie: 1×') && r.includes('Šlofík trval priemerne 20 min') && r.includes('23:00–07:00') && r.includes('15. 1. 💊'), 'prehľad nemá liek, šlofík alebo časy');
+    assert.ok(r.includes('Podiel spánku z času v posteli (priemer)') && r.includes('97 %') && !/pod 85|nespavos|insomn/i.test(r), 'podiel spánku: chýba alebo sa hodnotí');
+    click({ act: 'close' });
+    // podvrhnuté údaje v úložisku alebo zálohe: neznáme hodnoty preč, starý záznam je odhad
+    setData({ nights: [{ date: iso2(15), quality: 4, duration: 7.5, latency: 15, wakes: 0, energy: 4, bed: '23:00', up: '07:00', off: '<b>', wake: '25:00', waso: -5, early: 'x', v: 3 }],
+      evenings: { [iso2(14)]: { f: { nap: true }, saved: true, aid: 'áno', napMin: 999 } } });
+    fakeNow = day(15, 9);
+    click({ tab: 'log' }); click({ mode: 'morning' });
+    assert.ok(!view().includes('💊'), 'podvrhnutý liek sa ukazuje');
+    click({ act: 'nightDetail', date: iso2(15) });
+    r = sheet();
+    assert.ok(!r.includes('Zhasnuté') && !r.includes('Posledné prebudenie') && !r.includes('Skoré prebudenie') && !r.includes('Šlofík do') && !r.includes('Liek alebo'), 'podvrhnuté údaje denníka prešli');
+    assert.ok(r.includes('≈ 7:30 h') && !r.includes('Podiel spánku'), 'neplatná značka presného záznamu prešla');
+    click({ act: 'close' });
+  });
+
   await at('výška a hmotnosť: optimálna hmotnosť, hodnotenie a odporúčania', async () => {
     const field = (id, value) => listeners.change({ target: { id, value, setAttribute() {} } });
     const sounds = {};
@@ -1146,26 +1239,26 @@ async function asyncTests() {
     field('set-weight', '95,5');
     assert.deepStrictEqual(data().body, { height: 180, weights: [{ date: iso2(10), kg: 95.5 }], birthYear: null, sex: null });
     click({ act: 'settings' });
-    assert.ok(sheet().includes('BMI 29,5 – nadváha. Optimálna hmotnosť pre výšku 180 cm je 60–81 kg, teraz máš o 14,8 kg viac.'), 'zlý výpočet: ' + sheet().match(/BMI[^<]*/));
+    assert.ok(sheet().includes('BMI 29,5. Optimálna hmotnosť pre výšku 180 cm je 60–81 kg, teraz máš o 14,8 kg viac.'), 'zlý výpočet: ' + sheet().match(/BMI[^<]*/));
     click({ act: 'close' });
     click({ tab: 'case' });
     assert.ok(view().includes('Hmotnosť a spánok') && view().includes('Chrápeš pravidelne (4 noci'), 'chýba hodnotenie chrápania pri nadváhe');
     assert.ok(view().includes('(5–10 kg)'), 'chýba odporúčaný úbytok');
     assert.ok(view().includes('môže pomôcť aj jej zníženie'), 'karta chrápania nespomína hmotnosť');
     assert.ok(!view().includes('Ukáž mu Prehľad'), 'pri BMI pod 30 netreba posielať k lekárovi');
-    // ďalší deň vyššia hmotnosť: obezita + chrápanie = odporúčanie lekára, história hmotnosti
+    // ďalší deň vyššia hmotnosť (BMI nad 30): bez kategórie, história hmotnosti
     fakeNow = day(11, 9);
     click({ act: 'settings' }); field('set-weight', '100'); click({ act: 'close' });
     assert.strictEqual(data().body.weights.length, 2);
     click({ tab: 'case' });
-    assert.ok(view().includes('obezita') && !view().includes('apnoe ('), 'appka nesmie hodnotiť riziko apnoe (MDR)');
+    assert.ok(view().includes('BMI 30,9. Optimálna') && !/obezita|nadváha|podváh/.test(view()) && !view().includes('apnoe ('), 'appka nesmie BMI zaraďovať do kategórie ani hodnotiť riziko apnoe (MDR): ' + view().match(/BMI 30[^<]*/));
     click({ act: 'report' });
     assert.ok(sheet().includes('Optimálna hmotnosť (BMI 18,5–24,9)') && sheet().includes('+4,5 kg'), 'prehľad pre lekára bez hmotnosti');
     assert.ok(/<th>BMI<\/th><td>30,9<\/td>/.test(sheet()) && !/\((obezita|nadváha)\)/.test(sheet()), 'prehľad pre lekára nesmie BMI zaraďovať do kategórie (MDR): ' + sheet().match(/BMI<.{0,40}/));
     click({ act: 'close' });
     blobs = [];
     click({ act: 'exportCsv' });
-    assert.ok((await blobs[0].text()).includes('2027-01-11;;;;;;;;;;;100'), 'CSV bez hmotnosti');
+    assert.ok((await blobs[0].text()).includes('2027-01-11' + ';'.repeat(19) + '100'), 'CSV bez hmotnosti');
     click({ act: 'settings' }); click({ act: 'privacy' });
     assert.ok(sheet().includes('výška, vývoj hmotnosti, rok narodenia a pohlavie'));
     click({ act: 'settings' }); click({ act: 'askDelBody' }); click({ act: 'modalOk' });
@@ -1209,7 +1302,7 @@ async function asyncTests() {
     // žena 72 rokov: vyššie rozmedzie BMI 22–27, cieľ nikdy pod rozmedzím
     setData({ sounds: {}, body: { height: 165, weights: [{ date: iso2(9), kg: 58 }], birthYear: 1955, sex: 'f' } });
     click({ tab: 'case' });
-    assert.ok(view().includes('BMI 21,3 – nízka hmotnosť. Optimálna hmotnosť pre výšku 165 cm (žena, 72 r.) je 60–74 kg, teraz máš o 1,9 kg menej. Orientačný cieľ: 60 kg.'), view().match(/BMI 21[^<]*/));
+    assert.ok(view().includes('BMI 21,3. Optimálna hmotnosť pre výšku 165 cm (žena, 72 r.) je 60–74 kg, teraz máš o 1,9 kg menej. Orientačný cieľ: 60 kg.'), view().match(/BMI 21[^<]*/));
     assert.ok(view().includes('BMI 22–27') && view().includes('V tvojom veku je hmotnosť pod BMI 22'));
     click({ act: 'settings' }); click({ sex: '' });
     assert.strictEqual(data().body.sex, null, 'Neuvádzam nezmazalo pohlavie');
@@ -1218,6 +1311,13 @@ async function asyncTests() {
     setData({ body: { height: 165, weights: [{ date: iso2(9), kg: 70 }], birthYear: 2012, sex: 'f' } });
     click({ tab: 'case' });
     assert.ok(view().includes('rastových grafov') && !view().includes('nadváha'), 'u mladistvých sa nemá hodnotiť podľa BMI dospelých');
+    // žena 56 rokov, nízka hmotnosť, pravidelné chrápanie: bez kategórie „podváha“ a bez zmienky o apnoe (MDR)
+    setData({ sounds, body: { height: 170, weights: [{ date: iso2(9), kg: 50 }], birthYear: 1971, sex: 'f' } });
+    click({ tab: 'case' });
+    const wv = view().slice(view().indexOf('Hmotnosť a spánok')), wcard = wv.slice(0, (wv.indexOf('<div class="card"') + 1 || wv.length + 1) - 1);
+    assert.ok(wcard.includes('BMI 17,3. Optimálna') && wcard.includes('Hmotnosť máš pod optimálnym rozmedzím'), 'chýba tip pri nízkej hmotnosti: ' + wcard.slice(0, 600));
+    assert.ok(wcard.includes('U žien po 50 sa chrápanie objavuje častejšie'), 'chýba tip pre ženy po 50');
+    assert.ok(!/podváh|nadváh|obezit|apnoe/.test(wcard), 'karta hmotnosti nesmie zaraďovať do kategórie ani spomínať apnoe: ' + wcard.slice(0, 800));
   });
 
   await at('záloha ZIP: stiahne aj nahrávky a obnoví ich; staršia záloha .json ide ďalej', async () => {
@@ -1509,13 +1609,108 @@ async function asyncTests() {
     delete window.Capacitor;
   });
 
+  await at('rozprávanie zo spánku: rozpozná sa z hlasu, uloží sa ukážka, zvuková stopa, spis, prehľad, CSV a podvrhnuté údaje', async () => {
+    // čistá webová appka (predchádzajúce scenáre mohli nechať načítanú natívnu)
+    delete window.Capacitor;
+    setData({});
+    new Function(script)();
+    await settle();
+    global.MediaRecorder = window.MediaRecorder = FakeMR;
+    click({ act: 'settings' });
+    assert.ok(sheet().includes('Ukážky rozprávania zo spánku') && /id="set-clipn-talk"[^>]*value="4"/.test(sheet()), 'predvolene 4 ukážky rozprávania');
+    type('set-clipn-snore', '0'); type('set-clipn-noise', '0'); type('set-clipn-talk', '2'); type('set-clips-talk', '15');
+    type('set-clips-talk', '0');
+    assert.strictEqual(els['#err-talk'].hidden, false, 'neplatná dĺžka ukážky rozprávania bez chyby');
+    type('set-clips-talk', '15');
+    assert.strictEqual(els['#err-talk'].hidden, true);
+    const st = JSON.parse(store['sleepDetective.settings.v1']);
+    assert.deepStrictEqual([st.clipTalkN, st.clipTalkSec], [2, 15]);
+    click({ act: 'close' });
+    // noc: ticho, veta (4 slová s melódiou hlasu), ticho, ďalšia veta, stály hukot (nie je reč)
+    fakeNow = new RealDate(2027, 0, 19, 23, 0, 0).getTime();
+    recorded.length = 0;
+    click({ tab: 'today' });
+    click({ act: 'startNight' }); await flush(); await flush();
+    for (let i = 0; i < 9000; i++) {
+      fakeNow += 100;
+      const sec = i / 10, w = sec % 2.5;
+      const talking = ((sec >= 120 && sec < 130) || (sec >= 600 && sec < 607.5)) && w < 2;
+      const hum = sec >= 800 && sec < 804;
+      mic.amp = talking || hum ? 0.03 : 0.001; mic.low = hum;
+      mic.f0 = talking ? 120 + 35 * Math.sin(sec * 3) : hum ? 100 : 0;
+      tickAll();
+      if (i % 50 === 0) await flush();
+      if (i === 1400) assert.strictEqual(String(els['#n-talk'].textContent), '1', 'nočná obrazovka neukazuje rozprávanie: ' + els['#n-talk'].textContent);
+    }
+    mic.f0 = 0; mic.amp = 0.001; mic.low = false;
+    click({ act: 'askStopNight' }); click({ act: 'modalOk' });
+    for (let i = 0; i < 5; i++) await flush();
+    click({ act: 'close' });
+    const key = '2027-01-20', s = data().sounds[key];
+    assert.ok(s, 'noc sa neuložila');
+    assert.strictEqual(s.talk, 2, 'epizódy rozprávania: ' + s.talk);
+    assert.ok(s.talkSec >= 12 && s.talkSec <= 18, 'sekundy reči: ' + s.talkSec);
+    assert.strictEqual(s.snoreMin, 0);
+    assert.ok(s.noise >= 1, 'hukot má byť hluk: ' + s.noise);
+    assert.ok(s.timeline.some(b => b.talk > 0), 'časová os bez reči');
+    assert.strictEqual(s.clips.length, 2, 'ukážky: ' + JSON.stringify(s.clips));
+    assert.ok(s.clips.every(c => c.kind === 'talk'), 'ukážky nie sú označené ako rozprávanie');
+    assert.ok(recorded.length >= 2 && recorded.every(ms => ms <= 15100), 'dĺžky ukážok ' + recorded.join(','));
+    // dnes a zvuková stopa noci
+    fakeNow = new RealDate(2027, 0, 20, 8, 0, 0).getTime();
+    click({ tab: 'today' });
+    assert.ok(view().includes('2 epizódy rozprávania'), 'dnešná karta zvuku bez rozprávania');
+    click({ act: 'soundReport', key }); await flush();
+    assert.ok(sheet().includes('Rozprávanie zo spánku: 2 epizódy rozprávania, spolu asi'), 'zvuková stopa bez rozprávania');
+    assert.ok(sheet().includes('class="t-mid">rozprávanie</span>') && sheet().includes('b-talk'), 'ukážka alebo graf bez rozprávania');
+    assert.ok(sheet().includes('nerozlíši, kto hovorí'), 'chýba upozornenie, že appka nerozlíši hovoriaceho');
+    click({ act: 'close' });
+    // spis: noci so zvukom za 30 dní, posledné noci s rozprávaním ako odkazy na zvukovú stopu
+    const tl = n => Array.from({ length: n }, () => ({ peak: 5, snore: 0, noise: 1, talk: 0 }));
+    const snd = (d, talk) => ({ rec: day(d - 1, 23), start: day(d - 1, 23), end: day(d, 7), snoreMin: 3, noise: 4, talk, talkSec: talk * 6, timeline: tl(96), partial: false, clips: [] });
+    setData({ sounds: { [iso2(7)]: snd(7, 0), [iso2(8)]: snd(8, 2), [iso2(9)]: snd(9, 1),
+      // podvrhnuté údaje (napr. zo zálohy)
+      [iso2(10)]: Object.assign(snd(10, 0), { talk: '<img src=x onerror=alert(1)>', talkSec: -5, timeline: [{ peak: 1, snore: 0, noise: 0, talk: 'zle' }], clips: [{ id: 'clip-1', t: day(10, 2), kind: '<b>x</b>', peak: 3 }] }) } });
+    fakeNow = day(10, 9);
+    click({ tab: 'case' });
+    assert.ok(view().includes('Rozprávanie zo spánku · 4 noci so zvukom'), 'chýba karta rozprávania v spise');
+    assert.ok(view().includes('Appka zachytila rozprávanie v 2 z 4 nocí, spolu 3 epizódy rozprávania.'), view().match(/Appka zachytila[^<]*/));
+    assert.ok(view().includes('data-act="soundReport" data-key="' + iso2(9) + '"'), 'chýba odkaz na noc s rozprávaním');
+    assert.ok(!/<img|onerror/.test(view()), 'podvrhnutý text v spise');
+    click({ act: 'soundReport', key: iso2(10) }); await flush();
+    assert.ok(sheet().includes('class="muted">hluk</span>') && !sheet().includes('<b>x'), 'neznámy druh ukážky');
+    assert.ok(!sheet().includes('Rozprávanie zo spánku:') && !sheet().includes('b-talk') && !/onerror|-5 s|zle/.test(sheet()), 'podvrhnuté údaje o rozprávaní sa zobrazili');
+    click({ act: 'close' });
+    // prehľad pre lekára a CSV
+    click({ act: 'report' });
+    assert.ok(/Nocí s rozprávaním zo spánku<\/th><td>2</.test(sheet()) && /Epizód rozprávania spolu<\/th><td>3</.test(sheet()), 'prehľad bez rozprávania: ' + (sheet().match(/rozpráv[^<]*<\/th><td>[^<]*/g) || []).join(' | '));
+    assert.ok(sheet().includes('<th>Reč</th>'), 'tabuľka po nociach bez stĺpca reči');
+    click({ act: 'close' });
+    blobs = [];
+    const realURL = URL.createObjectURL;
+    URL.createObjectURL = b => { blobs.push(b); return 'blob:x'; };
+    click({ act: 'exportCsv' }); await flush();
+    URL.createObjectURL = realURL;
+    const lines = (await blobs[0].text()).trim().split(/\r\n/);
+    assert.ok(lines[0].includes(';Zvuky (počet);Rozprávanie (epizódy);Hmotnosť (kg)'), 'hlavička CSV');
+    assert.ok(lines.some(l => l.startsWith(iso2(8)) && l.endsWith(';3;4;2;')), 'riadok CSV s rozprávaním: ' + lines.filter(l => l.startsWith(iso2(8))));
+    click({ act: 'close' });
+    // ochrana súkromia spomína rozprávanie
+    click({ act: 'settings' }); click({ act: 'privacy' });
+    assert.ok(sheet().includes('epizódy rozprávania zo spánku'), 'súkromie nespomína rozprávanie');
+    click({ act: 'close' });
+  });
+
   await at('natívny Android: mikrofón počúva služba (nie WebView), snímky po dávkach, ukážky a celá noc z AAC, obnova po páde WebView', async () => {
     // HyperOS ukončí proces WebView, ktorý pri zhasnutej obrazovke minie > 2 % procesora – mikrofón preto číta služba
     const S = window.SleepSound, N = 2048, td = new Float32Array(N), fd = new Float32Array(N / 2);
     const snap = (amp, low) => { const hz = low ? 150 : 2500; for (let i = 0; i < N; i++) td[i] = amp * 1.41 * Math.sin(2 * Math.PI * hz * i / 48000); S.spectrumDb(td, fd); return [S.levelDb(td), S.lowRatio(fd, 48000, N)]; };
     const QUIET = snap(0.001, false), SNORE = snap(0.02, true);
-    const ticks = { t: [], db: [], low: [] };
-    const hear = (sec, snoring) => { for (let i = 0; i < sec * 10; i++) { fakeNow += 100; const v = snoring && (i / 10) % 4 < 1.2 ? SNORE : QUIET; ticks.t.push(fakeNow); ticks.db.push(v[0]); ticks.low.push(v[1]); } };
+    const ticks = { t: [], db: [], low: [], f0: [] };
+    const hear = (sec, snoring) => { for (let i = 0; i < sec * 10; i++) { fakeNow += 100; const v = snoring && (i / 10) % 4 < 1.2 ? SNORE : QUIET; ticks.t.push(fakeNow); ticks.db.push(v[0]); ticks.low.push(v[1]); ticks.f0.push(0); } };
+    // reč: výšku hlasu počíta služba (f0 v Hz), slová po 2 s s krátkymi pauzami
+    const SPEAK = snap(0.02, false);
+    const speak = sec => { for (let i = 0; i < sec * 10; i++) { fakeNow += 100; const on = (i / 10) % 2.5 < 2, v = on ? SPEAK : QUIET; ticks.t.push(fakeNow); ticks.db.push(v[0]); ticks.low.push(v[1]); ticks.f0.push(on ? 120 + 30 * Math.sin(i / 3) : 0); } };
     // vyzdvihovanie snímok ide cez setTimeout (1–10 s): spúšťame ho ručne
     const realST = global.setTimeout, polls = [];
     global.setTimeout = window.setTimeout = (fn, ms) => ms >= 1000 && ms <= 10000 ? (polls.push(fn), -1) : realST(fn, ms);
@@ -1532,14 +1727,14 @@ async function asyncTests() {
         stop: async () => { calls.push('stop'); cap = null; },
         addListener: () => {},
         status: async () => cap ? { capture: true, running: true, rec: cap.rec, full: cap.full } : { capture: false },
-        drain: async ({ from }) => { if (fgsFail) { const e = new Error('fgs'); e.code = 'fgs'; throw e; } if (!cap) throw new Error('none'); return { from, t: ticks.t.slice(from), db: ticks.db.slice(from), low: ticks.low.slice(from), sr: 48000, running: !err, error: err, screen: true, segs: segs.slice() }; },
+        drain: async ({ from }) => { if (fgsFail) { const e = new Error('fgs'); e.code = 'fgs'; throw e; } if (!cap) throw new Error('none'); return { from, t: ticks.t.slice(from), db: ticks.db.slice(from), low: ticks.low.slice(from), f0: ticks.f0.slice(from), sr: 48000, running: !err, error: err, screen: true, segs: segs.slice() }; },
         clip: async ({ from, to }) => { clipsAsked.push([from, to]); return { data: Buffer.from('m4a-ukazka').toString('base64'), mime: 'audio/mp4' }; },
         segment: async ({ t }) => { segs = segs.filter(g => g.t !== t); return { data: Buffer.from('m4a-cela-noc').toString('base64'), mime: 'audio/mp4' }; },
         finish: async () => { calls.push('finish'); }
       }
     } };
     try {
-      store['sleepDetective.settings.v1'] = JSON.stringify({ recNotice: true, powerAsked: true, soundAudio: true, soundFull: true, clipKbps: 32, clipSnoreN: 12 });
+      store['sleepDetective.settings.v1'] = JSON.stringify({ recNotice: true, powerAsked: true, soundAudio: true, soundFull: true, clipKbps: 32, clipSnoreN: 12, clipTalkN: 0 });
       new Function(script)();
       await settle();
       fakeNow = new RealDate(2027, 2, 1, 23, 0, 0).getTime();
@@ -1551,8 +1746,9 @@ async function asyncTests() {
       assert.strictEqual(els['#night'].hidden, false);
       assert.ok(!calls.includes('awake'), 'so službou sa obrazovka nemá držať zapnutá');
       const start = cap.rec;
-      hear(60, false); hear(300, true); hear(30, false);
+      hear(60, false); hear(300, true); hear(30, false); speak(10); hear(30, false);
       await runPolls();
+      assert.strictEqual(String(els['#n-talk'].textContent), '1', 'rozprávanie z výšky hlasu zo služby: ' + els['#n-talk'].textContent);
       assert.ok(Number(els['#n-snore'].textContent) >= 3, 'nočná obrazovka neukazuje chrápanie zo služby: ' + els['#n-snore'].textContent);
       assert.ok(clipsAsked.length >= 1 && clipsAsked.every(([a, b]) => b > a && b - a <= 11000), 'ukážky sa nevypýtali zo služby: ' + JSON.stringify(clipsAsked));
       const clipIds = [...idbStore.keys()].filter(k => k.startsWith('clip-') && idbStore.get(k).type === 'audio/mp4');
@@ -1580,6 +1776,7 @@ async function asyncTests() {
       const s = data().sounds[key];
       assert.ok(s && !s.partial && !s.interrupted && s.rec === start, 'noc sa neuložila ako jeden celý záznam');
       assert.ok(s.snoreMin >= 4, 'chrápanie pred aj po obnovení: ' + s.snoreMin);
+      assert.strictEqual(s.talk, 1, 'rozprávanie zo služby sa neuložilo: ' + s.talk);
       assert.ok(s.end - start >= 9 * 60000, 'záznam nepokrýva celú noc: ' + (s.end - start));
       const ids = s.clips.map(c => c.id);
       assert.ok(ids.length >= 1 && new Set(ids).size === ids.length, 'ukážky sa po obnovení zdvojili: ' + ids);
@@ -1593,7 +1790,7 @@ async function asyncTests() {
       assert.ok(els['#modal'].innerHTML.includes('mikrofón') || els['#modal'].innerHTML.includes('Mikrofón'), 'chýba hláška o mikrofóne');
       click({ act: 'modalOk' });
       // služba mikrofón neotvorila (drží ho iná appka): skúsi sa WebView, a keď ani to nejde, záznam sa zruší s hláškou
-      denyMic = false; err = 'busy'; ticks.t.length = ticks.db.length = ticks.low.length = 0;
+      denyMic = false; err = 'busy'; ticks.t.length = ticks.db.length = ticks.low.length = ticks.f0.length = 0;
       click({ act: 'startNight' }); await settle(); await runPolls();
       assert.strictEqual(gum, 1, 'pri chybe služby sa nepoužil mikrofón vo WebView');
       assert.strictEqual(els['#night'].hidden, true, 'záznam bez mikrofónu beží ďalej');
@@ -1736,7 +1933,7 @@ async function asyncTests() {
     assert.ok(!sheet().includes('class="opt'), 'otvoril sa check-in na budúci deň');
     click({ act: 'checkinFor', date: iso2(16) });
     assert.ok(sheet().includes('class="opt') && sheet().includes('16. 1.'), 'check-in na doplnený deň sa neotvoril');
-    ['4', '7', '15', '1', '3'].forEach(a => click({ ans: a }));
+    answers(4, 6.5, 15, 1, 3);
     if (sheet().includes('data-act="ciFactorsDone"')) click({ act: 'ciFactorsDone' });
     click({ act: 'close' });
     assert.ok(data().nights.some(n => n.date === iso2(16)), 'doplnený deň sa neuložil');
@@ -1964,11 +2161,15 @@ async function asyncTests() {
     await settle();
     // ranný záznam: návrhy podľa pohybu
     click({ act: 'checkin' }); click({ ans: '4' });
-    assert.ok(sheet().includes('Podľa pohybu v noci trval spánok asi 7:20 h') && /opt sug" type="button" data-ans="7.5"/.test(sheet()) && sheet().includes('podľa pohybu'), 'dĺžka spánku sa nenavrhla z pohybu');
+    assert.ok(sheet().includes('value="23:00"') && sheet().includes('value="06:50"') && sheet().includes('value="07:00"'), 'posledné prebudenie sa nepredvyplnilo z pohybu');
+    type('ci-bed', ''); type('ci-up', '');
+    assert.ok(els['#ci-sug'].innerHTML.includes('Podľa pohybu v noci trval spánok asi 7:20 h') && /opt sug" type="button" data-ans="7.5"/.test(els['#ci-sug'].innerHTML) && els['#ci-sug'].innerHTML.includes('podľa pohybu'), 'dĺžka spánku sa nenavrhla z pohybu');
     click({ ans: '7.5' });
-    assert.ok(sheet().includes('Podľa pohybu trvalo zaspávanie asi 25 min') && /opt sug" type="button" data-ans="22"/.test(sheet()), 'zaspávanie sa nenavrhlo z pohybu');
-    click({ ans: '22' });
+    assert.ok(sheet().includes('Podľa pohybu trvalo zaspávanie asi 25 min') && /opt sug" type="button" data-ans="20"/.test(sheet()), 'zaspávanie sa nenavrhlo z pohybu');
+    click({ ans: '20' });
     assert.ok(/opt sug" type="button" data-ans="1"/.test(sheet()) && sheet().includes('dlhšie ako 3 minúty: 1×'), 'prebudenia sa nenavrhli z pohybu');
+    click({ ans: '1' });
+    assert.ok(sheet().includes('Podľa pohybu si bol v noci hore asi 5 min') && /opt sug" type="button" data-ans="5"/.test(sheet()), 'bdenie v noci sa nenavrhlo z pohybu');
     click({ act: 'close' });
     // detail noci: súhrn a graf pohybu
     click({ act: 'soundReport', key: '2027-03-12' });

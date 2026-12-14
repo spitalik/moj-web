@@ -1,6 +1,6 @@
-/* Service worker Spitalik Health: offline režim a inštalovateľnosť.
+/* Service worker Spitalik Medication & Visits Tracker: offline režim a inštalovateľnosť.
    Pri zmene súborov zvýš verziu CACHE, inak si používatelia načítajú starú verziu. */
-const CACHE = 'health-companion-14bae891';
+const CACHE = 'health-companion-8ef9097e';
 const ASSETS = [
   './',
   './index.html',

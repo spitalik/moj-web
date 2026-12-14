@@ -102,7 +102,7 @@ function viewLog() {
     const day = UI.evDate || t;
     const ev = D.evenings[day];
     const f = ev ? ev.f : {};
-    h += '<div class="card"><h3>' + (day === t ? L("evQ") : L("evQYesterday", { date: short(day) })) + '</h3><p class="small muted">' + L("evTapHint") + "</p>" + factorChips("data-chip", f);
+    h += '<div class="card"><h3>' + (day === t ? L("evQ") : L("evQYesterday", { date: short(day) })) + '</h3><p class="small muted">' + L("evTapHint") + "</p>" + factorChips("data-chip", f) + eveningExtras(false, ev || { f: {} });
     h += '<button class="btn" data-act="saveEvening" type="button"' + (ev && ev.saved ? " disabled" : "") + ">" + L(ev && ev.saved ? "evSaved" : "evSave") + "</button>";
     if (day !== t) h += '<button class="link" data-act="evDay" data-date="" type="button">' + L("evBack") + "</button>";
     else if (!(D.evenings[y] && D.evenings[y].saved)) h += '<button class="link" data-act="evDay" data-date="' + y + '" type="button">' + L("evAddYesterday", { date: short(y) }) + "</button>";
@@ -134,7 +134,8 @@ function viewLog() {
       if (!n) what = '<span class="muted">' + L("noCheckinYet") + "</span>";
       else {
         // emoji má pre čítačku obrazovky názov faktora, nie názov obrázka („horúci nápoj“)
-        const icons = n.f ? FACTORS.filter(F => n.f[F.k]).map(F => '<span role="img" title="' + F.name + '" aria-label="' + F.name + '">' + F.icon + "</span>").join(" ") : "";
+        let icons = n.f ? FACTORS.filter(F => n.f[F.k]).map(F => '<span role="img" title="' + F.name + '" aria-label="' + F.name + '">' + F.icon + "</span>").join(" ") : "";
+        if (n.aid) icons += (icons ? " " : "") + '<span role="img" title="' + L("evAid") + '" aria-label="' + L("evAid") + '">💊</span>';
         what = !n.f ? '<span class="muted">' + L("noEvening") + "</span>" : (icons || '<span class="muted">' + L("nothingSpecial") + "</span>");
       }
       if (s) what += '<span class="hist-sound small muted">' + (s.snoreMin ? L("snoreMinLine", { m: s.snoreMin }) : L("noSnore")) + "</span>" +
@@ -184,6 +185,7 @@ function viewCase() {
   h += trendCard();
   h += rhythmCard();
   h += snoreCard();
+  h += talkCard();
   h += weightCard();
   h += '<button class="btn ghost" data-act="report" type="button">' + L("btnReport") + "</button>";
   h += '<p class="small muted">' + L("disclaimerCase") + "</p>";
@@ -289,6 +291,19 @@ function rhythmCard() {
 
 // Chrápanie a ráno: porovnanie nocí so zvukovým záznamom aj check-inom.
 const SNORE_NIGHT = 15;   // od koľkých minút chrápania je noc „s chrápaním“
+// Rozprávanie zo spánku za posledných 30 dní: v koľkých nociach so zvukom, posledné noci s odkazom na zvukovú stopu.
+// Len záznam: appka ho nehodnotí a nespája s chorobou.
+function talkCard() {
+  const ks = Object.keys(D.sounds).filter(k => k >= addDays(today(), -30) && !D.sounds[k].partial).sort();
+  const yes = ks.filter(k => D.sounds[k].talk > 0);
+  if (ks.length < 3 || !yes.length) return "";
+  const n = yes.reduce((a, k) => a + D.sounds[k].talk, 0);
+  return '<div class="card"><div class="eyebrow">' + L("talkEyebrow", { nights: nightsN(ks.length) }) + "</div>" +
+    "<p>" + L("talkCardLine", { a: yes.length, b: ks.length, n: Ln("pl.talk", n) }) + "</p>" +
+    '<p class="small">' + L("talkCardLast") + " " + yes.slice(-3).reverse().map(k =>
+      '<button class="link" data-act="soundReport" data-key="' + k + '" type="button">' + short(k) + "</button>").join(", ") + "</p>" +
+    '<p class="small muted">' + L("talkCardHint") + "</p></div>";
+}
 function snoreCard() {
   const rows = D.nights.filter(n => D.sounds[n.date] && !D.sounds[n.date].partial).map(n => Object.assign({ snore: D.sounds[n.date].snoreMin }, n));
   if (rows.length < 3) return "";
@@ -403,21 +418,46 @@ function openDetail(k) {
 }
 
 // Detail jednej noci zo zoznamu „Posledné noci“: len na čítanie (opraviť sa dá dnešok a včerajšok v záložke Záznam).
+// Podiel spánku z času v posteli (%): len pri zázname s časmi zo spánkového denníka (v: 2), inak null.
+// Je to len číslo – appka ho nehodnotí ani k nemu nedáva hranice (MDR).
+function nightEff(n) {
+  const sp = n && n.v === 2 ? ciSpan(n) : null;
+  return sp && !sp.bad && Number.isFinite(n.duration) ? Math.round(Math.min(100, n.duration * 60 / sp.tib * 100)) : null;
+}
+// Staršie záznamy mali dĺžku spánku a zaspávanie len v rozpätiach (stred rozpätia) a prebudenia najviac „3 a viac“.
+const approx = n => n.v === 2 ? "" : "≈ ";
+const wakesText = n => (n.v !== 2 && n.wakes >= 3 ? "≥ " : "") + n.wakes + "×";
 function openNightDetail(d) {
   const n = nightsF().find(x => x.date === d);
   if (!n) return;
   const cap = s => s.replace(/^./, c => c.toUpperCase());
   const row = (label, val) => '<div class="kv"><span class="muted">' + label + "</span><b>" + val + "</b></div>";
+  const opt = (key, v) => { const o = QMAP[key].opts.find(x => x[0] === v); return o ? o[1] : ""; };
   let h = sheetTop(L("nightTitle")) + '<div class="scroll"><div class="head"><h2>' + cap(L("ciMorningOf", { date: short(d) })) + "</h2></div>";
-  h += '<div class="card"><div class="eyebrow">' + L("nightAnswers") + "</div>" + QUESTIONS.map(q => {
-    const v = n[q.key], o = q.opts.find(x => x[0] === v);
-    return row(q.title, o ? (q.num ? v + " – " : "") + o[1] : typeof v === "number" ? esc(String(v)) : "–");
-  }).join("") + (n.bed || n.up ? row(L("ciTimesRow"), esc(n.bed || "–") + " – " + esc(n.up || "–")) : "") + "</div>";
+  h += '<div class="card"><div class="eyebrow">' + L("nightAnswers") + "</div>";
+  const num = v => typeof v === "number" && isFinite(v);   // hodnota z úložiska alebo zálohy: inak len pomlčka
+  h += row(L("dQuality"), num(n.quality) ? n.quality + (opt("quality", n.quality) ? " – " + opt("quality", n.quality) : "") : "–");
+  TIME_KEYS.forEach(k => { if (n[k]) h += row(L("ci" + k.charAt(0).toUpperCase() + k.slice(1)), esc(n[k])); });
+  const sp = n.bed && n.up ? ciSpan(n) : null;
+  if (sp && !sp.bad) h += row(L("dTib"), hmShort(sp.tib / 60) + " h");
+  h += row(L("dSleep"), num(n.duration) ? approx(n) + hmShort(n.duration) + " h" : "–");
+  const eff = nightEff(n);
+  if (eff !== null) h += row(L("dEff"), eff + " %");
+  h += row(L("dLatency"), num(n.latency) ? approx(n) + L("unitMin", { n: n.latency }) : "–");
+  h += row(L("dWakes"), num(n.wakes) ? wakesText(n) : "–");
+  if (typeof n.waso === "number" && n.wakes) h += row(L("dWaso"), L("unitMin", { n: n.waso }));
+  if (typeof n.early === "number") h += row(L("dEarly"), n.early ? L("earlyMin", { n: n.early }) : L("earlyNo"));
+  h += row(L("dEnergy"), num(n.energy) ? n.energy + (opt("energy", n.energy) ? " – " + opt("energy", n.energy) : "") : "–");
+  h += "</div>";
   h += '<div class="card"><div class="eyebrow">' + L("nightEveningBefore", { date: short(addDays(d, -1)) }) + "</div>";
   const fs = n.f ? FACTORS.filter(F => n.f[F.k]) : [];
+  const chip = (icon, name) => '<span class="chip static"><span aria-hidden="true">' + icon + "</span>" + name + "</span>";
+  const extra = n.aid ? [chip("💊", L("evAid"))] : [];
+  // šlofík so zapísanou dĺžkou: „Šlofík 30 až 60 minút“ namiesto názvu faktora
+  const fname = F => F.k === "nap" && n.napMin ? L("napLen", { len: lc(L("oNap")[NAP_VALS.indexOf(n.napMin)]) }) : F.name;
   if (!n.f) h += '<p class="small muted">' + L("noEvening") + "</p>";
-  else if (!fs.length) h += '<p class="small muted">' + L("nothingSpecial") + "</p>";
-  else h += '<div class="chips">' + fs.map(F => '<span class="chip static"><span aria-hidden="true">' + F.icon + "</span>" + F.name + "</span>").join("") + "</div>";
+  else if (!fs.length && !extra.length) h += '<p class="small muted">' + L("nothingSpecial") + "</p>";
+  else h += '<div class="chips">' + fs.map(F => chip(F.icon, fname(F))).concat(extra).join("") + "</div>";
   h += "</div>";
   const s = D.sounds[d];
   // zvuková stopa a pohyb na posteli priamo v detaile (bez ďalšieho okna)
@@ -426,13 +466,18 @@ function openNightDetail(d) {
   if (s) markMissingClips(nightFiles(s));
 }
 
-// Ranný check-in
-// Otázka: q<Key> v slovníku, popisy možností o<Key> (pole v rovnakom poradí ako vals).
+// Ranný check-in podľa štandardného spánkového denníka (Consensus Sleep Diary): časy noci, zaspávanie a bdenie
+// v noci v minútach, počet prebudení a skoré prebudenie. Dĺžka spánku sa z časov vypočíta (čas od zhasnutia po
+// posledné prebudenie bez zaspávania a bdenia); bez časov ju používateľ len odhadne z možností.
+// Otázka: q<Key> v slovníku, popisy možností o<Key> (pole v rovnakom poradí ako vals); pri minútach (min) je popis číslo.
+// skip: krok sa vynechá (bdenie v noci, keď sa nikto nezobudil).
 const QUESTIONS = [
   { key: "quality",  vals: [1, 2, 3, 4, 5], num: true },
-  { key: "duration", vals: [4.5, 5.5, 6.5, 7.5, 8.5] },
-  { key: "latency",  vals: [10, 22, 45, 75] },
-  { key: "wakes",    vals: [0, 1, 2, 3] },
+  { key: "duration", vals: [4.5, 5.5, 6.5, 7.5, 8.5] },   // krok s časmi noci; možnosti len vtedy, keď časy chýbajú
+  { key: "latency",  vals: [5, 10, 15, 20, 30, 45, 60, 90], min: true },
+  { key: "wakes",    vals: [0, 1, 2, 3, 4, 5] },
+  { key: "waso",     vals: [5, 10, 15, 20, 30, 45, 60, 90, 120], min: true, skip: a => !a.wakes },
+  { key: "early",    vals: [0, 15, 30, 60, 90] },
   { key: "energy",   vals: [1, 2, 3, 4, 5], num: true }
 ].map(q => {
   const K = q.key.charAt(0).toUpperCase() + q.key.slice(1);
@@ -440,37 +485,52 @@ const QUESTIONS = [
   // hneď pri načítaní a otázky by ostali v jazyku spustenia
   return Object.defineProperties(q, {
     title: { get() { return L("q" + K); } },
-    opts: { get() { const l = L("o" + K); return q.vals.map((v, i) => [v, Array.isArray(l) ? l[i] : String(v)]); } }
+    opts: { get() {
+      if (q.min) return q.vals.map(v => [v, L("unitMin", { n: v })]);
+      const l = L("o" + K); return q.vals.map((v, i) => [v, Array.isArray(l) ? l[i] : String(v)]);
+    } }
   });
 });
+const QMAP = Object.fromEntries(QUESTIONS.map(q => [q.key, q]));
+const MAX_MIN = 720;   // zaspávanie a bdenie v noci zadané v minútach: najviac 12 h
+const TIME_KEYS = ["bed", "off", "wake", "up"];   // do postele, zhasnuté, posledné prebudenie, vstávanie
 let ci = null;
 // date: ráno, ku ktorému check-in patrí (dnes, alebo včera pri doplnení). Oprava prepíše starý záznam.
 function openCheckin(date) {
   const d = date || today(), y = addDays(d, -1);
   const old = D.nights.find(n => n.date === d);
-  ci = { step: 0, a: {}, needF: !D.evenings[y], f: {}, date: d, fix: !!old, sug: sleepGuess(d), t: ciTimes(d, old) };
+  ci = { step: 0, a: {}, needF: !D.evenings[y], f: {}, e: {}, date: d, fix: !!old, sug: sleepGuess(d), t: ciTimes(d, old), times: null };
   renderCheckin();
 }
-// Čas uloženia a vstávania: pri oprave z pôvodného záznamu, inak z nočného nahrávania (ak bežalo celú noc).
+// Časy noci: pri oprave z pôvodného záznamu, inak z nočného nahrávania (ak bežalo celú noc).
+// Posledné prebudenie navrhne pohyb na posteli, ak vstávanie prišlo aspoň 10 minút po ňom.
 function ciTimes(d, old) {
-  if (old && (old.bed || old.up)) return { bed: old.bed || "", up: old.up || "", src: "old" };
+  const t = { bed: "", off: "", wake: "", up: "", src: "" };
+  if (old && (old.bed || old.up)) { TIME_KEYS.forEach(k => { t[k] = old[k] || ""; }); t.src = "old"; return t; }
   const s = D.sounds[d];
   if (s && !s.partial && s.rec && s.end && s.end - s.rec >= 3 * 3600000 && s.end - s.rec <= 14 * 3600000) {
     const hm = ms => { const x = new Date(ms); return fmtHm(x.getHours() * 60 + x.getMinutes()); };
-    return { bed: hm(s.rec), up: hm(s.end), src: "rec" };
+    const m = s.motion && !s.motion.still && Number.isFinite(s.motion.final) ? s.motion : null;
+    Object.assign(t, { bed: hm(s.rec), up: hm(s.end), src: "rec" });
+    if (m && m.final > s.rec && s.end - m.final >= 10 * 60000) t.wake = hm(m.final);
   }
-  return { bed: "", up: "", src: "" };
+  return t;
 }
-// Návrh dĺžky spánku: z časov, ktoré zadal používateľ, inak z nočného záznamu.
+// Časy noci v minútach od uloženia: tib = čas v posteli, o = zhasnuté, w = posledné prebudenie.
+// null, keď chýba čas uloženia alebo vstávania; { bad: true }, keď časy nejdú po sebe alebo noc nemá 2 až 16 h.
+// Funguje aj pre uložený záznam noci (má rovnaké kľúče bed/off/wake/up).
+function ciSpan(t) {
+  const b = hmMin(t.bed), u = hmMin(t.up);
+  if (b === null || u === null) return null;
+  const rel = v => { const m = hmMin(v); return m === null ? null : (m - b + 1440) % 1440; };
+  const tib = rel(t.up), o = t.off ? rel(t.off) : 0, w = t.wake ? rel(t.wake) : tib;
+  if (o === null || w === null || tib < 120 || tib > 960 || o > w || w > tib) return { bad: true };
+  return { tib, o, w };
+}
+// Návrh dĺžky spánku, keď časy chýbajú: z pohybu na posteli, inak z dĺžky nočného záznamu.
 function ciGuess() {
-  const t = ci.t, b = hmMin(t.bed), u = hmMin(t.up);
-  if (t.src !== "rec" && b !== null && u !== null) {
-    const h = ((u - b + 1440) % 1440) / 60;
-    if (h < 3 || h > 14) return null;
-    return { h, pick: nearestDuration(h), src: "times" };
-  }
   const mv = ciMotion();
-  if (mv && mv.sleepMin >= 180 && mv.sleepMin <= 840) { const h = mv.sleepMin / 60; return { h, pick: nearestOf(QUESTIONS[1].vals, h), src: "move" }; }
+  if (mv && mv.sleepMin >= 180 && mv.sleepMin <= 840) { const h = mv.sleepMin / 60; return { h, pick: nearestOf(QMAP.duration.vals, h), src: "move" }; }
   return ci.sug ? Object.assign({ src: "rec" }, ci.sug) : null;
 }
 // Súhrn pohybu z nočného záznamu (len Android, telefón na matraci); null, ak sa spánok z pohybu neodhadol.
@@ -479,16 +539,17 @@ function ciMotion() {
   return m && !m.still && Number.isFinite(m.sleepMin) ? m : null;
 }
 const nearestOf = (vals, x) => vals.reduce((best, v) => Math.abs(v - x) < Math.abs(best - x) ? v : best, vals[0]);
-// Návrh pre zaspávanie a prebudenia podľa pohybu.
+// Návrh pre zaspávanie, prebudenia a bdenie v noci podľa pohybu.
 function ciMoveGuess(key) {
   const m = ciMotion();
   if (!m) return null;
-  if (key === "latency") { const v = m.latencyMin; return { pick: v < 15 ? 10 : v < 30 ? 22 : v < 60 ? 45 : 75, src: "move", n: v }; }
-  if (key === "wakes") return { pick: Math.min(3, m.wakes), src: "move", n: m.wakes };
+  if (key === "latency") return { pick: nearestOf(QMAP.latency.vals, m.latencyMin), src: "move", n: m.latencyMin };
+  if (key === "wakes") return { pick: Math.min(5, m.wakes), src: "move", n: m.wakes };
+  if (key === "waso" && m.wakeMin > 0) return { pick: nearestOf(QMAP.waso.vals, m.wakeMin), src: "move", n: m.wakeMin };
   return null;
 }
-const SUG_TAG = { times: "byTimes", move: "byMotion", rec: "byRecord" };
-const nearestDuration = h => { const o = QUESTIONS[1].vals; return o.reduce((best, v) => Math.abs(v - (h - 0.25)) < Math.abs(best - (h - 0.25)) ? v : best, o[0]); };
+const SUG_TAG = { move: "byMotion", rec: "byRecord" };
+const nearestDuration = h => { const o = QMAP.duration.vals; return o.reduce((best, v) => Math.abs(v - (h - 0.25)) < Math.abs(best - (h - 0.25)) ? v : best, o[0]); };
 // Výber dňa na doplnenie alebo opravu ranného záznamu: posledných BACKFILL_DAYS dní, chýbajúce zvýraznené.
 function openDayPicker() {
   const t = today(), have = new Set(D.nights.map(n => n.date));
@@ -508,59 +569,119 @@ function sleepGuess(d) {
   if (h < 3 || h > 14) return null;
   return { h, pick: nearestDuration(h) };
 }
+const ciSkipped = q => !!(q.skip && q.skip(ci.a));
 function renderCheckin() {
-  const total = QUESTIONS.length + (ci.needF ? 1 : 0);
+  while (ci.step < QUESTIONS.length && ciSkipped(QUESTIONS[ci.step])) ci.step++;
+  const qs = QUESTIONS.filter(q => !ciSkipped(q)), total = qs.length + (ci.needF ? 1 : 0);
+  const pos = ci.step < QUESTIONS.length ? qs.indexOf(QUESTIONS[ci.step]) : qs.length;
   const top = '<div class="sheet-top"><button class="icon-btn" data-act="close" type="button" aria-label="' + L("close") + '">×</button><div class="progress">' +
-    Array.from({ length: total }, (_, i) => '<i class="' + (i <= ci.step ? "on" : "") + '"></i>').join("") + '</div><span style="width:38px"></span></div>';
+    Array.from({ length: total }, (_, i) => '<i class="' + (i <= pos ? "on" : "") + '"></i>').join("") + '</div><span style="width:38px"></span></div>';
   if (ci.step < QUESTIONS.length) {
     const q = QUESTIONS[ci.step];
     const when = ci.date !== today() ? " · " + L("ciMorningOf", { date: short(ci.date) }) : "";
-    let h = top + '<div class="q"><div class="eyebrow">' + L("qOf", { n: ci.step + 1, total }) + when + "</div><h2>" + q.title + "</h2>";
-    if (q.key === "duration") {
-      const inp = (id, label, v) => '<label class="small" for="' + id + '">' + label + '<input id="' + id + '" type="text" inputmode="numeric" autocomplete="off" maxlength="5" placeholder="' + (id === "ci-bed" ? "23:00" : "07:00") + '" value="' + esc(v) + '"></label>';
-      h += '<div class="num-row">' + inp("ci-bed", L("ciBed"), ci.t.bed) + inp("ci-up", L("ciUp"), ci.t.up) + "</div>" +
-        '<p class="small num-err" id="err-ci" role="alert" hidden></p><p class="small muted">' + L("ciTimesHint") + "</p>";
-    }
-    showSheet(h + '<div id="ci-sug">' + ciOpts(q) + "</div></div>");
+    let h = top + '<div class="q"><div class="eyebrow">' + L("qOf", { n: pos + 1, total }) + when + "</div><h2>" + q.title + "</h2>";
+    if (q.key === "duration") h += ciTimesHtml();
+    else h += '<div id="ci-sug">' + ciOpts(q) + "</div>" + (q.min ? ciNumHtml() : "");
+    showSheet(h + "</div>");
+    if (q.key === "duration") ciTimesErr();
   } else if (ci.needF && ci.step === QUESTIONS.length) {
     let h = top + '<div class="q"><div class="eyebrow">' + L("qOf", { n: total, total }) + "</div><h2>" + (ci.date === today() ? L("ciFactorsQYesterday") : L("ciFactorsQOn", { date: short(addDays(ci.date, -1)) })) +
-      '</h2><p class="small muted">' + L("ciFactorsHint") + "</p>" + factorChips("data-cichip", ci.f);
+      '</h2><p class="small muted">' + L("ciFactorsHint") + "</p>" + factorChips("data-cichip", ci.f) + eveningExtras(true, Object.assign({ f: ci.f }, ci.e));
     h += '<button class="btn" data-act="ciFactorsDone" type="button">' + L("save") + "</button></div>";
     showSheet(h);
   } else {
     finishCheckin();
   }
 }
-// Možnosti otázky; pri dĺžke spánku so zvýraznenou navrhnutou možnosťou (z časov alebo z nočného záznamu).
+// Krok s časmi noci: štyri časy; do postele a vstávanie stačia, zhasnuté a posledné prebudenie sú nepovinné.
+function ciTimesHtml() {
+  const inp = (k, ph) => '<label class="small" for="ci-' + k + '">' + L("ci" + k.charAt(0).toUpperCase() + k.slice(1)) +
+    '<input id="ci-' + k + '" type="text" inputmode="numeric" autocomplete="off" maxlength="5" placeholder="' + ph + '" value="' + esc(ci.t[k]) + '"></label>';
+  return '<div class="num-row">' + inp("bed", "22:30") + inp("off", "23:00") + "</div>" +
+    '<div class="num-row">' + inp("wake", "06:30") + inp("up", "07:00") + "</div>" +
+    '<p class="small num-err" id="err-ci" role="alert" hidden></p><p class="small muted">' + L("ciTimesHint") +
+    (ci.t.src === "rec" ? " " + L("ciTimesFromRec") : "") + "</p>" +
+    '<div id="ci-sug">' + ciTimesNext() + "</div>";
+}
+// Pod časmi: s platnými časmi čas v posteli a tlačidlo Ďalej, bez nich odhad dĺžky spánku z možností.
+function ciTimesNext() {
+  const sp = ciSpan(ci.t);
+  if (sp && !sp.bad) return '<p class="small">' + L("ciInBed", { h: hmShort(sp.tib / 60) }) + '</p><button class="btn" data-act="ciNext" type="button">' + L("next") + "</button>";
+  return '<p class="small muted">' + L("ciNoTimes") + "</p>" + ciOpts(QMAP.duration);
+}
+function ciTimesErr() {
+  const err = $("#err-ci");
+  if (!err || !ci) return;
+  const sp = ciSpan(ci.t);
+  const msg = TIME_KEYS.some(k => ci.t[k + "Bad"]) ? L("errTime") : sp && sp.bad ? L("errTimesOrder") : "";
+  err.textContent = msg; err.hidden = !msg;
+}
+// Presný počet minút pri zaspávaní a bdení v noci (namiesto možnosti).
+function ciNumHtml() {
+  return '<div class="num-row"><label class="small" for="ci-num">' + L("ciExactMin") +
+    '<input id="ci-num" type="text" inputmode="numeric" autocomplete="off" maxlength="3" placeholder="25"></label></div>' +
+    '<p class="small num-err" id="err-num" role="alert" hidden></p><button class="btn ghost" data-act="ciNext" type="button">' + L("next") + "</button>";
+}
+// Možnosti otázky so zvýraznenou navrhnutou možnosťou (z nočného záznamu alebo z pohybu).
 function ciOpts(q) {
   const g = q.key === "duration" ? ciGuess() : ciMoveGuess(q.key), sug = g ? g.pick : null;
   let h = "";
-  if (g && q.key === "duration") h = '<p class="small muted">' + L({ times: "ciSuggestTimes", move: "ciSuggestMove", rec: "ciSuggest" }[g.src], { h: hmShort(g.h) }) + "</p>";
-  else if (g) h = '<p class="small muted">' + L(q.key === "latency" ? "ciMoveLatency" : "ciMoveWakes", { n: g.n }) + "</p>";
-  h += '<div class="opts">';
+  if (g && q.key === "duration") h = '<p class="small muted">' + L({ move: "ciSuggestMove", rec: "ciSuggest" }[g.src], { h: hmShort(g.h) }) + "</p>";
+  else if (g) h = '<p class="small muted">' + L({ latency: "ciMoveLatency", wakes: "ciMoveWakes", waso: "ciMoveWaso" }[q.key], { n: g.n }) + "</p>";
+  h += '<div class="opts' + (q.min ? " mins" : "") + '">';
   q.opts.forEach(([v, l], i) => { h += '<button class="opt' + (v === sug ? " sug" : "") + '" type="button" data-ans="' + v + '"><span class="n">' + (q.num ? v : i + 1) + "</span>" + l + (v === sug ? ' <span class="small t-lamp">· ' + L(SUG_TAG[g.src]) + "</span>" : "") + "</button>"; });
   return h + "</div>";
 }
-// Písanie času v rannom zázname: platný čas sa hneď zapamätá a návrh dĺžky spánku sa prepočíta.
+// Písanie času v rannom zázname: platný čas sa hneď zapamätá a pod časmi sa prepočíta čas v posteli.
 function ciTimeInput(input) {
   if (!ci) return;
-  const k = input.id === "ci-bed" ? "bed" : "up", v = String(input.value || "").trim(), m = hmMin(v);
-  const bad = v !== "" && m === null;
+  const k = input.id.slice(3);
+  if (!TIME_KEYS.includes(k)) return;
+  const v = String(input.value || "").trim(), m = hmMin(v), bad = v !== "" && m === null;
   input.setAttribute("aria-invalid", bad ? "true" : "false");
-  if (!bad) { ci.t[k] = m === null ? "" : fmtHm(m); ci.t.src = "user"; }
+  if (!bad) { ci.t[k] = m === null ? "" : fmtHm(m); ci.t.src = "user"; delete ci.t[k + "Bad"]; }
   else ci.t[k + "Bad"] = true;
-  if (!bad) delete ci.t[k + "Bad"];
-  const err = $("#err-ci");
-  if (err) { const any = ci.t.bedBad || ci.t.upBad; err.textContent = any ? L("errTime") : ""; err.hidden = !any; }
+  ciTimesErr();
   const box = $("#ci-sug");
-  if (box) box.innerHTML = ciOpts(QUESTIONS[1]);
+  if (box) box.innerHTML = ciTimesNext();
+}
+// Ťuknutie na možnosť: len hodnota z ponuky aktuálnej otázky. Odhad dĺžky spánku znamená noc bez časov.
+function ciAnswer(v) {
+  if (!ci || ci.step >= QUESTIONS.length) return;
+  const q = QUESTIONS[ci.step];
+  if (!q.vals.includes(v)) return;
+  ci.a[q.key] = v;
+  if (q.key === "duration") ci.times = null;
+  ci.step++; renderCheckin();
+}
+// Tlačidlo Ďalej: pri časoch noci (musia byť platné), pri minútach presné číslo z poľa.
+function ciNext() {
+  if (!ci || ci.step >= QUESTIONS.length) return;
+  const q = QUESTIONS[ci.step];
+  if (q.key === "duration") {
+    const sp = ciSpan(ci.t);
+    if (!sp || sp.bad || TIME_KEYS.some(k => ci.t[k + "Bad"])) { ciTimesErr(); return; }
+    ci.times = sp; delete ci.a.duration;
+  } else if (q.min) {
+    const inp = $("#ci-num"), v = String(inp && inp.value || "").trim();
+    if (!/^\d{1,3}$/.test(v) || Number(v) > MAX_MIN) {
+      const err = $("#err-num");
+      if (err) { err.textContent = L("errMinutes", { max: MAX_MIN }); err.hidden = false; }
+      if (inp) inp.setAttribute("aria-invalid", "true");
+      return;
+    }
+    ci.a[q.key] = Number(v);
+  } else return;
+  ci.step++; renderCheckin();
 }
 function finishCheckin() {
-  const t = ci.date, y = addDays(t, -1);
-  if (ci.needF) D.evenings[y] = { f: ci.f, saved: true };
-  const night = { date: t, quality: ci.a.quality, duration: ci.a.duration, latency: ci.a.latency, wakes: ci.a.wakes, energy: ci.a.energy };
-  if (ci.t.bed) night.bed = ci.t.bed;
-  if (ci.t.up) night.up = ci.t.up;
+  const t = ci.date, y = addDays(t, -1), a = ci.a, sp = ci.times;
+  if (ci.needF) D.evenings[y] = Object.assign({ f: ci.f, saved: true }, ci.e);
+  const night = { date: t, quality: a.quality, latency: a.latency, wakes: a.wakes, waso: a.wakes ? a.waso : 0, early: a.early, energy: a.energy, v: 2 };
+  if (sp) {
+    TIME_KEYS.forEach(k => { if (ci.t[k]) night[k] = ci.t[k]; });
+    night.duration = Math.round(Math.max(0, sp.w - sp.o - night.latency - night.waso) / 60 * 1000) / 1000;   // hodiny, presnosť na minúty
+  } else night.duration = a.duration;
   const prev = D.nights.filter(n => n.date !== t).slice(-7);
   D.nights = D.nights.filter(n => n.date !== t).concat(night).sort((a, b) => a.date < b.date ? -1 : a.date > b.date ? 1 : 0);
   let extra = "";
@@ -583,6 +704,18 @@ function finishCheckin() {
     '<p class="small muted">' + note + "</p></div>" + extra + '<button class="btn" data-act="close" type="button">' + L("done") + "</button></div>";
   ci = null;
   showSheet(h);
+}
+// Pri večernom zázname navyše: liek alebo prípravok na spanie (len zápis pre lekára, nevyhodnocuje sa ako faktor
+// a nikdy sa z neho nenavrhne experiment) a dĺžka šlofíka, keď je šlofík zaškrtnutý.
+function eveningExtras(inCi, rec) {
+  const p = inCi ? "data-ci" : "data-";
+  let h = '<div class="eyebrow chip-group">' + L("evAlso") + '</div><div class="chips"><button type="button" class="chip" ' + p + 'aid="1" aria-pressed="' + !!rec.aid + '"><span aria-hidden="true">💊</span>' + L("evAid") + "</button></div>";
+  if (rec.f && rec.f.nap) {
+    const o = L("oNap");
+    h += '<div class="eyebrow chip-group">' + L("evNapLen") + '</div><div class="chips">' +
+      NAP_VALS.map((v, i) => '<button type="button" class="chip" ' + p + 'nap="' + v + '" aria-pressed="' + (rec.napMin === v) + '">' + (Array.isArray(o) ? o[i] : v) + "</button>").join("") + "</div>";
+  }
+  return h;
 }
 
 // Nastavenia
@@ -630,6 +763,7 @@ function openSettings() {
         '<p class="small muted">' + L("keepHint") + "</p>" : "") +
       clipSet(L("clipsSnore"), "snore", SET.clipSnoreN, SET.clipSnoreSec) +
       clipSet(L("clipsNoise"), "noise", SET.clipNoiseN, SET.clipNoiseSec) +
+      clipSet(L("clipsTalk"), "talk", SET.clipTalkN, SET.clipTalkSec) +
       '<label class="small" for="set-kbps">' + L("recQuality") +
       '<select id="set-kbps">' + CLIP_KBPS.map(([v, l]) => '<option value="' + v + '"' + (v === SET.clipKbps ? " selected" : "") + ">" + L(v ? l : NATIVE ? "kbpsDefDevice" : "kbpsDefBrowser") +
         (v ? " · 10 s ≈ " + Math.round(v * 10 / 8) + " kB" : "") + "</option>").join("") + "</select></label>" +
@@ -780,7 +914,6 @@ const okWeight = v => v !== null && v >= 30 && v <= 300;
 const thisYear = () => new Date().getFullYear();
 const okBirth = v => v !== null && Number.isInteger(v) && v >= 1900 && v <= thisYear();
 const SEX_LABEL = { f: "sexF", m: "sexM" };   // kľúče v slovníku
-const CAT = { under: "catUnder", low: "catLow", ok: "catOk", over: "catOver", obese: "catObese" };
 function cleanBody(b) {
   b = b && typeof b === "object" ? b : {};
   const height = okHeight(Number(b.height)) ? Math.round(Number(b.height)) : null;
@@ -805,11 +938,11 @@ function bodyInfo() {
   const senior = age !== null && age >= 65;
   const bLo = senior ? 22 : 18.5, bHi = senior ? 27 : 24.9;
   const lo = bLo * m2, hi = bHi * m2;
-  const cat = bmi < bLo ? (senior ? "low" : "under") : bmi <= bHi || (!senior && bmi < 25) ? "ok" : bmi < 30 ? "over" : "obese";
+  // len čísla BMI a rozmedzie, bez kategórie (nadváha, obezita…): appka nezaraďuje človeka do diagnózy (MDR)
   // orientačný cieľ: ideálna hmotnosť pre pohlavie a výšku, ale vždy v optimálnom rozmedzí
   const ibw = sex && b.height > 152.4 ? (sex === "m" ? 50 : 45.5) + 0.906 * (b.height - 152.4) : null;
   const target = ibw === null ? null : clamp(ibw, lo, hi);
-  return Object.assign(base, { senior, bLo, bHi, lo, hi, cat, target,
+  return Object.assign(base, { senior, bLo, bHi, lo, hi, target,
     over: w.kg > hi ? w.kg - hi : 0, under: w.kg < lo ? lo - w.kg : 0, heavy: senior ? bmi > 27 : bmi >= 25 });
 }
 const kg = v => dec0(v) + " kg";
@@ -819,7 +952,7 @@ function bodyLine() {
   if (!i) return L("bodyNone");
   if (i.child) return L("bodyChild");
   const who = (i.sex ? L(SEX_LABEL[i.sex]) : "") + (i.age !== null ? (i.sex ? ", " : "") + L("ageShort", { n: i.age }) : "");
-  return L("bodyLineMain", { bmi: dec(i.bmi), cat: L(CAT[i.cat]), h: i.height, who: who ? " (" + who + ")" : "", lo: Math.round(i.lo), hi: Math.round(i.hi) }) +
+  return L("bodyLineMain", { bmi: dec(i.bmi), h: i.height, who: who ? " (" + who + ")" : "", lo: Math.round(i.lo), hi: Math.round(i.hi) }) +
     (i.over ? L("bodyOver", { kg: kg(i.over) }) : i.under ? L("bodyUnder", { kg: kg(i.under) }) : fullStop()) +
     (i.target !== null ? " " + L("bodyTarget", { kg: Math.round(i.target) }) : "");
 }

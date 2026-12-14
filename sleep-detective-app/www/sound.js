@@ -1,13 +1,18 @@
 /* Spitalik Sleep – rozpoznávanie chrápania a hluku zo zvuku v noci.
    Čistá logika bez prehliadačových API, aby sa dala testovať v Node (tools/test.js).
 
-   Vstup: snímky približne každých 100 ms – čas (ms), hlasitosť v dBFS a podiel energie
-   v nízkych frekvenciách (60–500 Hz z pásma 60–4000 Hz).
+   Vstup: snímky približne každých 100 ms – čas (ms), hlasitosť v dBFS, podiel energie
+   v nízkych frekvenciách (60–500 Hz z pásma 60–4000 Hz) a výška hlasu v Hz (0 = neznelý zvuk, pitchHz()).
    Postup:
    1. Hladina ticha (floor) sa priebežne prispôsobuje miestnosti: rýchlo klesá, pomaly stúpa.
    2. Zvuk = hlasitosť nad floor + citlivosť aspoň 150 ms; koniec po 400 ms ticha.
    3. Kandidát na chrápanie = hlboký zvuk (nízke frekvencie ≥ 55 %) dlhý 0,3–3,5 s.
    4. Chrápanie = aspoň 3 kandidáti po sebe v rytme dychu (začiatky 1,5–10 s od seba).
+   5. Rozprávanie = zvuk dlhý aspoň 0,5 s, v ktorom je aspoň tretina snímok znelá (hlas 85–400 Hz)
+      a výška hlasu sa mení (melódia reči, nie stály tón spotrebiča; skoky o oktávu sa zrovnajú).
+      Chrápanie býva tiež znelé (okolo 85–120 Hz): zvuk v tvare chrápania sa preto najprv posudzuje ako chrápanie,
+      rozprávanie do 30 s od chrápania sa neráta a reč nemôže mať takmer všetku energiu pod 500 Hz (podiel < 0,85). Rozprávanie s pauzami do 20 s je jedna epizóda.
+      Appka nerozlíši, kto hovorí: aj partner, televízor či rádio sa zarátajú.
    Ostatné zvuky sú hluk. Výsledok je odhad, nie meranie zdravotníckym prístrojom. */
 (function (root) {
   'use strict';
@@ -20,6 +25,11 @@
   const EPISODE_GAP = 15000;                               // chrápanie s pauzou do 15 s je jedna epizóda
   const GAP_MS = 5000;                                     // dlhšia pauza medzi snímkami = prerušený záznam
   const MAX_EVENT_MS = 60000;                              // dlhší „zvuk“ je zmena pozadia
+  // rozprávanie: dĺžka zvuku, počet a podiel znelých snímok, rozptyl výšky hlasu (poltóny), najnižší priemerný hlas
+  const TALK_MIN_DUR = 500, TALK_VOICED = 4, TALK_SHARE = 0.35, TALK_SPREAD = 1.5, TALK_MIN_HZ = 85, TALK_GAP = 20000;
+  const TALK_NEAR_SNORE = 30000;   // reč tak blízko chrápania je skôr znelé chrápanie
+  // reč má veľa energie aj nad 500 Hz (formanty, sykavky); osamotený výdych chrápania má skoro všetku pod 500 Hz
+  const TALK_MAX_LOW = 0.85;
 
   function Detector(opts) {
     opts = opts || {};
@@ -37,8 +47,9 @@
   }
 
   // Vráti { type: 'start', t } pri začiatku zvuku alebo { type: 'end', event } pri jeho konci, inak null.
-  Detector.prototype.feed = function (t, db, low) {
+  Detector.prototype.feed = function (t, db, low, f0) {
     if (!isFinite(db)) db = -100;
+    f0 = Number.isFinite(f0) && f0 >= TALK_MIN_HZ && f0 <= 400 ? f0 : 0;
     if (this.start === null) { this.start = t; this.floor = db; }
     if (this.lastT !== null && t - this.lastT > GAP_MS) {
       this.gaps.push({ from: this.lastT, to: t });
@@ -66,7 +77,8 @@
       if (db > thr) {
         if (this.aboveSince === null) this.aboveSince = t;
         if (t - this.aboveSince >= MIN_START_MS) {
-          this.ev = { start: this.aboveSince, peak: db, lowSum: low || 0, n: 1, floor: this.floor };
+          this.ev = { start: this.aboveSince, peak: db, lowSum: low || 0, n: 1, floor: this.floor, fs: [], loudLow: low || 0, loudN: 1 };
+          this.voice(f0);
           this.aboveSince = null; this.belowSince = null;
           return { type: 'start', t: this.ev.start };
         }
@@ -79,13 +91,35 @@
     const ev = this.ev;
     ev.peak = Math.max(ev.peak, db);
     ev.lowSum += low || 0; ev.n++;
-    if (db > thr) this.belowSince = null;
+    this.voice(f0);
+    if (db > thr) { this.belowSince = null; ev.loudLow += low || 0; ev.loudN++; }
     else {
       if (this.belowSince === null) this.belowSince = t;
       if (t - this.belowSince >= END_QUIET_MS) return { type: 'end', event: this.finish(this.belowSince) };
     }
     return null;
   };
+
+  // znelá snímka: výška hlasu (na rozptyl melódie)
+  Detector.prototype.voice = function (f0) {
+    if (f0 && this.ev.fs.length < 1000) this.ev.fs.push(f0);
+  };
+  // Má zvuk znaky reči? Výšky hlasu sa najprv zrovnajú k mediánu (chyby o oktávu), potom rozptyl v poltónoch.
+  function talky(ev, dur) {
+    const fs = ev.fs, vn = fs.length;
+    if (dur < TALK_MIN_DUR || vn < TALK_VOICED || vn / ev.n < TALK_SHARE || ev.loudLow / ev.loudN >= TALK_MAX_LOW) return false;
+    const med = fs.slice().sort((a, b) => a - b)[vn >> 1];
+    let m = 0, m2 = 0;
+    fs.forEach(f => {
+      while (f > med * 1.7) f /= 2;
+      while (f < med / 1.7) f *= 2;
+      const st = 12 * Math.log2(f / 100);
+      m += st; m2 += st * st;
+    });
+    m /= vn;
+    const spread = Math.sqrt(Math.max(0, m2 / vn - m * m));
+    return spread >= TALK_SPREAD && 100 * Math.pow(2, m / 12) >= TALK_MIN_HZ;
+  }
 
   Detector.prototype.finish = function (end) {
     const ev = this.ev;
@@ -95,13 +129,19 @@
       low: ev.lowSum / ev.n, kind: 'noise'
     };
     e.dur = e.end - e.start;
+    e.talky = talky(ev, e.dur);
     if (e.dur >= SNORE_MIN_DUR && e.dur <= SNORE_MAX_DUR && e.low >= SNORE_LOW) {
+      // tvar chrápania má prednosť (znelé chrápanie); osamotený znelý kandidát môže byť slovo
       e.kind = 'cand';
       const last = this.chain[this.chain.length - 1];
       const step = last ? e.start - last.start : -1;
       if (last && step >= BREATH_MIN && step <= BREATH_MAX) this.chain.push(e);
       else this.chain = [e];
       if (this.chain.length >= CHAIN) this.chain.forEach(c => { c.kind = 'snore'; });
+    } else if (e.talky) {
+      // reč preruší sériu chrápania
+      e.kind = 'talk';
+      this.chain = [];
     } else {
       this.chain = [];
     }
@@ -115,11 +155,33 @@
     return null;
   };
 
+  // Zvuky, ktoré sa rátajú ako reč: znelé zvuky s melódiou (aj osamotený kandidát na chrápanie), ale nie do 30 s od chrápania.
+  Detector.prototype.talkSet = function () {
+    if (this._talk && this._talk.n === this.events.length) return this._talk.set;
+    const sn = this.events.filter(e => e.kind === 'snore'), set = new Set();
+    this.events.forEach(e => {
+      if (!(e.kind === 'talk' || (e.kind === 'cand' && e.talky))) return;
+      // binárne vyhľadanie najbližšieho chrápania (udalosti sú zoradené podľa začiatku)
+      let lo = 0, hi = sn.length;
+      while (lo < hi) { const m = (lo + hi) >> 1; if (sn[m].start < e.start) lo = m + 1; else hi = m; }
+      const near = [sn[lo - 1], sn[lo]].some(x => x && x.end >= e.start - TALK_NEAR_SNORE && x.start <= e.end + TALK_NEAR_SNORE);
+      if (!near) set.add(e);
+    });
+    this._talk = { n: this.events.length, set };
+    return set;
+  };
+
   Detector.prototype.summary = function (endT) {
     const end = endT || this.lastT || this.start;
-    const snores = this.events.filter(e => e.kind === 'snore');
+    const snores = this.events.filter(e => e.kind === 'snore'), ts = this.talkSet();
     // osamotený kandidát, z ktorého nebolo chrápanie, je obyčajný hluk
-    const noises = this.events.filter(e => e.kind !== 'snore' && (e.dur >= 250 || e.peak >= 20));
+    const noises = this.events.filter(e => e.kind !== 'snore' && !ts.has(e) && (e.dur >= 250 || e.peak >= 20));
+    const talks = this.events.filter(e => ts.has(e)), talkEp = [];
+    talks.forEach(e => {
+      const ep = talkEp[talkEp.length - 1];
+      if (ep && e.start - ep.end <= TALK_GAP) ep.end = e.end;
+      else talkEp.push({ start: e.start, end: e.end });
+    });
     const episodes = [];
     snores.forEach(e => {
       const ep = episodes[episodes.length - 1];
@@ -129,21 +191,25 @@
     const snoreMs = episodes.reduce((s, ep) => s + (ep.end - ep.start), 0);
     const nb = Math.max(1, Math.ceil((end - this.start) / BUCKET_MS));
     const timeline = [];
-    for (let i = 0; i < nb; i++) timeline.push({ peak: Math.round((this.peaks[i] || 0) * 10) / 10, snore: 0, noise: 0 });
+    for (let i = 0; i < nb; i++) timeline.push({ peak: Math.round((this.peaks[i] || 0) * 10) / 10, snore: 0, noise: 0, talk: 0 });
     const bucket = t => Math.min(nb - 1, Math.max(0, Math.floor((t - this.start) / BUCKET_MS)));
     episodes.forEach(ep => {
       // sekundy chrápania rozdelíme do 5-min úsekov
       for (let t = ep.start; t < ep.end; t += 1000) timeline[bucket(t)].snore += 1;
     });
     noises.forEach(e => { timeline[bucket(e.start)].noise += 1; });
-    const loud = noises.concat(snores).sort((a, b) => b.peak - a.peak)[0] || null;
+    // sekundy reči (bez páuz medzi slovami) do 5-min úsekov
+    talks.forEach(e => { timeline[bucket(e.start)].talk += Math.max(1, Math.round(e.dur / 1000)); });
+    const loud = noises.concat(snores, talks).sort((a, b) => b.peak - a.peak)[0] || null;
     const gapMs = this.gaps.reduce((s, g) => s + (g.to - g.from), 0);
     return {
       start: this.start, end,
       snoreMin: Math.round(snoreMs / 60000),
       episodes: episodes.length,
       noise: noises.length,
-      loudest: loud ? { t: loud.start, peak: loud.peak, kind: loud.kind === 'snore' ? 'snore' : 'noise' } : null,
+      talk: talkEp.length,
+      talkSec: talks.reduce((a, e) => a + Math.max(1, Math.round(e.dur / 1000)), 0),
+      loudest: loud ? { t: loud.start, peak: loud.peak, kind: loud.kind === 'snore' ? 'snore' : ts.has(loud) ? 'talk' : 'noise' } : null,
       gapMin: Math.round(gapMs / 60000),
       timeline
     };
@@ -153,7 +219,7 @@
   Detector.prototype.kindAt = function (t) {
     const e = this.events.find(x => x.start === t);
     if (!e) return null;
-    return e.kind === 'snore' ? 'snore' : 'noise';
+    return e.kind === 'snore' ? 'snore' : this.talkSet().has(e) ? 'talk' : 'noise';
   };
   Detector.prototype.peakAt = function (t) {
     const e = this.events.find(x => x.start === t);
@@ -170,6 +236,52 @@
       if (i * hz <= 500) lo += p;
     }
     return all > 0 ? lo / all : 0;
+  }
+
+  // Výška hlasu v Hz (85–400 Hz) metódou YIN, alebo 0, keď zvuk nie je znelý (šum, hukot, šuchot, vysoký tón).
+  // Zvuk sa najprv zníži na ~16 kHz (priemer susedných vzoriek), použije sa koniec okna: 20 ms + najdlhšia perióda.
+  // Rovnaký výpočet robí NightCapture.java (tam už zo zvuku 16 kHz).
+  const YIN_THR = 0.3;
+  let yinX = new Float64Array(0), yinD = new Float64Array(0);
+  function pitchHz(samples, sampleRate) {
+    const k = Math.max(1, Math.round(sampleRate / 16000)), rate = sampleRate / k;
+    const W = Math.round(rate * 0.02), maxLag = Math.floor(rate / TALK_MIN_HZ), minLag = Math.ceil(rate / 400);
+    const n = W + maxLag, avail = Math.floor(samples.length / k);
+    if (avail < n) return 0;
+    if (yinX.length < n) yinX = new Float64Array(n);
+    if (yinD.length < maxLag + 2) yinD = new Float64Array(maxLag + 2);
+    const x = yinX, d = yinD, base = (avail - n) * k;
+    let m = 0;
+    for (let i = 0; i < n; i++) {
+      let a = 0;
+      for (let j = 0; j < k; j++) a += samples[base + i * k + j];
+      x[i] = a / k; m += x[i];
+    }
+    m /= n;
+    let en = 0;
+    for (let i = 0; i < n; i++) { x[i] -= m; en += x[i] * x[i]; }
+    if (en / n < 1e-10) return 0;   // takmer ticho (pod −100 dBFS)
+    // rozdielová funkcia a jej kumulatívne normovaný tvar (YIN)
+    let run = 0, tau = -1, last = maxLag;
+    d[0] = 1;
+    for (let t = 1; t <= maxLag; t++) {
+      let s = 0;
+      for (let i = 0; i < W; i++) { const v = x[i] - x[i + t]; s += v * v; }
+      run += s;
+      d[t] = run > 0 ? s * t / run : 1;
+      if (tau < 0) { if (t >= 2 && d[t] < YIN_THR) tau = t; }
+      else if (d[t] < d[tau]) tau = t;            // klesá ďalej k miestnemu minimu
+      else { last = t; break; }                   // minimum je za nami
+    }
+    if (tau < minLag) return 0;   // nič znelé, alebo tón nad 400 Hz (pípanie)
+    // spresnenie medzi susednými posunmi (parabola)
+    let tt = tau;
+    if (tau < last) {
+      const a = d[tau - 1], b = d[tau], c = d[tau + 1], den = a - 2 * b + c;
+      if (den > 0) tt = tau + 0.5 * (a - c) / den;
+    }
+    const hz = rate / tt;
+    return hz >= TALK_MIN_HZ && hz <= 400 ? Math.round(hz * 10) / 10 : 0;
   }
 
   // Hlasitosť v dBFS z časového priebehu (AnalyserNode.getFloatTimeDomainData).
@@ -266,7 +378,7 @@
     return res;
   }
 
-  const api = { Detector, lowRatio, levelDb, spectrumDb, motionSummary, BUCKET_MS, SENSITIVITY, MOTION_EPOCH_MS: EPOCH_MS };
+  const api = { Detector, lowRatio, levelDb, spectrumDb, pitchHz, motionSummary, BUCKET_MS, SENSITIVITY, MOTION_EPOCH_MS: EPOCH_MS };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.SleepSound = api;
 })(this);

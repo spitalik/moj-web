@@ -1,4 +1,4 @@
-// Testy logiky Spitalik Health: node tools/test.js
+// Testy logiky Spitalik Medication & Visits Tracker: node tools/test.js
 'use strict';
 const assert = require('assert');
 const path = require('path');

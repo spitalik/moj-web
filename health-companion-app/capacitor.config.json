@@ -1,6 +1,6 @@
 {
   "appId": "sk.healthcompanion.app",
-  "appName": "Spitalik Health",
+  "appName": "Spitalik Medication & Visits Tracker",
   "webDir": "www",
   "server": { "androidScheme": "https" }
 }

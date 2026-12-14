@@ -1,4 +1,4 @@
-/* Spitalik Health – šifrovanie údajov heslom (WebCrypto: PBKDF2-SHA256 + AES-GCM 256).
+/* Spitalik Medication & Visits Tracker – šifrovanie údajov heslom (WebCrypto: PBKDF2-SHA256 + AES-GCM 256).
    Bez závislostí; funguje v prehliadači aj v Node.js (testy). Heslo sa neukladá – ukladá sa len soľ.
    Ak heslo zabudnete, údaje sa nedajú obnoviť. */
 (function (root) {

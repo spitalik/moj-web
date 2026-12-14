@@ -61,10 +61,33 @@ document.addEventListener("click", e => {
     const ev = eveningRecord(), k = b.dataset.chip;
     ev.f[k] = !ev.f[k]; if (!ev.f[k]) delete ev.f[k];
     b.setAttribute("aria-pressed", String(!!ev.f[k]));
+    if (k === "nap") { if (!ev.f.nap) delete ev.napMin; markEveningDirty(); render(); return; }   // dĺžka šlofíka
     markEveningDirty(); return;
   }
-  if (b.dataset.cichip && ci) { const k = b.dataset.cichip; ci.f[k] = !ci.f[k]; if (!ci.f[k]) delete ci.f[k]; b.setAttribute("aria-pressed", String(!!ci.f[k])); return; }
-  if (b.dataset.ans !== undefined && ci) { ci.a[QUESTIONS[ci.step].key] = Number(b.dataset.ans); ci.step++; renderCheckin(); return; }
+  if (b.dataset.aid) {
+    const ev = eveningRecord();
+    if (ev.aid) delete ev.aid; else ev.aid = true;
+    b.setAttribute("aria-pressed", String(!!ev.aid));
+    markEveningDirty(); return;
+  }
+  if (b.dataset.nap) {
+    const ev = eveningRecord(), v = Number(b.dataset.nap);
+    if (!NAP_VALS.includes(v)) return;
+    if (ev.napMin === v) delete ev.napMin; else ev.napMin = v;
+    markEveningDirty(); render(); return;
+  }
+  if (b.dataset.cichip && ci) {
+    const k = b.dataset.cichip; ci.f[k] = !ci.f[k]; if (!ci.f[k]) delete ci.f[k]; b.setAttribute("aria-pressed", String(!!ci.f[k]));
+    if (k === "nap") { if (!ci.f.nap) delete ci.e.napMin; renderCheckin(); }
+    return;
+  }
+  if (b.dataset.ciaid && ci) { if (ci.e.aid) delete ci.e.aid; else ci.e.aid = true; b.setAttribute("aria-pressed", String(!!ci.e.aid)); return; }
+  if (b.dataset.cinap && ci) {
+    const v = Number(b.dataset.cinap);
+    if (NAP_VALS.includes(v)) { if (ci.e.napMin === v) delete ci.e.napMin; else ci.e.napMin = v; renderCheckin(); }
+    return;
+  }
+  if (b.dataset.ans !== undefined && ci) { ciAnswer(Number(b.dataset.ans)); return; }
   if (b.dataset.themeSet) { SET.theme = b.dataset.themeSet; saveSet(); applyTheme(); openSettings(); return; }
   if (b.dataset.explen) { SET.expLength = Number(b.dataset.explen); saveSet(); openSettings(); return; }
   if (b.dataset.sens) { SET.soundSensitivity = b.dataset.sens; saveSet(); openSettings(); return; }
@@ -110,6 +133,7 @@ document.addEventListener("click", e => {
       render(); break;
     }
     case "ciFactorsDone": if (ci) { ci.step++; renderCheckin(); } break;
+    case "ciNext": ciNext(); break;
     case "gotoEvening": UI.tab = "log"; UI.logMode = "evening"; UI.evDate = null; render(); break;
     case "detail": openDetail(b.dataset.k); break;
     case "close": closeSheet(); break;
@@ -183,7 +207,8 @@ $("#modal").addEventListener("click", e => { if (e.target.id === "modal") closeM
 // Počet a dĺžka ukážok z textových polí: uloží sa len celé číslo (počet od 0, dĺžka od 1 s).
 const CLIP_FIELDS = {
   "set-clipn-snore": ["clipSnoreN", 0], "set-clips-snore": ["clipSnoreSec", 1],
-  "set-clipn-noise": ["clipNoiseN", 0], "set-clips-noise": ["clipNoiseSec", 1]
+  "set-clipn-noise": ["clipNoiseN", 0], "set-clips-noise": ["clipNoiseSec", 1],
+  "set-clipn-talk": ["clipTalkN", 0], "set-clips-talk": ["clipTalkSec", 1]
 };
 function setClipNum(input) {
   const [key, min] = CLIP_FIELDS[input.id];
@@ -191,7 +216,7 @@ function setClipNum(input) {
   const ok = /^\d+$/.test(v) && +v >= min;
   input.setAttribute("aria-invalid", ok ? "false" : "true");
   if (ok) { SET[key] = +v; saveSet(); }
-  const kind = input.id.slice(-5), err = $("#err-" + kind);
+  const kind = input.id.replace(/^set-clip[ns]-/, ""), err = $("#err-" + kind);
   const bad = ["n", "s"].filter(x => $("#set-clip" + x + "-" + kind).getAttribute("aria-invalid") === "true");
   err.textContent = [bad.includes("n") ? L("errCount") : "", bad.includes("s") ? L("errLen") : ""].filter(Boolean).join(" ");
   err.hidden = !bad.length;
@@ -212,8 +237,9 @@ document.addEventListener("change", e => {
 document.addEventListener("input", e => {
   if (e.target.id === "set-name") { SET.name = e.target.value.trim(); saveSet(); }
   if (e.target.id === "cf-name") UI.cfName = e.target.value;
-  if (e.target.id === "ci-bed" || e.target.id === "ci-up") ciTimeInput(e.target);
-  if (/^set-clip[ns]-(snore|noise)$/.test(e.target.id)) setClipNum(e.target);
+  if (/^ci-(bed|off|wake|up)$/.test(e.target.id)) ciTimeInput(e.target);
+  if (e.target.id === "ci-num") { e.target.setAttribute("aria-invalid", "false"); const er = $("#err-num"); if (er) er.hidden = true; }
+  if (/^set-clip[ns]-(snore|noise|talk)$/.test(e.target.id)) setClipNum(e.target);
   if (e.target.id === "set-kbps") { SET.clipKbps = Number(e.target.value); saveSet(); }
   if (e.target.id === "set-auto-from" || e.target.id === "set-auto-to") {
     const from = $("#set-auto-from"), to = $("#set-auto-to");

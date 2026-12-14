@@ -85,7 +85,7 @@ public class AlarmService extends Service {
         Intent full = new Intent(this, AlarmActivity.class).putExtra("alarm", json)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_NO_USER_ACTION);
         PendingIntent fullPi = PendingIntent.getActivity(this, 2, full, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
-        String title = a.optString("title", "Spitalik Health");
+        String title = a.optString("title", "Spitalik Medication & Visits Tracker");
         String body = a.optString("body", "");
         return new NotificationCompat.Builder(this, CHANNEL)
                 .setSmallIcon(R.drawable.ic_stat_alarm)
@@ -187,7 +187,7 @@ public class AlarmService extends Service {
                     : PendingIntent.getActivity(this, 3, open, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
             Notification n = new NotificationCompat.Builder(this, CHANNEL_MISSED)
                     .setSmallIcon(R.drawable.ic_stat_alarm)
-                    .setContentTitle(a.optString("title", "Spitalik Health"))
+                    .setContentTitle(a.optString("title", "Spitalik Medication & Visits Tracker"))
                     .setContentText(a.optString("body", ""))
                     .setContentIntent(pi)
                     .setAutoCancel(true)

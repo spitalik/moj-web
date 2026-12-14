@@ -48,10 +48,17 @@ const SEG_MS = 10 * 60000;   // celá noc sa ukladá po 10-minútových častiac
 // Kvalita ukážok (kbit/s); 0 = predvolená prehliadača (zvyčajne ~128 kbit/s)
 const CLIP_KBPS = [[16, "kbps16"], [32, "kbps32"], [64, "kbps64"], [128, "kbps128"], [0, "kbpsDefBrowser"]];   // kľúče v slovníku
 // Počet a dĺžka ukážok podľa druhu zvuku (z nastavení; neplatná hodnota = predvolená).
+const CLIP_SET = { snore: ["clipSnoreN", "clipSnoreSec", 4, 10], noise: ["clipNoiseN", "clipNoiseSec", 8, 10], talk: ["clipTalkN", "clipTalkSec", 4, 20] };
+const CLIP_KINDS = Object.keys(CLIP_SET);
 function clipConf(kind) {
-  const n = kind === "snore" ? SET.clipSnoreN : SET.clipNoiseN, sec = kind === "snore" ? SET.clipSnoreSec : SET.clipNoiseSec;
-  return { n: !SET.soundAudio ? 0 : Number.isInteger(n) && n >= 0 ? n : 4, ms: (Number.isInteger(sec) && sec > 0 ? sec : 10) * 1000 };
+  const c = CLIP_SET[kind] || CLIP_SET.noise, n = SET[c[0]], sec = SET[c[1]];
+  return { n: !SET.soundAudio ? 0 : Number.isInteger(n) && n >= 0 ? n : c[2], ms: (Number.isInteger(sec) && sec > 0 ? sec : c[3]) * 1000 };
 }
+const anyClips = () => SET.soundAudio && CLIP_KINDS.some(k => clipConf(k).n > 0);
+// druh uloženej ukážky: len známe hodnoty (údaje môžu pochádzať zo zálohy)
+const clipKind = k => CLIP_KINDS.includes(k) ? k : "noise";
+const KIND_CLS = { snore: "t-lamp", talk: "t-mid", noise: "muted" };
+const KIND_KEY = { snore: "kindSnore", talk: "kindTalk", noise: "kindNoise" };
 let rec = null;      // prebiehajúci nočný záznam
 let wake = null;     // zámok obrazovky (Screen Wake Lock)
 
@@ -95,7 +102,7 @@ function newRec(start, o) {
     stream: null, ctx: null, an: null, src: null, sr: 48000, start, auto: false, autoEnd: SET.autoOn ? nextAutoEnd(start) : Infinity,
     td: new Float32Array(FFT_N), fd: new Float32Array(FFT_N / 2),
     det: new SleepSound.Detector({ sensitivity: SET.soundSensitivity }),
-    clips: [], clipRec: null, clipDone: null, lastClipT: 0, db: -100, n: 0, live: { snoreMin: 0, noise: 0 },
+    clips: [], clipRec: null, clipDone: null, lastClipT: 0, db: -100, n: 0, live: { snoreMin: 0, noise: 0, talk: 0 },
     full: !!(SET.soundAudio && SET.soundFull), segs: [], segRec: null, segFrom: 0, segDones: [],
     native: false, nIdx: 0, mIdx: 0, motion: [], hasMotion: false, lastT: 0, storedAt: start, segAsk: new Set(), segQ: Promise.resolve()
   }, o);
@@ -172,12 +179,13 @@ function pollNative(r) {
 function feedNative(r, d) {
   if (!d || typeof d !== "object") return;
   const t = Array.isArray(d.t) ? d.t : [], db = Array.isArray(d.db) ? d.db : [], low = Array.isArray(d.low) ? d.low : [];
+  const f0 = Array.isArray(d.f0) ? d.f0 : [];   // výška hlasu (staršia služba ju neposiela)
   const n = Math.min(t.length, db.length, low.length);
   if (Number(d.sr) > 0) r.sr = Number(d.sr);
   r.batch = true;
   for (let i = 0; i < n; i++) {
     const ti = Number(t[i]);
-    if (Number.isFinite(ti) && ti >= r.lastT) { feedTick(r, ti, Number(db[i]) || -100, Number(low[i]) || 0); r.lastT = ti; }
+    if (Number.isFinite(ti) && ti >= r.lastT) { feedTick(r, ti, Number(db[i]) || -100, Number(low[i]) || 0, Number(f0[i]) || 0); r.lastT = ti; }
   }
   r.batch = false;
   r.nIdx += n;
@@ -351,12 +359,12 @@ function tick() {
     r.an.getFloatTimeDomainData(r.td);
     r.an.getFloatFrequencyData(r.fd);
   } else return;
-  feedTick(r, Date.now(), SleepSound.levelDb(r.td), SleepSound.lowRatio(r.fd, r.sr, FFT_N));
+  feedTick(r, Date.now(), SleepSound.levelDb(r.td), SleepSound.lowRatio(r.fd, r.sr, FFT_N), SleepSound.pitchHz(r.td, r.sr));
 }
 // Jedna snímka zvuku (každých 100 ms): now = čas snímky (pri počúvaní v službe prichádzajú po dávkach).
-function feedTick(r, now, db, low) {
+function feedTick(r, now, db, low, f0) {
   r.db = db;
-  const ev = r.det.feed(now, db, low);
+  const ev = r.det.feed(now, db, low, f0);
   // po obnovení appky detektor znova prejde celú noc; ukážky starších zvukov už existujú
   if (ev && ev.type === "start" && !(now <= r.replayUntil)) maybeClip(r, ev.t, now);
   if (ev && ev.type === "end" && r.clipRec && ev.event.start === r.clipT) clipKnown(r, ev.event.kind);
@@ -364,7 +372,7 @@ function feedTick(r, now, db, low) {
   if (r.segRec && now - r.segFrom >= SEG_MS) { r.segRec.stop(); startSeg(r); }
   if (!r.native && r.n > 0 && r.n % 600 === 0) storeNight(r, now, true);   // každú minútu (služba: feedNative)
   if (++r.n % 10 === 0) {
-    if (r.n % 100 === 0) { const s = r.det.summary(now); r.live = { snoreMin: s.snoreMin, noise: s.noise }; }
+    if (r.n % 100 === 0) { const s = r.det.summary(now); r.live = { snoreMin: s.snoreMin, noise: s.noise, talk: s.talk }; }
     if (!r.batch) updateNight();
   }
 }
@@ -403,14 +411,14 @@ function startSeg(r) {
   mr.start();
 }
 function maybeClip(r, t, now) {
-  const mime = r.native ? "audio/mp4" : clipMime(), sn = clipConf("snore"), no = clipConf("noise");
-  if (mime === null || (!sn.n && !no.n) || r.clipRec || t - r.lastClipT < CLIP_SPACING) return;
+  const mime = r.native ? "audio/mp4" : clipMime(), sn = clipConf("snore"), conf = CLIP_KINDS.map(clipConf);
+  if (mime === null || !conf.some(c => c.n) || r.clipRec || t - r.lastClipT < CLIP_SPACING) return;
   let mr;
   if (r.native) mr = { native: true, state: "recording" };   // zvuk drží služba, ukážku si vypýtame v stopClip
   else try { mr = new MediaRecorder(r.stream, recOpts(mime)); } catch (e) { return; }
   r.lastClipT = t;
   r.clipRec = mr; r.clipT = t; r.clipFrom = now; r.clipDrop = false;
-  r.clipLen = Math.max(sn.n ? sn.ms : 0, no.n ? no.ms : 0);
+  r.clipLen = Math.max(...conf.map(c => c.n ? c.ms : 0));
   // počas chrápania (už rozpoznaná séria) bude aj ďalší zvuk pravdepodobne chrápanie
   const last = r.det.events[r.det.events.length - 1];
   if (last && last.kind === "snore" && t - last.end < 15000 && sn.n) r.clipLen = sn.ms;
@@ -431,9 +439,7 @@ function maybeClip(r, t, now) {
 // Zvuk s ukážkou skončil: dĺžku ukážky nastavíme podľa jeho druhu.
 // Kandidát na chrápanie ('cand') sa ešte môže stať chrápaním, preto beží ďalej.
 function clipKnown(r, kind) {
-  const sn = clipConf("snore"), no = clipConf("noise");
-  if (kind === "snore") r.clipLen = sn.n ? sn.ms : 0;
-  else if (kind === "noise") r.clipLen = no.n ? no.ms : 0;
+  if (CLIP_KINDS.includes(kind)) { const c = clipConf(kind); r.clipLen = c.n ? c.ms : 0; }
   if (!r.clipLen) { r.clipDrop = true; stopClip(r); }
 }
 function stopClip(r, now) {
@@ -454,7 +460,7 @@ function stopClip(r, now) {
 function trimClips(r) {
   const info = c => ({ c, kind: r.det.kindAt(c.t) || "noise", peak: r.det.peakAt(c.t) });
   const drop = c => { r.clips = r.clips.filter(x => x !== c); IDB.del(c.id).catch(() => {}); };
-  ["snore", "noise"].forEach(kind => {
+  CLIP_KINDS.forEach(kind => {
     const list = r.clips.map(info).filter(x => x.kind === kind).sort((a, b) => b.peak - a.peak);
     list.slice(clipConf(kind).n).forEach(x => drop(x.c));
   });
@@ -538,7 +544,7 @@ function showNight() {
     '<div class="night-top"><i></i>' + L("nightTop") + "</div>" +
     '<div class="night-main"><div class="night-clock" id="n-clock"></div><div id="n-sub" class="small"></div>' +
     '<div class="night-lvl" aria-hidden="true"><i id="n-lvl"></i></div>' +
-    '<div class="night-stats"><div><b id="n-snore">0</b><span>' + L("minSnoring") + '</span></div><div><b id="n-noise">0</b><span>' + L("soundsLabel") + "</span></div></div>" +
+    '<div class="night-stats"><div><b id="n-snore">0</b><span>' + L("minSnoring") + '</span></div><div><b id="n-noise">0</b><span>' + L("soundsLabel") + '</span></div><div><b id="n-talk">0</b><span>' + L("talkLabel") + "</span></div></div>" +
     '<p class="night-tip" id="n-tip"></p></div>' +
     '<button class="night-stop" data-act="askStopNight" type="button">' + L("btnStopRec") + "</button>";
   $("#night").hidden = false;
@@ -634,6 +640,7 @@ function updateNight() {
   $("#n-lvl").style.width = clamp((r.db - r.det.floor) / 40, 0, 1) * 100 + "%";
   $("#n-snore").textContent = r.live.snoreMin;
   $("#n-noise").textContent = r.live.noise;
+  $("#n-talk").textContent = r.live.talk || 0;
   const tip = $("#n-tip");
   const st = r.ctx ? r.ctx.state : r.native && r.nativeErr ? "suspended" : "running";
   if (r.bg === true && st !== "suspended") {
@@ -681,14 +688,15 @@ function chartFrame(s, n, H, pt, pb, aria, bars) {
 }
 const chartBar = (cls, x, w, y, h) => '<rect class="' + cls + '" x="' + x + '" y="' + y.toFixed(1) + '" width="' + w + '" height="' + h.toFixed(1) + '" rx="1"/>';
 
-// Graf noci: sivá = najhlasnejší zvuk v 5-min úseku, žltá = koľko z úseku bolo chrápanie.
+// Graf noci: sivá = najhlasnejší zvuk v 5-min úseku, žltá = koľko z úseku bolo chrápanie, fialová značka hore = rozprávanie.
 function soundChart(s, key) {
   const tl = s.timeline, H = 120, top = Math.max(30, ...tl.map(b => b.peak));
-  const svg = chartFrame(s, tl.length, H, 8, 20, L("soundChartAria"), ({ bw, ih, pt, B }) => tl.map((b, i) => {
+  const svg = chartFrame(s, tl.length, H, 14, 20, L("soundChartAria"), ({ bw, ih, pt, B }) => tl.map((b, i) => {
     const x = (CHART_PL + i * bw + 0.6).toFixed(1), w = Math.max(1.5, bw - 1.2).toFixed(1), t0 = s.start + i * B;
     let r = "";
     if (b.peak > 0) { const h = Math.max(1, b.peak / top * ih); r += chartBar("b-off", x, w, pt + ih - h, h); }
     if (b.snore > 0) { const h = Math.max(1.5, Math.min(1, b.snore / 300) * ih); r += chartBar("b-on", x, w, pt + ih - h, h); }
+    if (b.talk > 0) r += chartBar("b-talk", x, Math.max(3, Number(w)).toFixed(1), pt - 12, 8);   // značka nad grafom
     return r;
   }).join(""));
   return '<div class="chart" data-chart="' + key + '">' + svg + "</div>";
@@ -712,6 +720,7 @@ function pickText(s, i) {
   const b = (s.timeline || [])[i] || { snore: 0, noise: 0, peak: 0 };
   const parts = [L("pickRange", { from: clock(t0), to: clock(t1) })];
   parts.push(b.snore >= 60 ? L("snoreMinLine", { m: Math.round(b.snore / 60) }) : b.snore > 0 ? L("pickSnoreSec", { s: Math.round(b.snore) }) : L("noSnore"));
+  if (b.talk > 0) parts.push(L("pickTalk", { s: Math.round(b.talk) }));
   parts.push(Ln("pl.sounds", b.noise || 0) + (b.peak > 0 ? ", " + L("pickLoud", { db: Math.round(b.peak) }) : ""));
   const m = s.motion;
   if (m && Array.isArray(m.act) && !m.still && i < m.act.length) parts.push(m.act[i] > 0 ? L("moveBar", { n: m.act[i] * 30 }) : L("pickNoMove"));
@@ -742,7 +751,7 @@ function motionLines(s) {
   return '<p class="small">' + L("moveLine", { on: clock(m.onset), off: clock(m.final), lat: m.latencyMin, sleep: hmShort(m.sleepMin / 60), wakes: m.wakes }) + "</p>";
 }
 function soundLine(s) {
-  return (s.snoreMin ? L("snoreMinLine", { m: s.snoreMin }) : L("noSnore")) + " · " + Ln("pl.sounds", s.noise);
+  return (s.snoreMin ? L("snoreMinLine", { m: s.snoreMin }) : L("noSnore")) + (s.talk > 0 ? " · " + Ln("pl.talk", s.talk) : "") + " · " + Ln("pl.sounds", s.noise);
 }
 
 // Zvuková stopa noci ako karty: súhrn s grafom zvuku, ukážky, pohyb na posteli, časti celej noci.
@@ -754,24 +763,27 @@ function soundSections(key) {
   let h = '<div class="card"><div class="eyebrow">' + L("soundNight") + '</div><div class="stats">' +
     stat(hmShort((s.end - s.start) / 3600000), L("statRec")) + stat(L("unitMin", { n: s.snoreMin }), L("statSnore")) +
     stat(s.noise, L("soundsLabel")) + stat(s.loudest ? clock(s.loudest.t) : "–", L("statLoudest")) + "</div>";
+  if (s.talk > 0) h += '<p class="small">' + L("talkLine", { n: Ln("pl.talk", s.talk), s: Math.round(s.talkSec || 0) }) + "</p>";
   if (s.gapMin > 0) h += '<p class="small t-lamp">' + L("gapLine", { m: s.gapMin }) + "</p>";
   if (s.interrupted && s.cause) h += '<p class="small t-lamp">' + L("stop." + s.cause, { time: clock(s.causeAt || s.end) }) + "</p>";
   else if (s.interrupted) h += '<p class="small t-lamp">' + L("interruptedLine", { time: clock(s.end) }) + "</p>";
   if (s.interrupted && /^(webview|sysUpdate)$/.test(s.cause)) h += '<p class="small">' + L("stopUpdateTip") + "</p>";
   if ((s.gapMin > 0 || (s.interrupted && (!s.cause || /^(system|memory)$/.test(s.cause)))) && powerApi()) h += '<p class="small">' + L("powerHint") + '</p><button class="btn ghost" data-act="fixPower" type="button">' + L("powerFix") + "</button>";
   h += soundChart(s, k) +
-    '<div class="legend"><span><i style="background:var(--lamp)"></i>' + L("legendSnore") + '</span><span><i style="background:var(--bar)"></i>' + L("legendLoud") + "</span></div>" + info +
+    '<div class="legend"><span><i style="background:var(--lamp)"></i>' + L("legendSnore") + "</span>" +
+    (s.talk > 0 ? '<span><i style="background:var(--mid)"></i>' + L("legendTalk") + "</span>" : "") +
+    '<span><i style="background:var(--bar)"></i>' + L("legendLoud") + "</span></div>" + info +
     // vymazanie hneď pod súhrnom noci, nie na konci okna, kde ho na Androide prekrývajú systémové tlačidlá
     '<button class="btn danger del-night" data-act="askDelSound" data-key="' + key + '" type="button">' + L("btnDelSound") + "</button></div>";
   h += '<div class="card"><div class="eyebrow">' + L("clipsEyebrow") + "</div>";
   if (s.clips && s.clips.length) {
     s.clips.slice().sort((a, b) => a.t - b.t).forEach(c => {
       h += '<div class="clip"><button class="icon-btn" data-act="playClip" data-id="' + esc(c.id) + '" type="button" aria-label="' + L("playClipAria", { time: clock(c.t) }) + '">▶</button>' +
-        "<span>" + clock(c.t) + ' · <span class="' + (c.kind === "snore" ? "t-lamp" : "muted") + '">' + L(c.kind === "snore" ? "kindSnore" : "kindNoise") + "</span></span>" +
+        "<span>" + clock(c.t) + ' · <span class="' + KIND_CLS[clipKind(c.kind)] + '">' + L(KIND_KEY[clipKind(c.kind)]) + "</span></span>" +
         '<span class="small muted">+' + Math.round(c.peak) + " dB</span></div>";
     });
   } else {
-    h += '<p class="small muted">' + L(SET.soundAudio && (SET.clipSnoreN || SET.clipNoiseN) ? "noClips" : "clipsOff") + "</p>";
+    h += '<p class="small muted">' + L(anyClips() ? "noClips" : "clipsOff") + "</p>";
   }
   h += "</div>";
   if (s.motion) {

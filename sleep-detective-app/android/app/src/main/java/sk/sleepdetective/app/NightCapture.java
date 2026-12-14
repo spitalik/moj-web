@@ -13,8 +13,8 @@ import java.util.List;
 /**
  * Nočné počúvanie priamo v procese appky (bez WebView).
  *
- * Číta mikrofón (AudioRecord, 16 kHz) a každých 100 ms zvuku spočíta z posledných 32 ms hlasitosť a podiel
- * nízkych frekvencií – rovnaké výpočty ako sound.js (levelDb, spectrumDb, lowRatio). Výsledky si drží celú noc
+ * Číta mikrofón (AudioRecord, 16 kHz) a každých 100 ms zvuku spočíta z posledných 32 ms hlasitosť, podiel
+ * nízkych frekvencií a výšku hlasu – rovnaké výpočty ako sound.js (levelDb, spectrumDb, lowRatio, pitchHz). Výsledky si drží celú noc
  * (asi 0,6 MB za hodinu); appka ich vo WebView vyzdvihuje po dávkach a spracuje detektorom.
  *
  * Prečo nie vo WebView: HyperOS (Xiaomi) pri zhasnutej obrazovke ukončí proces WebView, ktorý minie viac
@@ -43,9 +43,9 @@ final class NightCapture implements Runnable {
     volatile long busyNs = 0;   // čas procesora strávený výpočtom (na meranie záťaže)
     volatile long readNs = 0, reads = 0;   // čas procesora v AudioRecord.read a počet volaní
 
-    // výsledky snímok (t v ms, hlasitosť v dBFS, podiel nízkych frekvencií)
+    // výsledky snímok (t v ms, hlasitosť v dBFS, podiel nízkych frekvencií, výška hlasu v Hz alebo 0)
     private long[] tt = new long[36000];
-    private float[] tdb = new float[36000], tlow = new float[36000];
+    private float[] tdb = new float[36000], tlow = new float[36000], tf0 = new float[36000];
     private int tn = 0;
 
     // posledné minúty zvuku pre ukážky (16 kHz); anchorT = čas konca posledného bloku, anchorN = počet vzoriek
@@ -139,6 +139,7 @@ final class NightCapture implements Runnable {
         int have = 0;
         float[] td = new float[n];
         Fft fft = new Fft(n);
+        Yin yin = new Yin();
         short[] down = new short[step + 8];
         long acc = 0; int cnt = 0, phase = 0;   // zníženie frekvencie na 16 kHz (priemer vzoriek)
         long next = SystemClock.uptimeMillis();
@@ -176,6 +177,7 @@ final class NightCapture implements Runnable {
                 for (int i = 0, o = off + step - n; i < n; i++) td[i] = big[o + i] / 32768f;   // posledných n vzoriek snímky
                 float db = levelDb(td);
                 float low = fft.lowRatio(td, sr);
+                float f0 = yin.pitchHz(pcm, po + dn - Yin.N, Yin.N);   // zo zvuku 16 kHz
                 busyNs += android.os.Debug.threadCpuTimeNanos() - t0;
                 synchronized (this) {
                     if (keep) {
@@ -187,7 +189,7 @@ final class NightCapture implements Runnable {
                     anchorT = t;
                     if (tn < MAX_TICKS) {
                         if (tn == tt.length) grow();
-                        tt[tn] = t; tdb[tn] = db; tlow[tn] = low; tn++;
+                        tt[tn] = t; tdb[tn] = db; tlow[tn] = low; tf0[tn] = f0; tn++;
                     }
                 }
                 if (full) writeSeg(pcm, po, dn, t);
@@ -200,9 +202,9 @@ final class NightCapture implements Runnable {
 
     private void grow() {
         int n = Math.min(MAX_TICKS, tt.length * 2);
-        long[] a = new long[n]; float[] b = new float[n], c = new float[n];
-        System.arraycopy(tt, 0, a, 0, tn); System.arraycopy(tdb, 0, b, 0, tn); System.arraycopy(tlow, 0, c, 0, tn);
-        tt = a; tdb = b; tlow = c;
+        long[] a = new long[n]; float[] b = new float[n], c = new float[n], e = new float[n];
+        System.arraycopy(tt, 0, a, 0, tn); System.arraycopy(tdb, 0, b, 0, tn); System.arraycopy(tlow, 0, c, 0, tn); System.arraycopy(tf0, 0, e, 0, tn);
+        tt = a; tdb = b; tlow = c; tf0 = e;
     }
 
     private void writeSeg(short[] s, int off, int n, long now) {
@@ -236,8 +238,9 @@ final class NightCapture implements Runnable {
         int f = Math.max(0, Math.min(from, tn));
         int n = tn - f;
         r.from = f;
-        r.t = new long[n]; r.db = new float[n]; r.low = new float[n];
+        r.t = new long[n]; r.db = new float[n]; r.low = new float[n]; r.f0 = new float[n];
         System.arraycopy(tt, f, r.t, 0, n); System.arraycopy(tdb, f, r.db, 0, n); System.arraycopy(tlow, f, r.low, 0, n);
+        System.arraycopy(tf0, f, r.f0, 0, n);
         return r;
     }
 
@@ -262,7 +265,7 @@ final class NightCapture implements Runnable {
         return out;
     }
 
-    static final class Ticks { int from; long[] t; float[] db, low; }
+    static final class Ticks { int from; long[] t; float[] db, low, f0; }
 
     // ---- rovnaké výpočty ako sound.js ----
 
@@ -273,6 +276,47 @@ final class NightCapture implements Runnable {
         return rms > 0 ? (float) (20 * Math.log10(rms)) : -100f;
     }
 
+
+    /**
+     * Výška hlasu 85–400 Hz metódou YIN zo zvuku 16 kHz, alebo 0 pre neznelý zvuk – to isté ako pitchHz() v sound.js
+     * (tam sa zvuk najprv zníži na ~16 kHz). Okno 20 ms + najdlhšia perióda; asi 0,1 ms procesora na snímku.
+     */
+    static final class Yin {
+        static final int RATE = CLIP_SR, W = 320, MAX_LAG = RATE / 85, MIN_LAG = (RATE + 399) / 400, N = W + MAX_LAG;
+        static final double THR = 0.3;
+        final double[] x = new double[N], d = new double[MAX_LAG + 2];
+
+        float pitchHz(short[] s, int off, int len) {
+            if (off < 0 || len < N) return 0f;
+            int base = off + len - N;
+            double m = 0;
+            for (int i = 0; i < N; i++) { x[i] = s[base + i] / 32768.0; m += x[i]; }
+            m /= N;
+            double en = 0;
+            for (int i = 0; i < N; i++) { x[i] -= m; en += x[i] * x[i]; }
+            if (en / N < 1e-10) return 0f;
+            double run = 0;
+            int tau = -1, last = MAX_LAG;
+            d[0] = 1;
+            for (int t = 1; t <= MAX_LAG; t++) {
+                double sum = 0;
+                for (int i = 0; i < W; i++) { double v = x[i] - x[i + t]; sum += v * v; }
+                run += sum;
+                d[t] = run > 0 ? sum * t / run : 1;
+                if (tau < 0) { if (t >= 2 && d[t] < THR) tau = t; }
+                else if (d[t] < d[tau]) tau = t;
+                else { last = t; break; }
+            }
+            if (tau < MIN_LAG) return 0f;
+            double tt = tau;
+            if (tau < last) {
+                double a = d[tau - 1], b = d[tau], c = d[tau + 1], den = a - 2 * b + c;
+                if (den > 0) tt = tau + 0.5 * (a - c) / den;
+            }
+            double hz = RATE / tt;
+            return hz >= 85 && hz <= 400 ? (float) (Math.round(hz * 10) / 10.0) : 0f;
+        }
+    }
 
     /** FFT s Blackmanovým oknom ako AnalyserNode / sound.js spectrumDb(). */
     static final class Fft {

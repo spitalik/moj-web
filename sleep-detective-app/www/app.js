@@ -27,6 +27,8 @@ const BASE_FACTORS = [
 // Staršie verzie ukladali teplotu v spálni z posuvníka (predvolene 20 °C), ktorá sa nikde nevyhodnocovala.
 // Nahradil ju faktor „Teplá spálňa“: pri 22 °C a viac bol posuvník zjavne posunutý na teplo, nižšie hodnoty sa zahodia.
 const WARM_FROM = 22;
+// Dĺžka šlofíka pri večernom zázname (minúty): do 30 min, 30–60 min, viac ako hodina.
+const NAP_VALS = [20, 45, 90];
 // Vlastné faktory si používateľ pridá v nastaveniach (D.custom). Zoznam FACTORS sa skladá znova po každej zmene.
 const MAX_CUSTOM = 8;
 const CUSTOM_ICONS = ["🔹", "🌡️", "🖥️", "🍫", "🍺", "🚬", "💊", "🧘", "🌙", "🩸", "🧳", "🐶"];
@@ -66,12 +68,19 @@ function cleanData(d) {
   const x = Object.assign(emptyData(), cleanDeep(isObj(d) ? d : {}, 0));
   x.nights = (Array.isArray(x.nights) ? x.nights : []).filter(n => isObj(n) && okDate(n.date));
   // čas uloženia a vstávania z ranného záznamu: len „HH:MM“, inak ho zahodíme
-  x.nights.forEach(n => ["bed", "up"].forEach(k => { if (k in n && !okHm(n[k])) delete n[k]; }));
+  x.nights.forEach(n => ["bed", "off", "wake", "up"].forEach(k => { if (k in n && !okHm(n[k])) delete n[k]; }));
+  // spánkový denník: bdenie v noci a skoré prebudenie v celých minútach, značka v: 2 (presné údaje); inak preč
+  x.nights.forEach(n => {
+    ["waso", "early"].forEach(k => { if (k in n && !(Number.isInteger(n[k]) && n[k] >= 0 && n[k] <= 720)) delete n[k]; });
+    if ("v" in n && n.v !== 2) delete n.v;
+  });
   ["evenings", "verdicts", "sounds"].forEach(k => { if (!isObj(x[k])) x[k] = {}; });
   Object.keys(x.evenings).forEach(k => {
     const e = x.evenings[k];
     if (!okDate(k) || !isObj(e)) { delete x.evenings[k]; return; }
     if (!isObj(e.f)) e.f = {};
+    if ("aid" in e && e.aid !== true) delete e.aid;   // liek alebo prípravok na spanie
+    if ("napMin" in e && !NAP_VALS.includes(e.napMin)) delete e.napMin;
     if ("temp" in e) {
       if (typeof e.temp === "number" && e.temp >= WARM_FROM) e.f.warmRoom = true;
       delete e.temp;
@@ -83,6 +92,12 @@ function cleanData(d) {
     if ("motion" in s) { const m = cleanMotion(s.motion); if (m) s.motion = m; else delete s.motion; }
     if ("cause" in s && !STOP_CAUSE_CODES.includes(s.cause)) { delete s.cause; delete s.causeAt; }
     if ("causeAt" in s && !(typeof s.causeAt === "number" && isFinite(s.causeAt))) delete s.causeAt;
+    // rozprávanie zo spánku: počty len ako nezáporné čísla, druh ukážky len zo známych hodnôt
+    const okCount = (v, max) => Number.isInteger(v) && v >= 0 && v <= max;
+    if ("talk" in s && !okCount(s.talk, 10000)) delete s.talk;
+    if ("talkSec" in s && !okCount(s.talkSec, 86400)) delete s.talkSec;
+    if (Array.isArray(s.timeline)) s.timeline.forEach(b => { if (isObj(b) && "talk" in b && !okCount(b.talk, 300)) delete b.talk; });
+    if (Array.isArray(s.clips)) s.clips.forEach(c => { if (isObj(c) && !SOUND_KINDS.includes(c.kind)) c.kind = "noise"; });
   });
   Object.keys(x.verdicts).forEach(k => { if (!isObj(x.verdicts[k])) delete x.verdicts[k]; });
   x.closed = (Array.isArray(x.closed) ? x.closed : []).filter(isObj).map(c => {
@@ -140,6 +155,7 @@ const longRaw = s => dtf("l", { weekday: "long", day: "numeric", month: "long" }
 const long = s => { const w = longRaw(s); return w.charAt(0).toUpperCase() + w.slice(1); };
 const hmShort = h => { const m = Math.round(h * 60); return Math.floor(m / 60) + ":" + String(m % 60).padStart(2, "0"); };
 const clock = ms => { const d = new Date(ms); return d.getHours() + ":" + String(d.getMinutes()).padStart(2, "0"); };
+const SOUND_KINDS = ["snore", "noise", "talk"];   // druhy zvuku v ukážkach
 const nightsN = n => Ln("pl.nights", n);   // „3 noci“
 
 // ---------- Natívna appka (Capacitor: Android, iOS) ----------
@@ -157,8 +173,9 @@ const DATA_KEY = "sleepDetective.data.v2";
 const SET_KEY = "sleepDetective.settings.v1";
 const LEGACY_KEY = "sleepDetective.state.v1";   // staré ukážkové dáta z prototypu
 const emptyData = () => ({
-  nights: [],      // ranné check-iny: { date, quality, duration, latency, wakes, energy, bed?, up? } (bed/up = „HH:MM“)
-  evenings: {},    // večerné záznamy podľa dátumu: { f: {faktor: true}, saved }
+  nights: [],      // ranné check-iny: { date, quality, duration, latency, wakes, energy, bed?, off?, wake?, up?, waso?, early?, v? }
+                   // (časy „HH:MM“; waso/early v minútach; v: 2 = presný spánkový denník, staršie bez v mali rozpätia)
+  evenings: {},    // večerné záznamy podľa dátumu: { f: {faktor: true}, saved, aid?: true (liek na spanie), napMin? (dĺžka šlofíka) }
   exp: null,       // bežiaci experiment: { k, start, length }
   verdicts: {},    // výsledky experimentov podľa faktora
   closed: [],      // uzavreté experimenty
@@ -168,7 +185,7 @@ const emptyData = () => ({
 });
 let D = emptyData();
 let SET = { theme: "dark", lang: I18.DEFAULT, name: "", expLength: 7, installDismissed: false, soundSensitivity: "medium",
-  clipSnoreN: 4, clipSnoreSec: 10, clipNoiseN: 8, clipNoiseSec: 10, clipKbps: 32,
+  clipSnoreN: 4, clipSnoreSec: 10, clipNoiseN: 8, clipNoiseSec: 10, clipTalkN: 4, clipTalkSec: 20, clipKbps: 32,
   soundAudio: true, soundFull: false, fullKeepDays: 14,
   autoOn: false, autoFrom: "22:30", autoTo: "07:00",
   recNotice: false,       // používateľ videl upozornenie o ľuďoch v izbe pred prvým nahrávaním
@@ -238,7 +255,7 @@ lightQuery.addEventListener("change", applyTheme);
 function nightsF() {
   return D.nights.map(n => {
     const ev = D.evenings[addDays(n.date, -1)];
-    return Object.assign({}, n, { f: ev ? ev.f : null });
+    return Object.assign({}, n, { f: ev ? ev.f : null, aid: !!(ev && ev.aid), napMin: ev && ev.napMin || null });
   });
 }
 const analyzable = () => nightsF().filter(n => n.f);

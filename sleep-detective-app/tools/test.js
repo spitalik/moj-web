@@ -17,9 +17,9 @@ function night(lengthMs, sounds, opts) {
   const out = [];
   for (let t = 0; t <= lengthMs; t += 100) {
     if (opts.skip && t > opts.skip[0] && t < opts.skip[1]) continue;
-    let db = typeof opts.base === 'function' ? opts.base(t) : -60, low = 0.3;
-    for (const s of sounds) if (t >= s.at && t < s.at + s.dur) { db = s.db; low = s.low; }
-    const r = d.feed(t, db, low);
+    let db = typeof opts.base === 'function' ? opts.base(t) : -60, low = 0.3, f0 = 0;
+    for (const s of sounds) if (t >= s.at && t < s.at + s.dur) { db = s.db; low = s.low; f0 = typeof s.f0 === 'function' ? s.f0(t) : s.f0 || 0; }
+    const r = d.feed(t, db, low, f0);
     if (r) out.push(r);
   }
   d.flush(lengthMs);
@@ -150,6 +150,95 @@ t('pohyb: telefón na stolíku (takmer bez pohybu) a príliš krátky záznam', 
   assert.ok(m.still && !('onset' in m), 'telefón mimo postele dal odhad spánku');
   assert.strictEqual(S.motionSummary(n.e.slice(0, 30), n.start, n.end), null);
   assert.strictEqual(S.motionSummary([{ t: 'x' }, null, 5], 0, 1), null, 'nezmysly');
+});
+
+// ---- rozprávanie zo spánku ----
+// slová: znelé snímky s meniacou sa výškou hlasu (melódia vety), medzi slovami krátke pauzy
+const speech = (from, words, f0) => Array.from({ length: words }, (_, i) => ({ at: from + i * 2500, dur: 2000, db: -38, low: 0.5,
+  f0: f0 || (t => (t % 700 < 150 ? 0 : 130 + 30 * Math.sin(t / 400))) }));
+
+t('rozprávanie: veta je jedna epizóda reči, nie hluk ani chrápanie', () => {
+  const { d, sum } = night(5 * 60000, speech(60000, 4));
+  assert.ok(d.events.length === 4 && d.events.every(e => e.kind === 'talk'), d.events.map(e => e.kind).join());
+  assert.strictEqual(sum.talk, 1);
+  assert.ok(sum.talkSec >= 7 && sum.talkSec <= 9, 'sekundy reči ' + sum.talkSec);
+  assert.strictEqual(sum.noise, 0);
+  assert.strictEqual(sum.snoreMin, 0);
+  assert.strictEqual(sum.timeline[0].talk, sum.talkSec);
+  assert.strictEqual(sum.loudest.kind, 'talk');
+  assert.strictEqual(d.kindAt(60000), 'talk');
+});
+
+t('rozprávanie: dve vety s dlhou pauzou sú dve epizódy', () => {
+  const { sum } = night(10 * 60000, speech(60000, 2).concat(speech(200000, 3)));
+  assert.strictEqual(sum.talk, 2);
+  assert.ok(sum.timeline[0].talk > 0 && sum.timeline[0].talk === sum.talkSec, 'časová os reči');
+});
+
+t('rozprávanie: stály tón (chladnička, 100 Hz) ani krátky znelý zvuk nie sú reč', () => {
+  const hum = night(3 * 60000, [{ at: 30000, dur: 3000, db: -40, low: 0.7, f0: 100 }]);
+  assert.strictEqual(hum.sum.talk, 0);
+  assert.strictEqual(hum.sum.noise, 1);
+  const short = night(3 * 60000, [{ at: 30000, dur: 300, db: -40, low: 0.4, f0: t => 120 + (t % 300) / 3 }]);
+  assert.strictEqual(short.sum.talk, 0, 'krátky zvuk');
+  const unvoiced = night(3 * 60000, [{ at: 30000, dur: 3000, db: -40, low: 0.3 }]);
+  assert.strictEqual(unvoiced.sum.talk, 0, 'šum bez hlasu');
+});
+
+t('rozprávanie: chrápanie s pravidelným tónom ostane chrápaním, reč sériu preruší', () => {
+  const steady = night(5 * 60000, breaths(60000, 20, 4000, 1200, -35, 0.8).map(b => Object.assign(b, { f0: 95 })));
+  assert.ok(steady.sum.snoreMin >= 1 && steady.sum.talk === 0, 'chrápanie so stálym tónom: ' + steady.sum.snoreMin + ' / ' + steady.sum.talk);
+  // dva nádychy, potom veta, potom dva nádychy: z ani jednej dvojice nie je séria chrápania
+  const mixed = night(5 * 60000, breaths(60000, 2, 4000, 1200, -35, 0.8).concat(speech(68500, 1), breaths(71500, 2, 4000, 1200, -35, 0.8)));
+  assert.strictEqual(mixed.sum.talk, 1);
+  assert.strictEqual(mixed.sum.snoreMin, 0);
+  assert.strictEqual(mixed.sum.episodes, 0);
+  // nezmyselná výška hlasu sa ignoruje
+  const bad = night(60000, [{ at: 10000, dur: 3000, db: -40, low: 0.4, f0: t => [NaN, -5, 5000, Infinity][t % 4] }]);
+  assert.strictEqual(bad.sum.talk, 0);
+});
+
+t('rozprávanie: znelé chrápanie (85–120 Hz so skokmi o oktávu, ako v skutočnej noci) nie je reč', () => {
+  // výdych 1,8 s každých 5 s; výška hlasu kolíše 85–115 Hz a občas skočí o oktávu (230–250 Hz)
+  const f0 = t => { const k = Math.floor(t / 100) % 9; return [0, 88, 95, 104, 112, 236, 98, 0, 250][k]; };
+  const { sum, d } = night(10 * 60000, breaths(60000, 40, 5000, 1800, -35, 0.7).map(b => Object.assign(b, { f0 })));
+  assert.strictEqual(sum.talk, 0, 'znelé chrápanie označené ako reč: ' + sum.talk);
+  assert.ok(sum.snoreMin >= 3, 'chrápanie: ' + sum.snoreMin);
+  assert.ok(d.events.every(e => d.kindAt(e.start) === 'snore'), 'druhy: ' + d.events.map(e => d.kindAt(e.start)).join());
+  // slovo s melódiou tesne pri chrápaní (do 30 s) sa neráta; to isté o 2 minúty neskôr áno
+  const near = night(10 * 60000, breaths(60000, 10, 5000, 1800, -35, 0.7).concat(speech(120000, 2)));
+  assert.strictEqual(near.sum.talk, 0, 'reč tesne po chrápaní');
+  const far = night(10 * 60000, breaths(60000, 10, 5000, 1800, -35, 0.7).concat(speech(250000, 2)));
+  assert.strictEqual(far.sum.talk, 1, 'reč 2 minúty po chrápaní');
+  assert.ok(far.sum.snoreMin >= 0 && far.sum.episodes === 1);
+  // osamotený výdych chrápania (skutočná noc 13. 12.): 0,8 s, znelý 93–178 Hz, takmer všetka energia pod 500 Hz
+  const lone = night(10 * 60000, [{ at: 200000, dur: 800, db: -45, low: 0.97, f0: t => [130, 119, 95, 93, 0, 175, 160, 0][Math.floor(t / 100) % 8] }]);
+  assert.strictEqual(lone.sum.talk, 0, 'osamotený hlboký výdych označený ako reč');
+  assert.strictEqual(lone.sum.noise, 1);
+});
+
+t('výška hlasu (YIN): samohláska, šum, hukot a pípanie pri 16 aj 48 kHz', () => {
+  let seed = 3; const rnd = () => (seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648 - 0.5;
+  const reson = (x, sr, f, bw) => {
+    const r = Math.exp(-Math.PI * bw / sr), c = 2 * r * Math.cos(2 * Math.PI * f / sr), q = -r * r, y = new Float64Array(x.length);
+    for (let i = 0; i < x.length; i++) y[i] = x[i] + c * (y[i - 1] || 0) + q * (y[i - 2] || 0);
+    let m = 0; for (const v of y) m = Math.max(m, Math.abs(v));
+    return Float32Array.from(y, v => v / m * 0.3);
+  };
+  [16000, 48000].forEach(sr => {
+    const n = sr <= 16000 ? 512 : 2048;
+    const pulses = f0 => { const x = new Float64Array(n); for (let i = 0; i < n; i += sr / f0) x[Math.floor(i)] = 1; return x; };
+    [110, 180, 250].forEach(f0 => {
+      const hz = S.pitchHz(reson(reson(pulses(f0), sr, 700, 110), sr, 1200, 120), sr);
+      assert.ok(Math.abs(hz - f0) / f0 < 0.03, sr + ' Hz: hlas ' + f0 + ' → ' + hz);
+    });
+    assert.strictEqual(S.pitchHz(reson(Float64Array.from({ length: n }, rnd), sr, 300, 800), sr), 0, 'šum');
+    const tone = f => Float32Array.from({ length: n }, (_, i) => 0.3 * Math.sin(2 * Math.PI * f * i / sr));
+    assert.strictEqual(S.pitchHz(tone(1000), sr), 0, 'pípanie');
+    assert.strictEqual(S.pitchHz(tone(50), sr), 0, 'hukot 50 Hz');
+    assert.strictEqual(S.pitchHz(new Float32Array(n), sr), 0, 'ticho');
+    assert.strictEqual(S.pitchHz(new Float32Array(100), sr), 0, 'krátky úsek');
+  });
 });
 
 console.log(`Detektor zvuku: ${ok} testov prešlo`);

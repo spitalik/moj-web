@@ -1,7 +1,7 @@
-Spitalik Health – third-party notices
+Spitalik Medication & Visits Tracker – third-party notices
 ==============================================================================
 
-Spitalik Health includes the following third-party components. Each one is
+Spitalik Medication & Visits Tracker includes the following third-party components. Each one is
 used under its own license, reproduced in full below.
 
   Component                                   License

@@ -253,11 +253,12 @@ public class BackgroundRecordingPlugin extends Plugin {
         if (c == null) { call.reject("Not capturing", RecordingService.failure != null ? RecordingService.failure : "none"); return; }
         Integer from = call.getInt("from");
         NightCapture.Ticks k = c.ticks(from == null ? 0 : from);
-        JSArray t = new JSArray(), db = new JSArray(), low = new JSArray(), segs = new JSArray();
+        JSArray t = new JSArray(), db = new JSArray(), low = new JSArray(), f0 = new JSArray(), segs = new JSArray();
         for (int i = 0; i < k.t.length; i++) {
             t.put(k.t[i]);
             db.put((Object) (Math.round(k.db[i] * 100) / 100.0));   // put(Object) nehádže výnimku
             low.put((Object) (Math.round(k.low[i] * 10000) / 10000.0));
+            f0.put((Object) (double) k.f0[i]);   // výška hlasu (Hz, 0 = neznelé), už zaokrúhlená
         }
         for (long[] g : c.segments()) {
             JSObject o = new JSObject();
@@ -271,6 +272,7 @@ public class BackgroundRecordingPlugin extends Plugin {
         r.put("t", t);
         r.put("db", db);
         r.put("low", low);
+        r.put("f0", f0);
         r.put("sr", c.sampleRate);
         r.put("running", c.isRunning());
         r.put("error", c.error);

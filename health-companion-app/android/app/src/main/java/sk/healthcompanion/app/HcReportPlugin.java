@@ -41,7 +41,7 @@ public class HcReportPlugin extends Plugin {
     @PluginMethod
     public void print(PluginCall call) {
         final String html = call.getString("html", "");
-        final String title = call.getString("title", "Spitalik Health");
+        final String title = call.getString("title", "Spitalik Medication & Visits Tracker");
         getActivity().runOnUiThread(() -> {
             try {
                 WebView wv = new WebView(getActivity());
@@ -69,7 +69,7 @@ public class HcReportPlugin extends Plugin {
     @PluginMethod
     public void email(PluginCall call) {
         String to = call.getString("to", "");
-        String subject = call.getString("subject", "Spitalik Health");
+        String subject = call.getString("subject", "Spitalik Medication & Visits Tracker");
         String body = call.getString("body", "");
         byte[] data = payload(call, "data");
         String mime = call.getString("mime", "text/plain");
@@ -109,7 +109,7 @@ public class HcReportPlugin extends Plugin {
         byte[] data = payload(call, "html");
         String mime = call.getString("mime", "text/html");
         String fileName = call.getString("fileName", "report.html").replaceAll("[^A-Za-z0-9._-]", "_");
-        String title = call.getString("title", "Spitalik Health");
+        String title = call.getString("title", "Spitalik Medication & Visits Tracker");
         try {
             File dir = new File(getContext().getCacheDir(), "share");
             if (!dir.exists() && !dir.mkdirs()) throw new Exception("no cache dir");
