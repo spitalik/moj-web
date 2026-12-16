@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self' blob: data:; manifest-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self' blob: data: https://overpass-api.de https://overpass.kumi.systems https://overpass.private.coffee; manifest-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-src 'none'">
 <title>Spitalik Universal Tracker</title>
 <meta name="description" content="Your finds – mushrooms, bonsai, herbs and more – with photos and exact GPS position. Data stays on the device.">
 <meta name="theme-color" content="#10170f" id="theme-color">
@@ -239,6 +239,7 @@ dialog.confirm p { margin-bottom: 14px; font-weight: 600; }
   background: var(--card-2); border: 1px solid var(--line); border-radius: 12px; padding: 10px 14px; font-weight: 600;
   z-index: 20; max-width: calc(100vw - 32px); box-shadow: 0 10px 30px rgba(0,0,0,.25);
 }
+.base-status { font-weight: 600; color: var(--accent); }
 /* Nahrávanie trasy */
 .rec-bar { position: fixed; left: 0; right: 0; bottom: calc(66px + env(safe-area-inset-bottom, 0px)); z-index: 6; display: flex; align-items: center; gap: 10px;
   padding: 8px 14px; background: var(--card-2); border-top: 1px solid var(--line); }

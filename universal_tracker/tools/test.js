@@ -298,6 +298,55 @@ test('trasy: GPX export a import, záloha a zlúčenie', () => {
   assert.strictEqual(UT.mergeTracks([tr], [Object.assign({}, tr, { id: 'g2' })]).length, 2);
 });
 
+test('mapový podklad: výrez, dopyt, spracovanie dát OSM a podvrhnutá odpoveď', () => {
+  const b = UT.bboxAround(48.7, 19.1, 10);
+  near(UT.distance({ lat: b.s, lon: 19.1 }, { lat: b.n, lon: 19.1 }), 10000, 30, 'výška výrezu');
+  near(UT.distance({ lat: 48.7, lon: b.w }, { lat: 48.7, lon: b.e }), 10000, 60, 'šírka výrezu');
+  const q = UT.overpassQuery(b, 5);
+  assert.ok(q.indexOf('[bbox:' + [b.s, b.w, b.n, b.e].join(',') + ']') > 0 && /way\[building\]/.test(q) && /out tags geom qt;$/.test(q));
+  assert.ok(!/building/.test(UT.overpassQuery(b, 20)), 'pri 20 km bez budov');
+  assert.strictEqual(UT.baseKind({ highway: 'primary_link' }, 'way'), 'r2');
+  assert.strictEqual(UT.baseKind({ highway: 'footway' }, 'way'), 'pa');
+  assert.strictEqual(UT.baseKind({ landuse: 'forest' }, 'way'), 'fo');
+  assert.strictEqual(UT.baseKind({ building: 'no' }, 'way'), null);
+  assert.strictEqual(UT.baseKind({ place: 'village' }, 'node'), 'pl');
+  assert.strictEqual(UT.baseKind({ place: '__proto__' }, 'node'), null);
+  const g = (pts) => pts.map(p => ({ lat: p[0], lon: p[1] }));
+  const json = { elements: [
+    { type: 'way', tags: { highway: 'track' }, geometry: g([[48.7, 19.1], [48.71, 19.11]]) },
+    { type: 'way', tags: { building: 'yes' }, geometry: g([[48.7, 19.1], [48.7, 19.101], [48.701, 19.101], [48.7, 19.1]]) },
+    { type: 'way', tags: { landuse: 'forest' }, geometry: g([[48.7, 19.1], [48.7, 19.2], [48.8, 19.2]]) },   // neuzavretá plocha
+    { type: 'relation', tags: { natural: 'water', type: 'multipolygon' }, members: [
+      { type: 'way', role: 'outer', geometry: g([[48.7, 19.1], [48.7, 19.2]]) },
+      { type: 'way', role: 'outer', geometry: g([[48.8, 19.1], [48.8, 19.2]]) },
+      { type: 'way', role: 'outer', geometry: g([[48.7, 19.2], [48.8, 19.2]]) },
+      { type: 'way', role: 'outer', geometry: g([[48.7, 19.1], [48.8, 19.1]]) }] },
+    { type: 'node', lat: 48.705, lon: 19.105, tags: { place: 'village', name: 'Dolná <b>Ves</b>' } },
+    { type: 'node', lat: 48.706, lon: 19.106, tags: { place: 'hamlet' } },                                   // bez názvu
+    { type: 'node', lat: 48.707, lon: 19.107, tags: { natural: 'peak', name: 'Vrch', ele: '1046,5' } },
+    { type: 'way', tags: { highway: 'path' }, geometry: [{ lat: 'x', lon: 19 }, { lat: 48, lon: 19 }] },     // zlé súradnice
+    { type: 'way', tags: { highway: 'path' }, geometry: g([[95, 19], [48, 19]]) },
+    { type: 'way', tags: { highway: 'path' }, geometry: 'zle' },
+    { type: 'way', tags: { amenity: 'bench' }, geometry: g([[48, 19], [48.1, 19]]) },
+    null, 5, { type: 'node', tags: null }
+  ] };
+  const r = UT.parseOverpass(json);
+  assert.deepStrictEqual(r.feats.map(f => f.k), ['wa', 'bu', 'tk', 'pk', 'pl']);
+  const water = r.feats[0];
+  assert.strictEqual(water.p.length, 1, 'štyri úseky spojené do jedného prstenca');
+  assert.ok(water.p[0] instanceof Float64Array && water.p[0].length === 10);
+  assert.strictEqual(r.feats[4].n, 'Dolná <b>Ves</b>', 'názov ostáva text (kreslí sa na canvas)');
+  assert.strictEqual(r.feats[3].r, 1046.5);
+  assert.throws(() => UT.parseOverpass({ elements: 'x' }), /bad-map/);
+  assert.throws(() => UT.parseOverpass(null), /bad-map/);
+  // uložený výrez: kontrola tvaru
+  const area = UT.cleanArea({ id: 'a1', s: b.s, w: b.w, n: b.n, e: b.e, km: 10, created: 1, pts: r.pts, bytes: 5, feats: r.feats.concat([{ k: 'xx', p: [] }, { k: 'r1', p: [[1, 2]] , b: [0, 0, 1, 1] }]) });
+  assert.strictEqual(area.feats.length, 5);
+  assert.strictEqual(UT.cleanArea({ id: '<x>', s: 1, w: 1, n: 2, e: 2, feats: [] }), null);
+  assert.strictEqual(UT.cleanArea({ id: 'a', s: 2, w: 1, n: 1, e: 2, feats: [] }), null);
+  assert.ok(UT.bboxInside(UT.bboxAround(48.7, 19.1, 2), b) && !UT.bboxInside(b, UT.bboxAround(48.7, 19.1, 2)));
+});
+
 test('odkazy do Máp a slug', () => {
   assert.strictEqual(UT.geoUri(48.1, 17.2), 'geo:48.1,17.2?q=48.1,17.2');
   assert.strictEqual(UT.osmUrl(48.1, 17.2), 'https://www.openstreetmap.org/?mlat=48.1&mlon=17.2#map=17/48.1/17.2');
@@ -337,7 +386,13 @@ test('index.html: CSP bez cudzích serverov, žiadny inline skript ani on…=', 
   const csp = /<meta http-equiv="Content-Security-Policy" content="([^"]+)"/.exec(html);
   assert.ok(csp, 'chýba CSP');
   ["default-src 'self'", "script-src 'self'", "connect-src 'self'", "object-src 'none'", "base-uri 'none'", "form-action 'none'"].forEach(p => assert.ok(csp[1].indexOf(p) >= 0, p));
-  assert.ok(!/https?:\/\//.test(csp[1]), 'CSP povoľuje cudzí server');
+  // Jediné cudzie servery: Overpass API (mapový podklad sa sťahuje len na klik) a len v connect-src.
+  const foreign = csp[1].split(';').map(s => s.trim()).filter(d => /https?:\/\//.test(d));
+  assert.strictEqual(foreign.length, 1, 'cudzí server mimo connect-src');
+  assert.ok(/^connect-src /.test(foreign[0]));
+  const hosts = foreign[0].split(/\s+/).filter(x => /^https?:/.test(x));
+  const UTL = require(path.join(APP, 'logic.js'));
+  assert.deepStrictEqual(hosts.sort(), UTL.OVERPASS.map(u => new URL(u).origin).sort(), 'connect-src = servery Overpass');
   (html.match(/<script\b[^>]*>/g) || []).forEach(tag => assert.ok(/\bsrc="[^":]+"/.test(tag), 'inline skript: ' + tag));
   assert.ok(!/\son[a-z]+\s*=/i.test(html.replace(/<style[\s\S]*?<\/style>/, '')), 'atribút on…=');
   // nič mimo priečinka appky

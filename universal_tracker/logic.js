@@ -435,6 +435,173 @@
     return out;
   }
 
+  // ---------- Mapový podklad (výrez dát OpenStreetMap z Overpass API) ----------
+  // Výrez sa sťahuje len na klik používateľa; uloží sa ako zoznam prvkov s premietnutými súradnicami
+  // (Web Mercator 0–1), aby sa dal rýchlo kresliť. Dáta © prispievatelia OpenStreetMap (ODbL).
+  var OVERPASS = ['https://overpass-api.de/api/interpreter', 'https://overpass.kumi.systems/api/interpreter', 'https://overpass.private.coffee/api/interpreter'];
+  var AREA_SIZES = [2, 5, 10, 20];
+  var MAX_AREA_POINTS = 3000000;
+  // Poradie kreslenia (spodné vrstvy prvé). Plochy: fa pole, ur zástavba, gr tráva/park, sc kroviny/sad, we mokraď,
+  // ro skaly/piesok, fo les, wa voda, bu budova. Čiary: ws potok, wr rieka, tk poľná cesta, pa chodník, r4 účelová,
+  // r3 miestna, r2 hlavná, r1 diaľnica, rl železnica. Body: pk vrchol, pl sídlo.
+  var BASE_ORDER = ['fa', 'ur', 'gr', 'sc', 'we', 'ro', 'fo', 'wa', 'bu', 'ws', 'wr', 'tk', 'pa', 'r4', 'r3', 'r2', 'r1', 'rl', 'pk', 'pl'];
+  var BASE_AREA = { fa: 1, ur: 1, gr: 1, sc: 1, we: 1, ro: 1, fo: 1, wa: 1, bu: 1 };
+  var PLACE_RANK = { city: 1, town: 2, village: 3, suburb: 3, hamlet: 4, neighbourhood: 5, quarter: 4, locality: 5, isolated_dwelling: 5 };
+
+  // Štvorec so stranou km so stredom v bode.
+  function bboxAround(lat, lon, km) {
+    var dLat = km / 2 / 111.32, dLon = dLat / Math.max(0.05, Math.cos(lat * Math.PI / 180));
+    return { s: round(Math.max(-85, lat - dLat), 6), w: round(Math.max(-180, lon - dLon), 6), n: round(Math.min(85, lat + dLat), 6), e: round(Math.min(180, lon + dLon), 6) };
+  }
+  // Dopyt Overpass QL. Pri veľkom výreze (nad 10 km) bez budov a drobných ciest.
+  function overpassQuery(b, km) {
+    var big = km > 10;
+    var hw = big ? 'way[highway~"^(motorway|trunk|primary|secondary|tertiary|unclassified|residential|track|path|bridleway|cycleway)(_link)?$"];'
+      : 'way[highway~"^(motorway|trunk|primary|secondary|tertiary|unclassified|residential|living_street|road|service|pedestrian|track|path|footway|bridleway|cycleway|steps)(_link)?$"];';
+    var area = function (sel) { return 'way' + sel + ';relation' + sel + '[type=multipolygon];'; };
+    return '[out:json][timeout:180][maxsize:536870912][bbox:' + [b.s, b.w, b.n, b.e].join(',') + '];(' + hw +
+      'way[railway~"^(rail|light_rail|narrow_gauge|tram|subway)$"];' +
+      'way[waterway~"^(river|stream|canal|ditch|drain)$"];' +
+      area('[natural~"^(water|wood|scrub|heath|grassland|wetland|bare_rock|scree|shingle|sand|beach|glacier)$"]') +
+      area('[landuse~"^(forest|meadow|grass|farmland|farmyard|orchard|vineyard|residential|industrial|commercial|retail|cemetery|allotments|quarry|village_green|recreation_ground|reservoir|basin)$"]') +
+      area('[leisure~"^(park|pitch|garden)$"]') +
+      'way[waterway=riverbank];' +
+      (big ? '' : 'way[building][building!=no];') +
+      'node[place~"^(city|town|village|suburb|hamlet|neighbourhood|quarter|locality|isolated_dwelling)$"];' +
+      'node[natural=peak];' +
+      ');out tags geom qt;';
+  }
+  // Druh prvku podľa značiek OSM (null = nekreslí sa).
+  function baseKind(tg, type) {
+    var v;
+    if (type === 'node') {
+      if (tg.place && own(PLACE_RANK, tg.place)) return 'pl';
+      if (tg.natural === 'peak') return 'pk';
+      return null;
+    }
+    if ((v = tg.highway)) {
+      v = String(v).replace(/_link$/, '');
+      if (v === 'motorway' || v === 'trunk') return 'r1';
+      if (v === 'primary' || v === 'secondary') return 'r2';
+      if (v === 'tertiary' || v === 'unclassified' || v === 'residential' || v === 'living_street' || v === 'road') return 'r3';
+      if (v === 'service' || v === 'pedestrian') return 'r4';
+      if (v === 'track') return 'tk';
+      if (v === 'path' || v === 'footway' || v === 'bridleway' || v === 'cycleway' || v === 'steps') return 'pa';
+      return null;
+    }
+    if (tg.railway) return /^(rail|light_rail|narrow_gauge|tram|subway)$/.test(tg.railway) ? 'rl' : null;
+    if (tg.building && tg.building !== 'no') return 'bu';
+    if ((v = tg.waterway)) return v === 'river' || v === 'canal' ? 'wr' : v === 'riverbank' ? 'wa' : /^(stream|ditch|drain)$/.test(v) ? 'ws' : null;
+    v = tg.natural || '';
+    if (v === 'water' || tg.landuse === 'reservoir' || tg.landuse === 'basin') return 'wa';
+    if (v === 'wood' || tg.landuse === 'forest') return 'fo';
+    if (v === 'wetland') return 'we';
+    if (/^(bare_rock|scree|shingle|sand|beach|glacier)$/.test(v) || tg.landuse === 'quarry') return 'ro';
+    if (v === 'scrub' || v === 'heath' || /^(orchard|vineyard|allotments)$/.test(tg.landuse)) return 'sc';
+    if (v === 'grassland' || /^(meadow|grass|village_green|recreation_ground)$/.test(tg.landuse) || /^(park|garden|pitch)$/.test(tg.leisure)) return 'gr';
+    if (tg.landuse === 'farmland' || tg.landuse === 'farmyard') return 'fa';
+    if (/^(residential|industrial|commercial|retail|cemetery)$/.test(tg.landuse)) return 'ur';
+    return null;
+  }
+  // Súradnice [{lat, lon}] → premietnuté [x0, y0, x1, y1, …]; null pri neplatných.
+  function projGeom(g, out) {
+    if (!Array.isArray(g) || g.length < 1) return null;
+    var a = out || [];
+    for (var i = 0; i < g.length; i++) {
+      var q = g[i];
+      if (!q || typeof q !== 'object' || typeof q.lat !== 'number' || typeof q.lon !== 'number' || !(Math.abs(q.lat) <= 85.06) || !(Math.abs(q.lon) <= 180)) return null;
+      var p = project(q.lat, q.lon);
+      a.push(p.x, p.y);
+    }
+    return a;
+  }
+  function closed(a) { return a.length >= 8 && a[0] === a[a.length - 2] && a[1] === a[a.length - 1]; }
+  // Spojí úseky multipolygónu do uzavretých prstencov (podľa zhodných koncových bodov).
+  function stitch(parts) {
+    var rings = [], open = [];
+    parts.forEach(function (p) { if (closed(p)) rings.push(p); else if (p.length >= 4) open.push(p.slice()); });
+    var guard = 0;
+    while (open.length && guard++ < 10000) {
+      var cur = open.shift(), grown = true;
+      while (!closed(cur) && grown) {
+        grown = false;
+        var ex = cur[cur.length - 2], ey = cur[cur.length - 1];
+        for (var i = 0; i < open.length; i++) {
+          var o = open[i], n = o.length;
+          if (o[0] === ex && o[1] === ey) { cur = cur.concat(o.slice(2)); }
+          else if (o[n - 2] === ex && o[n - 1] === ey) {
+            var r = [];
+            for (var j = n - 4; j >= 0; j -= 2) r.push(o[j], o[j + 1]);
+            cur = cur.concat(r);
+          } else continue;
+          open.splice(i, 1); grown = true; break;
+        }
+      }
+      if (closed(cur)) rings.push(cur);
+    }
+    return rings;
+  }
+  function featBounds(parts) {
+    var b = [Infinity, Infinity, -Infinity, -Infinity];
+    parts.forEach(function (a) { for (var i = 0; i < a.length; i += 2) { if (a[i] < b[0]) b[0] = a[i]; if (a[i] > b[2]) b[2] = a[i]; if (a[i + 1] < b[1]) b[1] = a[i + 1]; if (a[i + 1] > b[3]) b[3] = a[i + 1]; } });
+    return b;
+  }
+  // Spracuje odpoveď Overpass (JSON objekt) na prvky podkladu zoradené podľa poradia kreslenia.
+  // Prvok: { k: druh, n: názov, r: poradie sídla / výška vrcholu, p: [Float64Array…] časti, b: [minX, minY, maxX, maxY] }.
+  // Vyhodí 'bad-map', ak odpoveď nemá očakávaný tvar.
+  function parseOverpass(json) {
+    if (!json || typeof json !== 'object' || !Array.isArray(json.elements)) throw new Error('bad-map');
+    var feats = [], pts = 0;
+    for (var i = 0; i < json.elements.length && pts < MAX_AREA_POINTS; i++) {
+      var e = json.elements[i];
+      if (!e || typeof e !== 'object' || !e.tags || typeof e.tags !== 'object') continue;
+      var k = baseKind(e.tags, e.type);
+      if (!k) continue;
+      var parts = [];
+      if (e.type === 'node') {
+        var pn = projGeom([{ lat: e.lat, lon: e.lon }]);
+        if (pn) parts.push(pn);
+      } else if (e.type === 'way') {
+        var pw = projGeom(e.geometry);
+        if (pw && pw.length >= 4 && (!BASE_AREA[k] || closed(pw))) parts.push(pw);
+      } else if (e.type === 'relation' && BASE_AREA[k] && Array.isArray(e.members)) {
+        var segs = [];
+        e.members.slice(0, 5000).forEach(function (m) {
+          if (!m || m.type !== 'way' || (m.role !== 'outer' && m.role !== 'inner' && m.role !== '')) return;
+          var pm = projGeom(m.geometry);
+          if (pm && pm.length >= 4) segs.push(pm);
+        });
+        parts = stitch(segs);
+      }
+      if (!parts.length) continue;
+      var f = { k: k, n: '', r: 0, p: parts.map(function (a) { pts += a.length / 2; return new Float64Array(a); }), b: null };
+      f.b = featBounds(f.p);
+      if (k === 'pl' || k === 'pk') {
+        f.n = str(e.tags.name, 60);
+        if (!f.n && k === 'pl') continue;
+        f.r = k === 'pl' ? PLACE_RANK[e.tags.place] : (num(parseFloat(String(e.tags.ele || '').replace(',', '.')), -500, 9000) || 0);
+      }
+      feats.push(f);
+    }
+    var ord = {};
+    BASE_ORDER.forEach(function (x, i) { ord[x] = i; });
+    feats.sort(function (a, c) { return ord[a.k] - ord[c.k] || (a.k === 'pl' ? c.r - a.r : 0); });
+    return { feats: feats, pts: pts };
+  }
+  // Kontrola uloženého výrezu (z IndexedDB): očakávaný tvar, inak null.
+  function cleanArea(a) {
+    if (!a || typeof a !== 'object' || !ID_RE.test(a.id) || !Array.isArray(a.feats)) return null;
+    var s = num(a.s, -90, 90), w = num(a.w, -180, 180), n = num(a.n, -90, 90), e = num(a.e, -180, 180);
+    if (s === null || w === null || n === null || e === null || s >= n || w >= e) return null;
+    var feats = a.feats.filter(function (f) {
+      return f && typeof f === 'object' && BASE_ORDER.indexOf(f.k) >= 0 && Array.isArray(f.p) && f.p.length &&
+        f.p.every(function (q) { return q instanceof Float64Array && q.length >= 2 && q.length % 2 === 0; }) && Array.isArray(f.b) && f.b.length === 4;
+    }).map(function (f) { return { k: f.k, n: str(f.n, 60), r: Number(f.r) || 0, p: f.p, b: f.b }; });
+    return { id: a.id, s: s, w: w, n: n, e: e, km: num(a.km, 0, 100) || 0, created: num(a.created, 0, 4102444800000) || 0, pts: num(a.pts, 0, 1e8) || 0, bytes: num(a.bytes, 0, 1e10) || 0, feats: feats };
+  }
+  // Leží výrez b celý vnútri výrezu a?
+  function bboxInside(b, a) { return b.s >= a.s && b.n <= a.n && b.w >= a.w && b.e <= a.e; }
+
   // ---------- GPX (výmena s mapovými aplikáciami) ----------
   function xmlEsc(s) {
     return String(s == null ? '' : s).replace(/[<>&"']/g, function (c) { return { '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;', "'": '&apos;' }[c]; });
@@ -614,6 +781,8 @@
     project: project, unproject: unproject, niceStep: niceStep, bounds: bounds, geoUri: geoUri, osmUrl: osmUrl,
     filterFinds: filterFinds, fold: fold, exifGps: exifGps, toGPX: toGPX, parseGPX: parseGPX, toCSV: toCSV,
     trackAccept: trackAccept, cleanTrack: cleanTrack, cleanTracks: cleanTracks, trackStats: trackStats, trackBounds: trackBounds, mergeTracks: mergeTracks, parseGPXTracks: parseGPXTracks,
+    bboxAround: bboxAround, overpassQuery: overpassQuery, baseKind: baseKind, parseOverpass: parseOverpass, cleanArea: cleanArea, bboxInside: bboxInside,
+    OVERPASS: OVERPASS, AREA_SIZES: AREA_SIZES, BASE_AREA: BASE_AREA,
     exportJSON: exportJSON, importJSON: importJSON, isBackup: isBackup, mergeState: mergeState, b64Mime: b64Mime, slug: slug
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;

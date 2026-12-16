@@ -18,6 +18,13 @@ used under its own license, reproduced in full below.
     kotlinx.coroutines, JetBrains annotations,
     Guava ListenableFuture, JSpecify
 
+Map data (downloaded by the user, not bundled):
+  OpenStreetMap data, © OpenStreetMap contributors, available under the Open
+  Database License (ODbL) 1.0, https://www.openstreetmap.org/copyright
+  The optional base map is fetched only when the user taps "Download area map",
+  from the public Overpass API (https://overpass-api.de and mirrors), and is
+  stored only on the device. The attribution is shown on the map.
+
 
 ==============================================================================
 1. Capacitor

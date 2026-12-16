@@ -1,11 +1,11 @@
 /* Spitalik Universal Tracker – úložisko v IndexedDB (len v tomto zariadení).
-   Stores: data (jeden záznam 'main' so stavom appky), photos (fotky nálezov ako Blob) a tracks (nahrané trasy).
+   Stores: data (jeden záznam 'main' so stavom appky), photos (fotky nálezov ako Blob) tracks (nahrané trasy) a areas (stiahnuté výrezy mapového podkladu).
    Všetky funkcie vracajú Promise. Používa sa len v prehliadači. */
 var UTStore = (function () {
   'use strict';
 
   var DB_NAME = 'universal-tracker';
-  var DB_VERSION = 2;
+  var DB_VERSION = 3;
   var dbPromise = null;
 
   function open() {
@@ -18,6 +18,7 @@ var UTStore = (function () {
         if (!db.objectStoreNames.contains('data')) db.createObjectStore('data', { keyPath: 'id' });
         if (!db.objectStoreNames.contains('photos')) db.createObjectStore('photos', { keyPath: 'id' });
         if (!db.objectStoreNames.contains('tracks')) db.createObjectStore('tracks', { keyPath: 'id' });
+        if (!db.objectStoreNames.contains('areas')) db.createObjectStore('areas', { keyPath: 'id' });
       };
       req.onsuccess = function () { resolve(req.result); };
       req.onerror = function () { reject(req.error); };
@@ -54,12 +55,17 @@ var UTStore = (function () {
   function putTrack(rec) { return run('tracks', 'readwrite', function (s) { return s.put(rec); }); }
   function deleteTrack(id) { return run('tracks', 'readwrite', function (s) { return s.delete(id); }); }
   function clearTracks() { return run('tracks', 'readwrite', function (s) { return s.clear(); }); }
+  function listAreas() { return run('areas', 'readonly', function (s) { return s.getAll(); }); }
+  function putArea(rec) { return run('areas', 'readwrite', function (s) { return s.put(rec); }); }
+  function deleteArea(id) { return run('areas', 'readwrite', function (s) { return s.delete(id); }); }
+  function clearAreas() { return run('areas', 'readwrite', function (s) { return s.clear(); }); }
   function clearAll() {
-    return run('photos', 'readwrite', function (s) { return s.clear(); }).then(clearTracks).then(function () {
+    return run('photos', 'readwrite', function (s) { return s.clear(); }).then(clearTracks).then(clearAreas).then(function () {
       return run('data', 'readwrite', function (s) { return s.clear(); });
     });
   }
 
   return { open: open, loadState: loadState, saveState: saveState, getPhoto: getPhoto, putPhoto: putPhoto, deletePhoto: deletePhoto, photoKeys: photoKeys, clearAll: clearAll,
-    listTracks: listTracks, putTrack: putTrack, deleteTrack: deleteTrack, clearTracks: clearTracks };
+    listTracks: listTracks, putTrack: putTrack, deleteTrack: deleteTrack, clearTracks: clearTracks,
+    listAreas: listAreas, putArea: putArea, deleteArea: deleteArea, clearAreas: clearAreas };
 })();

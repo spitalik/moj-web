@@ -612,6 +612,25 @@ t('kresba nástroja: kolíky a struny sa dajú ťuknúť, ručička pri cimbale 
   assert.ok(view().includes('id="t-inst"'));
 });
 
+t('kresba nástroja: mandolína má zbory (2 kolíky na tón), balalajka vlastnú hlavu', () => {
+  const canvasClick = (x, y) => listeners.click({ target: { id: 't-inst', clientWidth: 300, getBoundingClientRect: () => ({ left: 0, top: 0 }), closest: () => null }, clientX: x, clientY: y });
+  click({ tab: 'inst' }); click({ open: 'mandolin' }); click({ inst: 'mandolin', tuning: 'std' }); click({ tab: 'tune' });
+  assert.ok(view().includes('id="t-inst"'), 'mandolína má kresbu');
+  canvasClick(77, 81);                                // horný kolík zboru G
+  assert.ok(view().includes('Ladíš ručne 4. strunu'), 'prvý kolík zboru');
+  click({ str: '0' });
+  canvasClick(77, 106);                               // druhý kolík toho istého zboru
+  assert.ok(view().includes('Ladíš ručne 4. strunu'), 'druhý kolík zboru zvolí ten istý tón');
+  canvasClick(77, 55);                                // kolík zboru D
+  assert.ok(view().includes('Ladíš ručne 3. strunu'));
+  click({ str: '1' });
+  click({ tab: 'inst' }); click({ open: 'balalaika' }); click({ inst: 'balalaika', tuning: 'prima' }); click({ tab: 'tune' });
+  canvasClick(208, 30);                               // jediný kolík vpravo = struna A
+  assert.ok(view().includes('Ladíš ručne 1. strunu'), 'balalajka: kolík vpravo');
+  click({ str: '2' });
+  click({ tab: 'inst' }); click({ open: 'violin' }); click({ inst: 'violin', tuning: 'std' }); click({ tab: 'tune' });
+});
+
 t('jazyky: úplné slovníky, po inštalácii angličtina, výber jazyka v nastaveniach', () => {
   const I = global.UTI18N, sk = I.dict('sk');
   const ph = x => [...new Set(JSON.stringify(x).match(/\{\w+\}/g) || [])].sort().join();
