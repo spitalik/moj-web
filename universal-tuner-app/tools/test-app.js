@@ -86,7 +86,9 @@ navigator.mediaDevices = { getUserMedia: async () => {
 let phase = 0;
 const oscillators = [];
 global.AudioContext = function () {
-  this.sampleRate = 48000; this.state = 'running'; this.currentTime = 0; this.destination = {};
+  const born = fakeNow;
+  this.sampleRate = 48000; this.state = 'running'; this.destination = {};
+  Object.defineProperty(this, 'currentTime', { get: () => (fakeNow - born) / 1000 });
   this.resume = () => Promise.resolve();
   this.close = () => Promise.resolve();
   this.createMediaStreamSource = () => ({ connect() {}, disconnect() {} });
@@ -356,8 +358,19 @@ t('referenčné tóny: zahrá, prepne a vypne', () => {
   click({ oct: '2' });
   assert.ok(view().includes('data-tone="36"'));
   click({ tone: '36' });
-  advance(61000);                                     // po minúte sa vypne sám
+  advance(301000);                                    // po 5 minútach sa vypne sám
   assert.ok(oscillators[2].stopped);
+  // bourdon: k tónu zaznie aj čistá kvinta (3 : 2)
+  click({ set: 'drone', v: '7' });
+  assert.strictEqual(settings().drone, 7);
+  click({ tone: '57' });
+  const two = oscillators.slice(-2);
+  assert.ok(two[0].started && two[1].started && Math.abs(two[1].frequency.value / two[0].frequency.value - 1.5) < 1e-9, 'kvinta');
+  click({ set: 'drone', v: '6' });                    // neplatný interval sa neuloží
+  assert.strictEqual(settings().drone, 7);
+  click({ tone: '57' });
+  assert.ok(two[0].stopped && two[1].stopped, 'vypne oba tóny');
+  click({ set: 'drone', v: '0' });
 });
 
 t('odstránenie vlastného ladenia vráti gitaru', () => {
@@ -600,9 +613,14 @@ t('kresba nástroja: kolíky a struny sa dajú ťuknúť, ručička pri cimbale 
   click({ tab: 'inst' }); click({ open: 'tbanjo' }); click({ inst: 'tbanjo', tuning: 'irish' });
   assert.ok(view().includes('class="needle"'), 'bendžo si pamätá ručičku');
   click({ tab: 'inst' }); click({ open: 'cimbal' }); click({ inst: 'cimbal', tuning: 'concert' });
-  assert.ok(view().includes('class="needle"') && !view().includes('id="t-inst"') && !view().includes('data-view='), 'cimbal má len ručičku');
+  assert.ok(view().includes('class="needle"') && !view().includes('id="t-inst"') && !view().includes('data-view="instrument"'), 'cimbal nemá kresbu');
   click({ view: 'instrument' });
-  assert.ok(!('cimbal' in settings().views), 'pri cimbale sa zobrazenie nedá zmeniť');
+  assert.ok(!('cimbal' in settings().views), 'pri cimbale sa kresba nedá zvoliť');
+  click({ view: 'strobe' });
+  assert.deepStrictEqual(settings().views.cimbal, 'strobe');
+  assert.ok(view().includes('id="t-strobe"') && !view().includes('class="needle"'), 'stroboskop');
+  click({ view: 'gauge' });
+  assert.ok(!('cimbal' in settings().views));
   // podvrhnuté hodnoty v úložisku sa zahodia
   const st = settings();
   store['universalTuner.settings.v1'] = JSON.stringify(Object.assign(st, { views: { guitar: 'gauge', violin: '<b>', __proto__: { x: 1 }, nic: 'gauge' } }));
@@ -628,6 +646,164 @@ t('kresba nástroja: mandolína má zbory (2 kolíky na tón), balalajka vlastn�
   canvasClick(208, 30);                               // jediný kolík vpravo = struna A
   assert.ok(view().includes('Ladíš ručne 1. strunu'), 'balalajka: kolík vpravo');
   click({ str: '2' });
+  click({ tab: 'inst' }); click({ open: 'violin' }); click({ inst: 'violin', tuning: 'std' }); click({ tab: 'tune' });
+});
+
+t('kapodaster: posunie cieľové tóny gitary, neplatné hodnoty sa zahodia', async () => {
+  click({ tab: 'tune' });
+  if (view().includes('Zastaviť')) click({ act: 'listen' });   // ladenie z predošlých scenárov vypni
+  click({ tab: 'inst' }); click({ open: 'guitar' }); click({ inst: 'guitar', tuning: 'std' });
+  click({ tab: 'inst' });
+  assert.ok(view().includes('Kapodaster') && view().includes('data-capo="7"'));
+  click({ capo: '2' });
+  assert.deepStrictEqual(settings().capo, { guitar: 2 });
+  click({ capo: '9' }); click({ capo: 'x' });
+  assert.deepStrictEqual(settings().capo, { guitar: 2 }, 'neplatný pražec');
+  click({ tab: 'tune' });
+  assert.ok(view().includes('kapodaster 2'), 'súhrn ukazuje kapodaster');
+  assert.ok(!view().includes('data-act="inton"'), 'intonácia sa s kapodastrom nekontroluje');
+  click({ act: 'listen' }); await flush();
+  play(42, 0, 1500);                                  // F♯2 = najhrubšia struna s kapodastrom na 2. pražci
+  assert.strictEqual(live().status, 'Naladené');
+  assert.ok(/class="str on ok" data-str="0"/.test(live().strings), live().strings);
+  click({ act: 'listen' });
+  click({ tab: 'inst' }); click({ capo: '0' });
+  assert.deepStrictEqual(settings().capo, {});
+  click({ open: 'bass' }); click({ inst: 'bass', tuning: 'std4' }); click({ tab: 'inst' });
+  assert.ok(!view().includes('data-capo='), 'basa nemá kapodaster');
+  click({ capo: '3' });
+  assert.deepStrictEqual(settings().capo, {});
+});
+
+t('flažolety: basa ladí na 12. pražci o oktávu vyššie', async () => {
+  assert.ok(view().includes('Ladenie flažoletmi'));
+  click({ harm: '12' });
+  assert.deepStrictEqual(settings().harm, { bass: 12 });
+  click({ harm: '5' });
+  assert.deepStrictEqual(settings().harm, { bass: 12 });
+  click({ tab: 'tune' });
+  assert.ok(view().includes('flažolety 12') && view().includes('Hraj flažolet na 12. pražci'));
+  click({ act: 'listen' }); await flush();
+  play(40, 0, 1500);                                  // E2 = flažolet struny E1
+  assert.ok(/class="str on ok" data-str="0"/.test(live().strings), live().strings);
+  click({ act: 'listen' });
+  click({ tab: 'inst' }); click({ harm: '0' });
+  assert.deepStrictEqual(settings().harm, {});
+});
+
+t('moje nástroje: uloženie, prepnutie jedným ťuknutím, odstránenie, podvrhnuté profily', () => {
+  click({ open: 'guitar' }); click({ inst: 'guitar', tuning: 'dropd' }); click({ tab: 'inst' }); click({ capo: '3' });
+  click({ tab: 'inst' });
+  assert.ok(view().includes('Moje nástroje') && view().includes('Uložiť aktuálny nástroj'));
+  click({ act: 'newProf' });
+  listeners.input({ target: { id: 'prof-name', value: 'Moja <b>akustika</b>' } });
+  click({ act: 'saveProf' });
+  const p = settings().profiles;
+  assert.strictEqual(p.length, 1);
+  assert.strictEqual(p[0].name, 'Moja bakustika/b');
+  assert.ok(p[0].inst === 'guitar' && p[0].tuning === 'dropd' && p[0].capo === 3);
+  assert.ok(!view().includes('Uložiť aktuálny nástroj'), 'rovnaký profil sa neukladá dvakrát');
+  click({ open: 'violin' }); click({ inst: 'violin', tuning: 'std' });
+  assert.strictEqual(settings().inst, 'violin');
+  click({ tab: 'inst' });
+  click({ prof: p[0].id });
+  assert.ok(settings().inst === 'guitar' && settings().tuning === 'dropd' && settings().capo.guitar === 3);
+  assert.ok(view().includes('kapodaster 3'), 'prepne na Ladiť');
+  click({ prof: 'pnic' });
+  // podvrhnuté profily: neznámy nástroj, zlé ladenie, __proto__, HTML v názve, zlé A4
+  const st = settings();
+  store['universalTuner.settings.v1'] = JSON.stringify(Object.assign(st, { profiles: st.profiles.concat([
+    { id: 'px1', name: 'Zlý', inst: 'nic', tuning: 'std' }, { id: 'px2', name: 'x', inst: 'guitar', tuning: 'zle' },
+    { id: '__proto__', name: 'x', inst: 'guitar', tuning: 'std' }, { id: 'px3', name: '<img src=x onerror=alert(1)>', inst: 'violin', tuning: 'std', a4: 9999, capo: 5, harm: 12, view: '<b>' },
+    { id: p[0].id, name: 'duplikát', inst: 'guitar', tuning: 'std' }, 'text', null]) }));
+  winListeners.storage({ key: 'universalTuner.settings.v1' });
+  click({ tab: 'inst' });
+  click({ set: 'strWeeks', v: '12' });                // uloží opravené nastavenia
+  const q = settings().profiles;
+  assert.deepStrictEqual(q.map(x => x.id), [p[0].id, 'px3']);
+  assert.ok(!/[<>]/.test(q[1].name) && q[1].a4 === 440 && q[1].capo === 0 && q[1].harm === 0 && q[1].view === '');
+  assert.ok(!view().includes('<img'));
+  click({ act: 'askDelProf', id: 'px3' });
+  click({ act: 'modalOk' });
+  assert.strictEqual(settings().profiles.length, 1);
+  click({ capo: '0' });
+});
+
+t('výmena strún: zápis dátumu, pripomienka po nastavených týždňoch, odklad', () => {
+  assert.ok(view().includes('Výmenu strún si ešte nezapísal'));
+  click({ act: 'strNew' });
+  const d0 = settings().strDate.guitar;
+  assert.ok(/^\d{4}-\d{2}-\d{2}$/.test(d0));
+  click({ set: 'strWeeks', v: '4' });
+  click({ set: 'strWeeks', v: '5' });
+  assert.strictEqual(settings().strWeeks, 4);
+  click({ tab: 'tune' });
+  assert.ok(!view().includes('Čas na nové struny'));
+  fakeNow += 30 * 864e5;
+  click({ tab: 'inst' }); click({ tab: 'tune' });
+  assert.ok(view().includes('Čas na nové struny') && view().includes('ubehlo 4 týž.'));
+  click({ act: 'strSnooze' });
+  assert.ok(!view().includes('Čas na nové struny'), 'odložené o týždeň');
+  fakeNow += 8 * 864e5;
+  click({ tab: 'inst' }); click({ tab: 'tune' });
+  assert.ok(view().includes('Čas na nové struny'));
+  click({ act: 'strNew' });
+  assert.ok(!view().includes('Čas na nové struny') && !('guitar' in settings().strSnooze));
+  // dátum v budúcnosti alebo nezmyselný sa zahodí
+  const st = settings();
+  store['universalTuner.settings.v1'] = JSON.stringify(Object.assign(st, { strDate: { guitar: '2999-01-01', violin: '2026-13-45', bass: '<b>', nic: '2026-01-01', ukulele: '2026-01-02' } }));
+  winListeners.storage({ key: 'universalTuner.settings.v1' });
+  click({ tab: 'inst' }); click({ set: 'strWeeks', v: '8' });
+  assert.deepStrictEqual(settings().strDate, { ukulele: '2026-01-02' });
+});
+
+t('metronóm: prízvuky, delenie doby, zvuk a tréner tempa', () => {
+  click({ tab: 'metro' });
+  click({ set: 'beats', v: '4' });
+  assert.strictEqual(settings().accent, '2111');
+  click({ acc: '1' });                                // doba → ticho
+  assert.strictEqual(settings().accent, '2011');
+  click({ acc: '0' });                                // prízvuk → doba
+  assert.strictEqual(settings().accent, '1011');
+  click({ acc: '9' });
+  assert.strictEqual(settings().accent, '1011');
+  click({ set: 'sub', v: '2' }); click({ set: 'sub', v: '5' });
+  assert.strictEqual(settings().sub, 2);
+  click({ set: 'click', v: 'bell' }); click({ set: 'click', v: 'zle' });
+  assert.strictEqual(settings().click, 'bell');
+  click({ set: 'trOn', v: '1' });
+  assert.ok(settings().trOn && view().includes('Cieľové tempo'));
+  click({ set: 'trBars', v: '2' }); click({ set: 'trStep', v: '5' });
+  click({ act: 'trT', d: '-5' });
+  click({ act: 'bpm', d: '-999' });
+  const bpm0 = settings().bpm;
+  while (settings().trTarget < bpm0 + 10) click({ act: 'trT', d: '5' });
+  const before = oscillators.length;
+  click({ act: 'metro' });
+  advance(Math.ceil(2 * 4 * 60 / bpm0 * 1000) + 300);  // 2 takty
+  assert.strictEqual(settings().bpm, bpm0 + 5, 'po 2 taktoch +5 BPM');
+  const n = oscillators.length - before;
+  assert.ok(n >= 2 * 4 * 2 - 4, 'ozývajú sa aj osminy: ' + n);
+  click({ act: 'metro' });
+  click({ set: 'trOn', v: '0' }); click({ set: 'sub', v: '1' }); click({ set: 'click', v: 'beep' });
+  // podvrhnuté hodnoty metronómu
+  const st = settings();
+  store['universalTuner.settings.v1'] = JSON.stringify(Object.assign(st, { accent: '29<1', sub: 7, click: '<b>', trStep: 3, trTarget: 9999, trOn: 'ano' }));
+  winListeners.storage({ key: 'universalTuner.settings.v1' });
+  click({ set: 'beats', v: '4' });
+  const c = settings();
+  assert.ok(c.accent === '2111' && c.sub === 1 && c.click === 'beep' && c.trStep === 5 && c.trTarget === 140 && c.trOn === false);
+});
+
+t('spev: graf výšky hlasu, mikrofón sa po zavretí vypne', async () => {
+  click({ tab: 'tune' });
+  const opened = micOpened;
+  click({ act: 'sing' }); await flush();
+  assert.ok(sheet().includes('Ako čisto spievaš') && sheet().includes('id="sing-cv"'));
+  assert.strictEqual(micOpened, opened + 1);
+  play(57, 0, 1000);
+  click({ act: 'closeSheet' });
+  assert.strictEqual(intervals.size, 0, 'mikrofón vypnutý');
   click({ tab: 'inst' }); click({ open: 'violin' }); click({ inst: 'violin', tuning: 'std' }); click({ tab: 'tune' });
 });
 

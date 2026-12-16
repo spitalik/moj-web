@@ -221,7 +221,8 @@ UTI18N.add('fr', {
   trkRecord: 'Enregistrer une trace',
   trkRecording: 'Enregistrement de la trace',
   trkStop: 'Arrêter',
-  trkLayer: 'Afficher les traces',
+  trkVisible: 'Afficher sur la carte',
+  trkVisibleAll: 'Tout afficher sur la carte',
   trkNotifTitle: 'Enregistrement de la trace',
   trkNotifText: 'La position est enregistrée même écran verrouillé.',
   trkStartFailed: 'Impossible de démarrer l\'enregistrement de la trace.',
@@ -276,6 +277,7 @@ UTI18N.add('fr', {
   'err_map-too-big': 'La zone contient trop de données. Choisissez une taille plus petite.',
   'err_map-empty': 'Il n’y a aucune donnée de carte dans cette zone.',
   'err_bad-map': 'Le serveur a envoyé des données de carte non valides.',
+  trkNoMapsApp: 'Aucune application capable d’ouvrir un GPX n’a été trouvée (par ex. Mapy.cz, OsmAnd, Locus). Ouverture du début de la trace.',
   aboutText: 'Spitalik Universal Tracker · licence MIT.',
   licenses: 'Licences tierces',
   appLicense: 'Licence de l’appli'

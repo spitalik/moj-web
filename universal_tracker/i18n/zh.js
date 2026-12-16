@@ -221,7 +221,8 @@ UTI18N.add('zh', {
   trkRecord: '记录轨迹',
   trkRecording: '正在记录轨迹',
   trkStop: '结束',
-  trkLayer: '显示轨迹',
+  trkVisible: '在地图上显示',
+  trkVisibleAll: '全部在地图上显示',
   trkNotifTitle: '正在记录轨迹',
   trkNotifText: '锁屏时也会记录位置。',
   trkStartFailed: '无法开始记录轨迹。',
@@ -276,6 +277,7 @@ UTI18N.add('zh', {
   'err_map-too-big': '该区域数据过多。请选择较小的尺寸。',
   'err_map-empty': '该区域没有地图数据。',
   'err_bad-map': '服务器发送了无效的地图数据。',
+  trkNoMapsApp: '未找到可打开 GPX 的应用（如 Mapy.cz、OsmAnd、Locus）。正在打开轨迹起点。',
   aboutText: 'Spitalik Universal Tracker · MIT 许可证。',
   licenses: '第三方许可证',
   appLicense: '应用许可证'

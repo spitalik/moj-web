@@ -221,7 +221,8 @@ UTI18N.add('ko', {
   trkRecord: '경로 기록',
   trkRecording: '경로 기록 중',
   trkStop: '종료',
-  trkLayer: '경로 표시',
+  trkVisible: '지도에 표시',
+  trkVisibleAll: '모두 지도에 표시',
   trkNotifTitle: '경로 기록 중',
   trkNotifText: '화면이 잠겨 있어도 위치가 기록됩니다.',
   trkStartFailed: '경로 기록을 시작할 수 없습니다.',
@@ -276,6 +277,7 @@ UTI18N.add('ko', {
   'err_map-too-big': '영역의 데이터가 너무 많습니다. 더 작은 크기를 선택하세요.',
   'err_map-empty': '이 영역에는 지도 데이터가 없습니다.',
   'err_bad-map': '서버가 잘못된 지도 데이터를 보냈습니다.',
+  trkNoMapsApp: 'GPX를 열 수 있는 앱을 찾지 못했습니다(예: Mapy.cz, OsmAnd, Locus). 경로의 시작 지점을 엽니다.',
   aboutText: 'Spitalik Universal Tracker · MIT 라이선스.',
   licenses: '타사 라이선스',
   appLicense: '앱 라이선스'

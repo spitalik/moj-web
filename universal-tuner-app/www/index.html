@@ -211,11 +211,18 @@ ul.plain { margin: 0; padding-left: 18px; display: flex; flex-direction: column;
 .metro .bpm b { display: block; font-family: var(--f-display); font-size: 64px; line-height: 1; font-variant-numeric: tabular-nums; }
 .metro .bpm .btn { padding: 12px 0; font-size: 22px; }
 input[type="range"] { width: 100%; accent-color: var(--lamp); height: 32px; }
-.beats { display: flex; justify-content: center; gap: 10px; min-height: 22px; }
-.beats i { width: 18px; height: 18px; border-radius: 50%; background: var(--dusk-2); border: 2px solid var(--line); }
-.beats i.acc { border-color: var(--muted); }
-.beats i.on { background: var(--lamp); border-color: var(--lamp); }
-.beats i.acc.on { background: var(--good); border-color: var(--good); }
+.beats { display: flex; justify-content: center; gap: 6px; min-height: 22px; }
+/* bodky taktu = tlačidlá prízvuku (veľká plocha na ťuknutie, bodka v strede) */
+.beats .dot { width: 36px; height: 36px; padding: 0; border: 0; background: none; display: grid; place-items: center; }
+.beats .dot::before { content: ""; width: 18px; height: 18px; border-radius: 50%; background: var(--dusk-2); border: 2px solid var(--line); box-sizing: border-box; }
+.beats .dot.acc::before { width: 24px; height: 24px; border-color: var(--muted); }
+.beats .dot.mute::before { background: none; border-style: dashed; opacity: .6; }
+.beats .dot.on::before { background: var(--lamp); border-color: var(--lamp); }
+.beats .dot.acc.on::before { background: var(--good); border-color: var(--good); }
+.capo-seg button { padding: 8px 0; }
+/* Spev: graf výšky hlasu */
+.sing-canvas { display: block; width: 100%; height: 280px; margin-top: 8px; }
+.measure .iv-top .note { color: var(--fg); }
 
 /* Nástroje */
 .opt { background: var(--night); border: 1px solid var(--line); border-radius: 14px; padding: 11px 13px; text-align: left; display: flex; flex-direction: column; gap: 2px; width: 100%; }
@@ -284,6 +291,12 @@ input[type="range"] { width: 100%; accent-color: var(--lamp); height: 32px; }
   .tune-a { grid-row: 1; }
   .tune-b { grid-row: 2; align-self: start; }
   .gauge.instview .inst-canvas { min-height: 150px; }
+  /* Metronóm a Tóny na šírku v dvoch stĺpcoch */
+  .scroll:has(#m-dots), .scroll:has(.tone-grid) { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px 16px; align-content: start; }
+  .scroll:has(#m-dots) > *, .scroll:has(.tone-grid) > * { max-width: none; margin: 0; }
+  .scroll:has(#m-dots) > .head, .scroll:has(.tone-grid) > .head { grid-column: 1 / -1; }
+  .scroll:has(#m-dots) .metro { grid-row: span 2; }
+  .sing-canvas { height: 200px; }
   .gauge svg { max-width: 280px; }
   .sheet-top { padding-top: calc(env(safe-area-inset-top, 0px) + 10px); }
   .toast { left: calc(100px + env(safe-area-inset-left, 0px)); bottom: calc(env(safe-area-inset-bottom, 0px) + 16px); }

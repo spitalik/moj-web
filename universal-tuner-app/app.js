@@ -32,9 +32,27 @@
   // notation "sk" = stredoeurópske názvy (H a B), "en" = anglické (B a B♭)
   const defaults = () => ({ theme: "dark", lang: I18.DEFAULT, inst: "guitar", tuning: "std", a4: 440, notation: "sk", accidental: "sharp",
     tol: 10, gate: "medium", transpose: "c", custom: [], installDismissed: false,
-    stringMode: "auto", views: {}, temper: "equal", temperKey: 0, bpm: 100, beats: 4 });
+    stringMode: "auto", views: {}, temper: "equal", temperKey: 0, bpm: 100, beats: 4,
+    capo: {}, harm: {}, sub: 1, accent: "2111", click: "beep", trOn: false, trStep: 5, trBars: 4, trTarget: 140, drone: 0,
+    profiles: [], strDate: {}, strWeeks: 12, strSnooze: {} });
   const BPM_MIN = 30, BPM_MAX = 250, BEATS = [1, 2, 3, 4, 5, 6, 7];
-  const VIEWS = ["instrument", "gauge"];   // kresba nástroja alebo ručička
+  const VIEWS = ["instrument", "gauge", "strobe"];   // kresba nástroja, ručička alebo stroboskop
+  // kapodaster: nástroje s pražcami okrem basy a balalajky; flažolety: basgitara a kontrabas
+  const CAPO_INST = P.FRETTED.filter(id => id !== "bass" && id !== "balalaika"), CAPO_MAX = 7;
+  const HARM_INST = ["bass", "dbass"], HARMS = [12, 19];          // 12. pražec = oktáva, 7. pražec = oktáva + kvinta
+  const SUBS = [1, 2, 3, 4], CLICKS = ["beep", "wood", "bell"], TR_STEPS = [2, 5, 10], TR_BARS = [2, 4, 8];
+  const DRONES = [0, 5, 7, 12];                                     // bourdon: bez, kvarta, kvinta, oktáva
+  const MAX_PROFILES = 12, STR_WEEKS = [0, 4, 8, 12, 26];
+  const isoDay = d => d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+  const validDay = v => typeof v === "string" && /^\d{4}-\d{2}-\d{2}$/.test(v) && !isNaN(new Date(v + "T12:00:00").getTime());
+  const defAccent = n => n > 1 ? "2" + "1".repeat(n - 1) : "1";
+  // mapa { nástroj: hodnota } len so známymi nástrojmi a povolenými hodnotami (nie __proto__)
+  function cleanMap(m, ids, ok) {
+    const out = {};
+    if (!m || typeof m !== "object" || Array.isArray(m)) return out;
+    ids.forEach(id => { if (Object.prototype.hasOwnProperty.call(m, id) && ok(m[id])) out[id] = m[id]; });
+    return out;
+  }
   let SET = defaults();
 
   // Každé nastavenie (z úložiska aj zo zálohy) prejde touto kontrolou: neplatná hodnota = predvolená.
@@ -62,6 +80,21 @@
     pick("temperKey", v => Number.isInteger(v) && v >= 0 && v <= 11);
     pick("bpm", v => Number.isInteger(v) && v >= BPM_MIN && v <= BPM_MAX);
     pick("beats", v => BEATS.includes(v));
+    const allIds = P.INSTRUMENTS.map(i => i.id).concat(["custom"]);
+    d.capo = cleanMap(s.capo, CAPO_INST, v => Number.isInteger(v) && v >= 1 && v <= CAPO_MAX);
+    d.harm = cleanMap(s.harm, HARM_INST, v => HARMS.includes(v));
+    pick("sub", v => SUBS.includes(v));
+    d.accent = typeof s.accent === "string" && /^[0-2]{1,7}$/.test(s.accent) && s.accent.length === d.beats ? s.accent : defAccent(d.beats);
+    pick("click", v => CLICKS.includes(v));
+    pick("trOn", v => typeof v === "boolean");
+    pick("trStep", v => TR_STEPS.includes(v));
+    pick("trBars", v => TR_BARS.includes(v));
+    pick("trTarget", v => Number.isInteger(v) && v >= BPM_MIN && v <= BPM_MAX);
+    pick("drone", v => DRONES.includes(v));
+    pick("strWeeks", v => STR_WEEKS.includes(v));
+    const today = isoDay(new Date());
+    d.strDate = cleanMap(s.strDate, allIds, v => validDay(v) && v <= today);
+    d.strSnooze = cleanMap(s.strSnooze, allIds, validDay);
     if (Array.isArray(s.custom)) {
       const ids = {};
       d.custom = s.custom.filter(c => c && /^c[a-z0-9]{1,12}$/.test(c.id) && !ids[c.id] && (ids[c.id] = true) &&
@@ -75,6 +108,21 @@
     const ins = instById(d.inst, d);
     if (ins.tunings.length && !ins.tunings.some(t => t.id === d.tuning)) d.tuning = ins.tunings[0].id;
     if (d.inst === "custom" && !d.custom.length) { d.inst = "guitar"; d.tuning = "std"; }
+    // profily nástrojov: nástroj a ladenie musia existovať, ostatné hodnoty prejdú rovnakou kontrolou
+    if (Array.isArray(s.profiles)) {
+      const ids = {};
+      d.profiles = s.profiles.filter(p => p && typeof p === "object" && /^p[a-z0-9]{1,12}$/.test(p.id) && !ids[p.id] && (ids[p.id] = true)).slice(0, MAX_PROFILES).map(p => {
+        const ins = instById(p.inst, d);
+        if (!ins || ins.id === "chromatic" || !ins.tunings.some(t => t.id === p.tuning)) return null;
+        return { id: p.id, name: cleanName(p.name) || T("profileDefault"), inst: p.inst, tuning: p.tuning,
+          a4: Number.isInteger(p.a4) && p.a4 >= 415 && p.a4 <= 466 ? p.a4 : 440,
+          capo: CAPO_INST.includes(p.inst) && Number.isInteger(p.capo) && p.capo >= 0 && p.capo <= CAPO_MAX ? p.capo : 0,
+          harm: HARM_INST.includes(p.inst) && HARMS.includes(p.harm) ? p.harm : 0,
+          view: VIEWS.includes(p.view) ? p.view : "",
+          temper: typeof p.temper === "string" && P.TEMPERAMENTS.some(t => t.id === p.temper) ? p.temper : "equal",
+          temperKey: Number.isInteger(p.temperKey) && p.temperKey >= 0 && p.temperKey <= 11 ? p.temperKey : 0 };
+      }).filter(Boolean);
+    }
     return d;
   }
   function saveSet() {
@@ -124,9 +172,17 @@
   }
   function instById(id, set) { return instruments(set).find(i => i.id === id) || null; }
   const curInst = () => instById(SET.inst) || P.INSTRUMENTS[0];
-  function curTuning() {
+  function baseTuning() {
     const ins = curInst();
     return ins.tunings.find(t => t.id === SET.tuning) || ins.tunings[0] || null;   // null = chromatická
+  }
+  // Kapodaster posunie všetky struny o počet pražcov, flažolety o oktávu (12. pražec) alebo duodecimu (7. pražec).
+  // Cieľové tóny, názvy strún aj Tóny potom zodpovedajú tomu, čo naozaj znie.
+  const capoOf = () => (CAPO_INST.includes(SET.inst) && SET.capo[SET.inst]) || 0;
+  const harmOf = () => (HARM_INST.includes(SET.inst) && SET.harm[SET.inst]) || 0;
+  function curTuning() {
+    const t = baseTuning(), sh = t ? capoOf() + harmOf() : 0;
+    return sh ? Object.assign({}, t, { notes: t.notes.map(m => m + sh) }) : t;
   }
   const nopts = () => ({ notation: SET.notation, accidental: SET.accidental });
   function noteHtml(midi, tag) {
@@ -207,6 +263,7 @@
       if (UI.lock !== null) return T("hintGridLock", { note: noteText(tu.notes[UI.lock]) });
       return T("hintGrid", { done, n: tu.notes.length });
     }
+    if (harmOf()) return T("hintHarm" + harmOf());
     if (SET.stringMode === "next" && UI.lock !== null) return T("hintNext", { n: tu.notes.length - UI.lock });
     if (UI.lock !== null) return T("hintLock", { n: tu.notes.length - UI.lock });
     return T("hintAuto");
@@ -240,8 +297,15 @@
   const instShape = n => SHAPES[SET.inst] === "banjo" && n !== 5 ? "head" : SHAPES[SET.inst] || "head";
   // kresba sa dá pri každom nástroji so strunami (nie cimbal s 51 tónmi, nie chromatická ladička)
   const canInstView = () => { const tu = curTuning(); return !!tu && tu.notes.length <= MAX_STRINGS; };
-  const viewOf = id => SET.views[id] || "instrument";
-  const instView = () => canInstView() && viewOf(SET.inst) === "instrument";
+  // stroboskop a ručička idú pri každom nástroji, kresba len pri strunových (predvolená tam, kde sa dá)
+  const viewsFor = () => canInstView() ? VIEWS : ["gauge", "strobe"];
+  const defView = () => canInstView() ? "instrument" : "gauge";
+  const curView = () => { const v = SET.views[SET.inst]; return v && viewsFor().includes(v) ? v : defView(); };
+  const instView = () => curView() === "instrument";
+  const strobeView = () => curView() === "strobe";
+  const canvasView = () => instView() || strobeView();
+  // pri 12-strunovej gitare sú struny v pároch (zbory), pri mandolíne a buzuki má každý zbor 2 kolíky
+  const PAIRED = { mandolin: 1, bouzouki: 1 };
   const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)");
   const VIS = { active: -1, cents: 0, ok: false, live: false, amp: 0, target: 0, phase: 0, t: 0 };
   let raf = 0;
@@ -252,9 +316,12 @@
   function instLayout(n, shape, w, h = INST_H) {
     const cx = w / 2, nutY = Math.round(h * (shape === "scroll" ? 0.52 : 0.44)), botY = h - 8;
     // pri vyššom plátne širšie rozostupy strún a väčšie kolíky
-    const sp = Math.max(18, Math.min(24, h / 15)), fw = Math.min(w * 0.5, Math.max(56, sp * n)), sx = i => cx - fw / 2 + fw * (i + 0.5) / n;
+    const g12 = SET.inst === "guitar12" && n === 12;
+    const sp = Math.max(18, Math.min(24, h / 15)), fw = Math.min(w * 0.5, Math.max(56, sp * (g12 ? 6.6 : n)));
+    const dd = Math.min(3, fw / 6 * 0.17);
+    const sx = g12 ? i => cx - fw / 2 + fw * (Math.floor(i / 2) + 0.5) / 6 + (i % 2 ? dd : -dd) : i => cx - fw / 2 + fw * (i + 0.5) / n;
     const head = shape === "banjo" ? [1, 2, 3, 4] : Array.from({ length: n }, (_, i) => i);
-    const tpc = shape === "mando" ? 2 : 1;                               // kolíkov na jeden tón (zbor)
+    const tpc = shape === "mando" || PAIRED[SET.inst] ? 2 : 1;           // kolíkov na jeden tón (zbor)
     const nl = Math.ceil(head.length / 2), nr = head.length - nl, rows = Math.max(nl, nr) * tpc;
     const headW = fw + ({ scroll: 14, mando: 44, bala: 34 }[shape] || 54);
     // pri slimáku sú kolíky až pod ním
@@ -271,7 +338,10 @@
     if (shape === "banjo") { const y = nutY + (botY - nutY) * 0.42; pegs[0] = { x: cx - fw / 2 - 16, y, left: true, post: sx(0), neck: true }; }
     // koľko pražcov je vidno: pri vyššom hmatníku viac (aspoň 4,7, najviac 9)
     const fv = Math.max(4.7, Math.min(9, (botY - nutY) / 32));
-    return { cx, nutY, botY, fw, sx, pegs, headW, r, top, shape, fv };
+    const L0 = { cx, nutY, botY, fw, sx, pegs, headW, r, top, shape, fv, capo: capoOf() };
+    // kapodaster: struny kmitajú až od neho
+    L0.capoY = L0.capo ? fretY(L0, L0.capo) - Math.min(7, (fretY(L0, L0.capo) - fretY(L0, L0.capo - 1)) * 0.35) : nutY;
+    return L0;
   }
   // Na ktorú strunu sa ťuklo (kolík v hlave alebo struna na hmatníku); null = mimo
   function instHit(lay, px, py) {
@@ -425,6 +495,15 @@
     // nultý pražec (kosť)
     const gn = x.createLinearGradient(0, nutY - 4, 0, nutY + 2); gn.addColorStop(0, "#fbf5e4"); gn.addColorStop(1, "#c9bd9e");
     x.fillStyle = gn; x.fillRect(cx - fw / 2 - 1, nutY - 4, fw + 2, 5);
+    // kapodaster: gumená lišta s kovovou svorkou cez celý hmatník
+    if (lay.capo && lay.capoY < botY) {
+      const y = lay.capoY, gc = x.createLinearGradient(0, y - 5, 0, y + 5);
+      gc.addColorStop(0, "#4a4d52"); gc.addColorStop(0.5, "#1c1d20"); gc.addColorStop(1, "#090a0b");
+      x.save(); x.shadowColor = "rgba(0,0,0,.5)"; x.shadowBlur = 6; x.shadowOffsetY = 2;
+      x.fillStyle = gc; x.beginPath(); x.rect(cx - fw / 2 - 9, y - 5, fw + 18, 10); x.fill(); x.restore();
+      const gm = x.createLinearGradient(0, y - 3, 0, y + 3); gm.addColorStop(0, "#f2f3f5"); gm.addColorStop(1, "#7b8188");
+      x.fillStyle = gm; x.fillRect(cx - fw / 2 - 14, y - 3, 8, 6); x.fillRect(cx + fw / 2 + 6, y - 3, 8, 6);
+    }
     // mandolína: mechaniky každej strany sú na spoločnej kovovej doštičke
     if (shape === "mando") [-1, 1].forEach(s => {
       const ys = pegs.filter(p => p && (p.left ? -1 : 1) === s).flatMap(p => [p.y, p.y2]);
@@ -463,6 +542,26 @@
       });
     });
   }
+  // Smer otáčania pri zvolenej strune. Gitarové mechaniky: struna ide z vnútornej strany kolíka, takže na ľavej strane
+  // hlavy sa kolík pri priťahovaní točí proti smeru hodín, na pravej v smere (pri pohľade spredu). Sláčikové nástroje:
+  // hlavička kolíka sa pri priťahovaní točí smerom k slimáku (hore), pri povoľovaní k sebe (dole).
+  function turnArrow(x, lay, p, tighten, col) {
+    x.save(); x.strokeStyle = col; x.fillStyle = col; x.lineWidth = 2; x.lineCap = "round";
+    const head = (hx, hy, ang) => { x.beginPath(); x.moveTo(hx, hy); x.lineTo(hx - 6 * Math.cos(ang - 0.5), hy - 6 * Math.sin(ang - 0.5)); x.lineTo(hx - 6 * Math.cos(ang + 0.5), hy - 6 * Math.sin(ang + 0.5)); x.closePath(); x.fill(); };
+    if (lay.shape === "scroll" && !p.neck) {
+      const ax = p.x + (p.left ? -1 : 1) * (lay.r * 1.2 + 9), dir = tighten ? -1 : 1, y1 = p.y - dir * 9, y2 = p.y + dir * 9;
+      x.beginPath(); x.moveTo(ax, y1); x.lineTo(ax, y2); x.stroke();
+      head(ax, y2 + dir * 2, dir > 0 ? Math.PI / 2 : -Math.PI / 2);
+    } else {
+      // oblúk okolo kolíka na hlave (pri kolíku na krku bendža okolo hlavičky)
+      const cx = p.neck ? p.x : p.post, rr = p.neck ? lay.r + 5 : 9;
+      const ccw = (p.left || p.neck) === tighten, a0 = -Math.PI * 0.85, a1 = Math.PI * 0.35;
+      x.beginPath(); x.arc(cx, p.y, rr, ccw ? a1 : a0, ccw ? a0 : a1, ccw); x.stroke();
+      const ae = ccw ? a0 : a1, hx = cx + rr * Math.cos(ae), hy = p.y + rr * Math.sin(ae);
+      head(hx, hy, ae + (ccw ? -Math.PI / 2 : Math.PI / 2));
+    }
+    x.restore();
+  }
   function drawInst() {
     const cv = $("#t-inst"), tu = curTuning();
     if (!cv || !cv.getContext || !tu) return;
@@ -472,7 +571,7 @@
     const shape = instShape(n);
     const lay = instLayout(n, shape, w, H), { cx, nutY, botY, fw, sx, pegs, r } = lay;
     // statická časť zo zásobníka
-    const key = [SET.inst, tu.notes.join(), w, H, dpr, shape].join("|");
+    const key = [SET.inst, tu.notes.join(), w, H, dpr, shape, lay.capo].join("|");
     if (instCache.key !== key || !instCache.cv) {
       const sc = document.createElement("canvas");
       sc.width = cv.width; sc.height = cv.height;
@@ -487,7 +586,7 @@
     const top = Math.max.apply(null, tu.notes), bow = scroll || FRETLESS[SET.inst];
     x.textAlign = "center"; x.textBaseline = "middle"; x.lineCap = "round";
     tu.notes.forEach((m, i) => {
-      const p = pegs[i], on = i === act, sX = sx(i), y0 = p.neck ? p.y : nutY;
+      const p = pegs[i], on = i === act, sX = sx(i), y0 = p.neck ? Math.max(p.y, lay.capoY) : nutY, yv = p.neck ? y0 : lay.capoY;
       // hrúbka podľa výšky tónu; hlboké struny sú opradené (bronz), pri sláčikových matný kov
       // balalajka: dve nižšie struny sú nylonové (hrubšie, svetlé)
       const nylon = shape === "bala" && m < top;
@@ -532,15 +631,17 @@
         x.fillStyle = col; x.font = "600 11px " + c.font;
         const tw = x.measureText(lbl).width;
         x.fillText(lbl, Math.max(tw / 2 + 2, Math.min(w - tw / 2 - 2, p.x)), p.y - r - 8);
+        turnArrow(x, lay, p, VIS.cents < 0, col);
       }
       // struna na hmatníku; zvolená sa vlní
       const spacing = fw / n, A = on ? VIS.amp * Math.min(8, spacing * (subs.length > 1 ? 0.3 : 0.42)) : 0;
       subs.forEach(([o]) => strokeStr(() => {
         x.beginPath();
-        if (!A) { x.moveTo(sX + o, y0); x.lineTo(sX + o, botY + 8); }
+        x.moveTo(sX + o, y0);
+        if (!A) x.lineTo(sX + o, botY + 8);
         else for (let s = 0; s <= 1.0001; s += 0.0125) {
-          const off = A * Math.sin(Math.PI * s) * Math.sin(2 * Math.PI * 5 * s - VIS.phase), Y = y0 + s * (botY + 8 - y0);
-          if (s === 0) x.moveTo(sX + o + off, Y); else x.lineTo(sX + o + off, Y);
+          const off = A * Math.sin(Math.PI * s) * Math.sin(2 * Math.PI * 5 * s - VIS.phase), Y = yv + s * (botY + 8 - yv);
+          x.lineTo(sX + o + off, Y);
         }
       }, true));
     });
@@ -548,18 +649,18 @@
   // Animácia beží len počas ladenia na karte Ladiť.
   function animFrame(t) {
     raf = 0;
-    if (!L || UI.tab !== "tune" || !$("#t-inst")) return;
+    if (!L || UI.tab !== "tune" || !($("#t-inst") || $("#t-strobe"))) return;
     const dt = Math.min(60, VIS.t ? t - VIS.t : 16);
     VIS.t = t;
     // výchylka sa plynulo blíži k hlasitosti; posun vlny podľa centov (±50 ¢ ≈ 2,5 vlny za sekundu)
     VIS.amp += (VIS.target - VIS.amp) * Math.min(1, dt / 120);
     if (!reduceMotion.matches && VIS.live) VIS.phase += Math.max(-50, Math.min(50, VIS.cents)) * 0.0011 * dt;
     if (reduceMotion.matches) VIS.amp = VIS.target ? 0.5 : 0;
-    drawInst();
+    drawCanvas();
     raf = requestAnimationFrame(animFrame);
   }
   function animStart() {
-    if (!raf && typeof requestAnimationFrame === "function" && instView()) { VIS.t = 0; raf = requestAnimationFrame(animFrame); }
+    if (!raf && typeof requestAnimationFrame === "function" && canvasView()) { VIS.t = 0; raf = requestAnimationFrame(animFrame); }
   }
   // údaje z detektora (volá show() každých 70 ms)
   function feedInst(s, db, active, c, ok) {
@@ -568,30 +669,57 @@
     animStart();
   }
   function resetVis() { VIS.active = -1; VIS.live = false; VIS.target = 0; VIS.amp = 0; VIS.ok = false; }
+  const drawCanvas = () => { if (instView()) drawInst(); else if (strobeView()) drawStrobe(); };
+  // Stroboskop: tri rady pásov (hrubé, stredné, jemné) sa posúvajú rýchlosťou úmernou odchýlke –
+  // doprava = vysoko, doľava = nízko. Naladený tón pásy zastaví; jemný rad ukáže aj malú odchýlku.
+  function drawStrobe() {
+    const cv = $("#t-strobe");
+    if (!cv || !cv.getContext) return;
+    const w = Math.round(cv.clientWidth || 300), H = instH(cv), dpr = window.devicePixelRatio || 1;
+    if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(H * dpr)) { cv.width = Math.round(w * dpr); cv.height = Math.round(H * dpr); }
+    const x = cv.getContext("2d"), c = instColors(), col = VIS.ok ? c.good : VIS.live ? c.warn : c.lamp;
+    x.setTransform(dpr, 0, 0, dpr, 0, 0);
+    x.clearRect(0, 0, w, H);
+    const rows = [[56, 1], [28, 2], [14, 4]], gap = 8, rh = Math.min(70, (H - 20 - gap * 2) / 3), y0 = (H - rh * 3 - gap * 2) / 2;
+    const a = VIS.live ? 0.35 + 0.65 * Math.min(1, VIS.amp) : 0.18;
+    rows.forEach(([per, mult], k) => {
+      const y = y0 + k * (rh + gap), off = ((VIS.phase * 3 * mult) % per + per) % per;
+      x.save(); x.beginPath(); x.rect(0, y, w, rh); x.clip();
+      x.fillStyle = "rgba(127,127,127,.10)"; x.fillRect(0, y, w, rh);
+      x.globalAlpha = a; x.fillStyle = col;
+      for (let bx = -per + off; bx < w; bx += per) x.fillRect(bx, y, per / 2, rh);
+      x.restore();
+    });
+    // stred a okraje
+    x.fillStyle = "rgba(127,127,127,.55)"; x.fillRect(w / 2 - 1, y0 - 6, 2, rh * 3 + gap * 2 + 12);
+  }
 
   function viewTune() {
     const ins = curInst(), tu = curTuning();
     // tune-a / tune-b: na výšku sa nezobrazia (display: contents), na šírku sú pravý stĺpec vedľa ladičky
     let h = '<div class="tune-a"><button class="inst-btn" data-goto="inst" type="button"><span class="ico">' + ins.icon + '</span><span class="txt"><span class="eyebrow">' + T("instrument") + '</span><b>' +
       esc(ins.name) + '</b><span class="small muted">' + (tu ? esc(tu.name) + " · " + esc(notesText(tu.notes)) : esc(T("transposeSummary", { t: transLetter(transpose()), hz: SET.a4 }))) +
-      (temperLabel() ? " · " + esc(temperLabel()) : "") + '</span></span><span class="chev">›</span></button>';
-    const iv = instView();
+      (temperLabel() ? " · " + esc(temperLabel()) : "") + (capoOf() ? " · " + esc(T("capoN", { n: capoOf() })) : "") + (harmOf() ? " · " + esc(T("harmShort" + harmOf())) : "") +
+      '</span></span><span class="chev">›</span></button>';
+    const iv = canvasView(), cur = curView(), vs = viewsFor();
     // prepínač zobrazenia pre tento nástroj
-    if (canInstView()) h += '<div class="seg view-seg" role="group" aria-label="' + esc(T("viewLabel")) + '" style="--n:2">' +
-      VIEWS.map(v => '<button data-view="' + v + '" type="button" aria-pressed="' + (viewOf(SET.inst) === v) + '">' + T(v === "instrument" ? "viewInstrument" : "viewGauge") + "</button>").join("") + "</div>";
+    h += '<div class="seg view-seg" role="group" aria-label="' + esc(T("viewLabel")) + '" style="--n:' + vs.length + '">' +
+      vs.map(v => '<button data-view="' + v + '" type="button" aria-pressed="' + (cur === v) + '">' + T({ instrument: "viewInstrument", gauge: "viewGauge", strobe: "viewStrobe" }[v]) + "</button>").join("") + "</div>";
     h += "</div>";
-    h += '<div class="card gauge' + (iv ? " instview" : "") + '" id="t-gauge" data-state="' + (L ? "listen" : "idle") + '">' + (iv ? '<div class="iv-top">' : gaugeSvg()) +
+    h += '<div class="card gauge' + (iv ? " instview" : "") + (cur === "strobe" ? " strobe" : "") + '" id="t-gauge" data-state="' + (L ? "listen" : "idle") + '">' + (iv ? '<div class="iv-top">' : gaugeSvg()) +
       '<div class="note" id="t-note">–</div>' + (iv ? "<div>" : "") +
       '<div class="readout"><span id="t-cents"></span><span id="t-hz"></span></div>' +
       '<p class="status" id="t-status" aria-live="polite">' + T(L ? (tu ? "playString" : "playNote") : "tapStart") + "</p>" + (iv ? "</div></div>" : "") +
       '<p class="heard" id="t-heard"></p>' +
       (L && !iv ? traceSvg() : "") +
-      (iv ? '<canvas id="t-inst" class="inst-canvas" height="' + INST_H + '" role="img" aria-label="' + esc(T("instCanvas")) + '"></canvas>' : "") +
+      (cur === "instrument" ? '<canvas id="t-inst" class="inst-canvas" height="' + INST_H + '" role="img" aria-label="' + esc(T("instCanvas")) + '"></canvas>' : "") +
+      (cur === "strobe" ? '<canvas id="t-strobe" class="inst-canvas" height="' + INST_H + '" role="img" aria-label="' + esc(T("strobeCanvas")) + '"></canvas>' : "") +
       '<div class="level" aria-hidden="true"><i id="t-level"></i></div></div><div class="tune-b">';
     if (tu) h += '<div id="t-strings">' + stringsHtml(-1) + '</div><p class="small muted" id="t-hint">' + stringsHint() + "</p>";
     h += '<button class="btn big" data-act="listen" type="button" id="t-listen">' + T(L ? "stop" : "startTuning") + "</button>";
     if (canIntonation()) h += '<button class="link" data-act="inton" type="button">' + T("intonLink") + "</button>";
-    if (!L) h += installCard();
+    h += '<button class="link" data-act="sing" type="button">' + T("singLink") + "</button>";
+    if (!L) h += stringsCard() + installCard();
     return h + "</div>";
   }
 
@@ -620,6 +748,7 @@
   }
   function analysisRange() {
     if (UI.mode === "calib") return P.rangeFor(null, 440);
+    if (UI.mode === "sing") return { minHz: 65, maxHz: 1100 };     // ľudský hlas (C2 až C6)
     if (UI.mode === "inton") return UI.ion && UI.ion.midi ? P.rangeFor([UI.ion.midi + 12], SET.a4) : P.rangeFor(null, SET.a4);
     const tu = curTuning();
     return P.rangeFor(tu ? tu.notes : null, SET.a4);
@@ -704,6 +833,7 @@
     const s = L.tracker.feed(now, r);
     if (UI.mode === "calib") calibTick(s);
     else if (UI.mode === "inton") intonTick(s);
+    else if (UI.mode === "sing") singTick(s, now);
     else show(s, db, now);
   }
 
@@ -759,7 +889,7 @@
     const tr = $("#t-trace");
     if (tr) tr.setAttribute("d", tracePath(L.trace));
     g.setAttribute("data-state", state);
-    if (instView()) feedInst(s, db, active, c, Math.abs(c) <= SET.tol);
+    if (canvasView()) feedInst(s, db, active, c, Math.abs(c) <= SET.tol);
     const nd = $("#t-needle");
     if (nd) nd.style.transform = "rotate(" + (s ? Math.max(-50, Math.min(50, c)) * DEG : 0).toFixed(1) + "deg)";
     const ne = $("#t-note");
@@ -808,7 +938,7 @@
   function endMode() {
     if (UI.mode === "tune") return;
     const own = UI.modeOwn;
-    UI.mode = "tune"; UI.cal = null; UI.ion = null; UI.modeOwn = false;
+    UI.mode = "tune"; UI.cal = null; UI.ion = null; UI.sing = null; UI.modeOwn = false;
     if (own) stopListening();
     else if (L) { restartListening(); if (UI.tab !== "tune") pauseListening(); }
   }
@@ -854,7 +984,7 @@
   }
 
   // Intonácia (nástroje s pražcami): flažolet na 12. pražci a tón pritlačený na 12. pražci majú byť rovnaké.
-  const canIntonation = () => { const tu = curTuning(); return !!tu && tu.notes.length <= MAX_STRINGS && P.FRETTED.includes(SET.inst); };
+  const canIntonation = () => { const tu = curTuning(); return !!tu && tu.notes.length <= MAX_STRINGS && P.FRETTED.includes(SET.inst) && !capoOf() && !harmOf(); };
   function openInton() {
     if (!canIntonation()) return;
     UI.ion = { idx: null, midi: null, step: "pick", harm: null, fret: null, vals: [], res: null };
@@ -911,15 +1041,73 @@
     renderInton();
   }
 
+  // ---------- Spev: výška hlasu v čase nad mriežkou poltónov ----------
+  // Ukazuje posledných 8 sekúnd; mriežka sa posúva za hlasom. Nič sa neukladá.
+  const SING_MS = 8000;
+  function openSing() {
+    UI.sing = { pts: [], c: null };
+    startMode("sing");
+    let h = '<div class="sheet-top"><button class="icon-btn" data-act="closeSheet" type="button" aria-label="' + esc(T("close")) + '">✕</button><span class="eyebrow">' + T("singEyebrow") + '</span><span style="width:38px"></span></div><div class="scroll sing">';
+    h += '<div class="head"><h2>' + T("singTitle") + '</h2></div><p class="small muted">' + T("singText") + "</p>";
+    h += '<div class="card measure"><div class="iv-top"><div class="note" id="sing-note">–</div><div><div class="readout"><span id="sing-cents"></span><span id="sing-hz"></span></div>' +
+      '<p class="status" id="sing-status" aria-live="polite">' + T("singListen") + "</p></div></div>" +
+      '<canvas id="sing-cv" class="sing-canvas" role="img" aria-label="' + esc(T("singCanvas")) + '"></canvas></div></div>';
+    showSheet(h, true);
+  }
+  function singTick(s, now) {
+    const g = UI.sing;
+    if (!g) return;
+    if (s && s.live) {
+      const m = P.hzToMidi(s.hz, SET.a4), n = Math.round(m), c = (m - n) * 100;
+      g.pts.push({ t: now, m });
+      g.c = g.c === null ? m : g.c + (m - g.c) * 0.08;
+      const ne = $("#sing-note"), html = noteHtml(n);
+      if (ne && ne.innerHTML !== html) ne.innerHTML = html;
+      setTxt("#sing-cents", fmtCents(c)); setTxt("#sing-hz", fmtHz(s.hz));
+      setTxt("#sing-status", T(Math.abs(c) <= SET.tol ? "inTune" : c < 0 ? "low" : "high"));
+    } else setTxt("#sing-status", T("singListen"));
+    while (g.pts.length && now - g.pts[0].t > SING_MS) g.pts.shift();
+    drawSing(now);
+  }
+  function drawSing(now) {
+    const cv = $("#sing-cv"), g = UI.sing;
+    if (!cv || !cv.getContext || !g) return;
+    const w = Math.round(cv.clientWidth || 300), H = Math.round(cv.clientHeight || 260), dpr = window.devicePixelRatio || 1;
+    if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(H * dpr)) { cv.width = Math.round(w * dpr); cv.height = Math.round(H * dpr); }
+    const x = cv.getContext("2d"), c = instColors(), center = g.c === null ? 60 : g.c, ps = H / 15;   // 15 poltónov na výšku
+    x.setTransform(dpr, 0, 0, dpr, 0, 0); x.clearRect(0, 0, w, H);
+    const yOf = m => H / 2 - (m - center) * ps;
+    x.font = "600 10px " + c.font; x.textBaseline = "middle"; x.textAlign = "left";
+    for (let m = Math.floor(center - 8); m <= Math.ceil(center + 8); m++) {
+      const y = yOf(m), cnote = ((m % 12) + 12) % 12 === 0, sharp = [1, 3, 6, 8, 10].includes(((m % 12) + 12) % 12);
+      x.fillStyle = sharp ? "rgba(127,127,127,.07)" : "rgba(127,127,127,.0)"; x.fillRect(0, y - ps / 2, w, ps);
+      x.fillStyle = cnote ? "rgba(127,127,127,.55)" : "rgba(127,127,127,.22)"; x.fillRect(28, y - 0.5, w - 28, 1);
+      x.fillStyle = "rgba(127,127,127,.9)"; x.fillText(noteText(m), 2, y);
+    }
+    // krivka hlasu: zelená, kde je tón čistý, inde oranžová; medzera pri prestávke
+    x.lineWidth = 3; x.lineCap = "round"; x.lineJoin = "round";
+    let prev = null;
+    g.pts.forEach(p => {
+      const px = 28 + (w - 28) * (1 - (now - p.t) / SING_MS), py = yOf(p.m), dev = Math.abs(p.m - Math.round(p.m)) * 100;
+      if (prev && p.t - prev.t < 250) {
+        x.strokeStyle = dev <= SET.tol ? c.good : c.warn;
+        x.beginPath(); x.moveTo(prev.x, prev.y); x.lineTo(px, py); x.stroke();
+      }
+      prev = { t: p.t, x: px, y: py };
+    });
+    if (prev && now - prev.t < 250) { x.fillStyle = c.lamp; x.beginPath(); x.arc(prev.x, prev.y, 4.5, 0, Math.PI * 2); x.fill(); }
+  }
+
   // ---------- Nástroj ----------
   function viewInst() {
     let h = '<div class="head"><span class="eyebrow">' + T("choose") + "</span><h2>" + T("whatTune") + "</h2></div>";
+    h += profilesCard();
     instruments().forEach(ins => {
       const sel = SET.inst === ins.id, open = UI.open === ins.id || (UI.open === null && sel);
       h += '<div class="card"><button class="inst-btn" style="padding:0;background:none;border:0" data-open="' + ins.id + '" type="button" aria-expanded="' + open + '">' +
         '<span class="ico">' + ins.icon + '</span><span class="txt"><b>' + esc(ins.name) + "</b>" +
         '<span class="small muted">' + instSummary(ins) + "</span></span>" + (sel ? '<span class="pick">' + T("selected") + "</span>" : '<span class="chev">' + (open ? "⌄" : "›") + "</span>") + "</button>";
-      if (open) h += instBody(ins);
+      if (open) h += instBody(ins) + (sel ? instExtras(ins) : "");
       h += "</div>";
     });
     h += '<p class="small muted">' + T("instFoot") + "</p>";
@@ -956,6 +1144,100 @@
     }
     return h;
   }
+  // Pri zvolenom nástroji: kapodaster, flažolety a výmena strún
+  function instExtras(ins) {
+    let h = "";
+    if (CAPO_INST.includes(ins.id)) {
+      h += '<span class="set-label">' + T("capoLabel") + '</span><div class="seg capo-seg" style="--n:' + (CAPO_MAX + 1) + '">' +
+        Array.from({ length: CAPO_MAX + 1 }, (_, k) => '<button data-capo="' + k + '" type="button" aria-pressed="' + (capoOf() === k) + '" aria-label="' + esc(k ? T("capoN", { n: k }) : T("capoOff")) + '">' + (k || "–") + "</button>").join("") +
+        '</div><p class="small muted">' + T("capoHint") + "</p>";
+    }
+    if (HARM_INST.includes(ins.id)) {
+      h += '<span class="set-label">' + T("harmLabel") + "</span>" + '<div class="seg" style="--n:3">' +
+        [[0, T("harmOff")], [12, T("harm12")], [19, T("harm19")]].map(([v, l]) => '<button data-harm="' + v + '" type="button" aria-pressed="' + (harmOf() === v) + '">' + l + "</button>").join("") +
+        '</div><p class="small muted">' + T("harmHint") + "</p>";
+    }
+    if (ins.id !== "chromatic") {
+      const d = SET.strDate[ins.id];
+      h += '<span class="set-label">' + T("strLabel") + '</span><p class="small">' + (d ? T("strSince", { date: fmtDay(d), w: weeksSince(d) }) : T("strNever")) + "</p>" +
+        '<button class="btn ghost" data-act="strNew" type="button">' + T("strToday") + "</button>" +
+        '<span class="small muted">' + T("strRemind") + "</span>" + seg("strWeeks", STR_WEEKS.map(w => [w, w ? T("weeksN", { n: w }) : T("off")]), SET.strWeeks);
+    }
+    return h;
+  }
+  const fmtDay = d => new Date(d + "T12:00:00").toLocaleDateString(I18.htmlLang(), { day: "numeric", month: "numeric", year: "numeric" });
+  const weeksSince = d => Math.max(0, Math.floor((new Date(isoDay(new Date()) + "T12:00:00") - new Date(d + "T12:00:00")) / (7 * 864e5)));
+  // Pripomienka výmeny strún na Ladiť: keď od zapísanej výmeny ubehol nastavený počet týždňov
+  function stringsDue() {
+    const d = SET.strDate[SET.inst], sn = SET.strSnooze[SET.inst];
+    if (!d || !SET.strWeeks || SET.inst === "chromatic") return 0;
+    if (sn && sn > isoDay(new Date())) return 0;
+    const w = weeksSince(d);
+    return w >= SET.strWeeks ? w : 0;
+  }
+  function stringsCard() {
+    const w = stringsDue();
+    if (!w) return "";
+    return '<div class="card"><h3>' + T("strDueTitle") + '</h3><p class="small muted">' + T("strDueText", { inst: esc(curInst().name), w }) + "</p>" +
+      '<div class="row"><button class="btn" data-act="strNew" type="button" style="flex:1">' + T("strDone") + '</button><button class="btn ghost" data-act="strSnooze" type="button">' + T("strLater") + "</button></div></div>";
+  }
+
+  // ---------- Moje nástroje (profily) ----------
+  // Profil si pamätá nástroj, ladenie, A4, kapodaster, flažolety, zobrazenie a temperovanie.
+  function curProfileData() {
+    return { inst: SET.inst, tuning: SET.tuning, a4: SET.a4, capo: capoOf(), harm: harmOf(), view: SET.views[SET.inst] || "", temper: SET.temper, temperKey: SET.temperKey };
+  }
+  const sameProfile = p => { const c = curProfileData(); return Object.keys(c).every(k => c[k] === p[k]); };
+  function profilesCard() {
+    if (SET.inst === "chromatic" && !SET.profiles.length) return "";
+    let h = '<div class="card"><h3>' + T("profilesTitle") + "</h3>";
+    if (!SET.profiles.length) h += '<p class="small muted">' + T("profilesHint") + "</p>";
+    else {
+      h += '<div class="opts">';
+      SET.profiles.forEach(p => {
+        const ins = instById(p.inst), t = ins && ins.tunings.find(x => x.id === p.tuning), on = sameProfile(p);
+        h += '<button class="opt" data-prof="' + p.id + '" type="button" aria-pressed="' + on + '"><span class="nm">' + esc(p.name) + (on ? '<span class="pick">' + T("selected") + "</span>" : "") + "</span>" +
+          '<span class="nt">' + esc((ins ? ins.name : "") + (t ? " · " + t.name : "") + (p.capo ? " · " + T("capoN", { n: p.capo }) : "") + (p.a4 !== 440 ? " · A4 " + p.a4 : "")) + "</span></button>" +
+          '<div class="row small" style="justify-content:flex-start;margin:-2px 0 4px 4px"><button class="link" style="color:var(--bad)" data-act="askDelProf" data-id="' + p.id + '" type="button">' + T("remove") + "</button></div>";
+      });
+      h += "</div>";
+    }
+    if (SET.inst !== "chromatic" && SET.profiles.length < MAX_PROFILES && !SET.profiles.some(sameProfile)) h += '<button class="btn ghost" data-act="newProf" type="button">' + T("profileSave") + "</button>";
+    return h + "</div>";
+  }
+  function openProfileEditor() {
+    const ins = curInst(), t = baseTuning();
+    const full = ins.name + (t ? " – " + t.name : "");
+    UI.prof = { name: cleanName(full.length <= 30 ? full : ins.name) };   // dlhý názov sa nereže v polovici slova
+    let h = '<div class="sheet-top"><button class="icon-btn" data-act="closeSheet" type="button" aria-label="' + esc(T("close")) + '">✕</button><span class="eyebrow">' + T("profilesTitle") + '</span><span style="width:38px"></span></div><div class="scroll">';
+    h += '<div class="card"><label class="set-label" for="prof-name">' + T("nameLabel") + '</label><input id="prof-name" type="text" maxlength="30" autocomplete="off" value="' + esc(UI.prof.name) + '">' +
+      '<p class="small muted">' + T("profileWhat") + "</p></div>";
+    h += '<button class="btn big" data-act="saveProf" type="button">' + T("profileSaveBtn") + "</button></div>";
+    showSheet(h, true);
+  }
+  function saveProfile() {
+    if (!UI.prof || SET.profiles.length >= MAX_PROFILES || SET.inst === "chromatic") return;
+    let id;
+    do { id = "p" + Math.random().toString(36).slice(2, 10); } while (SET.profiles.some(x => x.id === id));
+    const name = cleanName(UI.prof.name) || T("profileDefault");
+    SET.profiles.push(Object.assign({ id, name }, curProfileData()));
+    UI.prof = null; saveSet(); closeSheet();
+    toast(T("profileSaved", { name }));
+  }
+  function applyProfile(id) {
+    const p = SET.profiles.find(x => x.id === id);
+    if (!p) return;
+    const ins = instById(p.inst);
+    if (!ins || !ins.tunings.some(t => t.id === p.tuning)) return;
+    Object.assign(SET, { inst: p.inst, tuning: p.tuning, a4: p.a4, temper: p.temper, temperKey: p.temperKey });
+    if (CAPO_INST.includes(p.inst)) { if (p.capo) SET.capo[p.inst] = p.capo; else delete SET.capo[p.inst]; }
+    if (HARM_INST.includes(p.inst)) { if (p.harm) SET.harm[p.inst] = p.harm; else delete SET.harm[p.inst]; }
+    if (p.view) SET.views[p.inst] = p.view; else delete SET.views[p.inst];
+    saveSet(); resetTuned(); restartListening();
+    UI.open = null; setTab("tune");
+    toast(T("profileApplied", { name: p.name }));
+  }
+
   function selectTuning(instId, tuningId) {
     const ins = instById(instId);
     if (!ins || !ins.tunings.some(t => t.id === tuningId)) return;
@@ -968,7 +1250,7 @@
   // Vlastné ladenie: editor v samostatnom okne
   // preset: { name, notes } pri kopírovaní vstavaného ladenia
   function openEditor(id, preset) {
-    const c = SET.custom.find(x => x.id === id), cur = curTuning();
+    const c = SET.custom.find(x => x.id === id), cur = baseTuning();
     UI.edit = c ? { id: c.id, name: c.name, notes: c.notes.slice() } : preset ? { id: null, name: preset.name, notes: preset.notes.slice() } :
       { id: null, name: "", notes: cur && cur.notes.length <= MAX_STRINGS ? cur.notes.slice() : [40, 45, 50, 55, 59, 64] };
     renderEditor();
@@ -1031,23 +1313,25 @@
     if (toneCtx.state === "suspended") toneCtx.resume().catch(() => {});
     return toneCtx;
   }
-  const TONE_MAX_MS = 60000;            // tón sa sám vypne po minúte
+  const TONE_MAX_MS = 300000;           // tón sa sám vypne po 5 minútach (bourdon na cvičenie)
   function playTone(midi) {
     const was = playing && playing.midi;
     stopTone();
     if (was === midi) { renderTones(); return; }
     try {
       audioOut();
-      const osc = toneCtx.createOscillator(), gain = toneCtx.createGain(), t0 = toneCtx.currentTime;
+      const gain = toneCtx.createGain(), t0 = toneCtx.currentTime;
       // vyššie harmonické, aby bolo počuť aj nízke tóny v malom reproduktore telefónu
       const real = new Float32Array([0, 0, 0, 0, 0, 0, 0]), imag = new Float32Array([0, 1, 0.55, 0.35, 0.22, 0.12, 0.07]);
-      osc.setPeriodicWave(toneCtx.createPeriodicWave(real, imag));
-      osc.frequency.value = tHz(midi);
+      const wave = toneCtx.createPeriodicWave(real, imag);
+      // bourdon: k tónu znie aj zvolený interval (čistý, v pomere 4:3, 3:2 alebo 2:1, nie temperovaný)
+      const ratios = { 5: 4 / 3, 7: 3 / 2, 12: 2 }, freqs = [tHz(midi)].concat(SET.drone ? [tHz(midi) * ratios[SET.drone]] : []);
+      const oscs = freqs.map(f => { const o = toneCtx.createOscillator(); o.setPeriodicWave(wave); o.frequency.value = f; o.connect(gain); return o; });
       gain.gain.setValueAtTime(0, t0);
-      gain.gain.linearRampToValueAtTime(0.28, t0 + 0.04);
-      osc.connect(gain); gain.connect(toneCtx.destination);
-      osc.start();
-      playing = { midi, osc, gain, timer: setTimeout(() => { stopTone(); renderTones(); }, TONE_MAX_MS) };
+      gain.gain.linearRampToValueAtTime(oscs.length > 1 ? 0.2 : 0.28, t0 + 0.04);
+      gain.connect(toneCtx.destination);
+      oscs.forEach(o => o.start());
+      playing = { midi, osc: oscs[0], oscs, gain, timer: setTimeout(() => { stopTone(); renderTones(); }, TONE_MAX_MS) };
     } catch (e) { playing = null; toast(T("toneFail")); }
     renderTones();
   }
@@ -1061,7 +1345,7 @@
       p.gain.gain.cancelScheduledValues(t);
       p.gain.gain.setValueAtTime(p.gain.gain.value, t);
       p.gain.gain.linearRampToValueAtTime(0, t + 0.08);
-      p.osc.stop(t + 0.1);
+      (p.oscs || [p.osc]).forEach(o => o.stop(t + 0.1));
     } catch (e) { /* nič */ }
   }
   function toneBtn(midi) {
@@ -1079,6 +1363,8 @@
     h += '</div><div class="tone-grid keys">';
     for (let p = 0; p < 12; p++) h += toneBtn((UI.octave + 1) * 12 + p);
     h += '</div><p class="small muted">' + T("tonesFoot", { hz: SET.a4 }) + "</p></div>";
+    h += '<div class="card"><span class="set-label">' + T("droneLabel") + "</span>" +
+      seg("drone", [[0, T("droneOff")], [5, T("drone5")], [7, T("drone7")], [12, T("drone12")]], SET.drone) + '<p class="small muted">' + T("droneHint") + "</p></div>";
     if (playing) h += '<button class="btn ghost" data-act="stopTone" type="button">' + T("stopTone") + "</button>";
     return h;
   }
@@ -1087,7 +1373,9 @@
   // ---------- Metronóm ----------
   // Údery sa plánujú vopred na hodinách Web Audio (presnejšie ako časovač): každých 25 ms sa naplánujú tie,
   // ktoré prídu v najbližších 120 ms. Bodky taktu sa rozsvietia, keď úder naozaj zaznie.
-  let M = null;   // { timer, next (čas ďalšieho úderu), beat (jeho doba), queue: [{ t, b }] }
+  let M = null;   // { timer, next (čas ďalšieho úderu), beat (jeho doba), sub (delenie doby), bars, queue: [{ t, b }] }
+  // Prízvuky dôb: 2 = prízvuk, 1 = bežná doba, 0 = ticho (ťuknutím na bodku sa menia dookola)
+  const accLevel = b => Number(SET.accent[b] || 0);
   const LOOKAHEAD = 0.12;
   const TEMPI = [[40, "Grave"], [60, "Largo"], [66, "Larghetto"], [76, "Adagio"], [108, "Andante"], [120, "Moderato"], [156, "Allegro"], [176, "Vivace"], [200, "Presto"], [BPM_MAX + 1, "Prestissimo"]];
   const tempoName = bpm => (TEMPI.find(([max]) => bpm < max) || TEMPI[TEMPI.length - 1])[1];
@@ -1095,7 +1383,7 @@
     if (M) return;
     let ctx;
     try { ctx = audioOut(); } catch (e) { toast(T("toneFail")); return; }
-    M = { next: ctx.currentTime + 0.06, beat: 0, queue: [], timer: null };
+    M = { next: ctx.currentTime + 0.06, beat: 0, sub: 0, bars: 0, queue: [], timer: null };
     M.timer = setInterval(metroTick, 25);
     metroTick();
     requestWake();
@@ -1108,32 +1396,64 @@
     releaseWake();
     renderMetro();
   }
-  function metroClick(t, accent) {
+  // kind: "acc" (prízvuk), "beat" (doba), "sub" (delenie doby, tichšie). Zvuky: pípnutie, drevo (krátky šum), zvonček.
+  let noiseBuf = null;
+  function metroClick(t, kind) {
+    const vol = { acc: 0.6, beat: 0.42, sub: 0.22 }[kind];
     try {
-      const ctx = toneCtx, osc = ctx.createOscillator(), gain = ctx.createGain();
-      osc.frequency.value = accent ? 1760 : 1046.5;
+      const ctx = toneCtx, gain = ctx.createGain();
+      gain.connect(ctx.destination);
+      if (SET.click === "wood") {
+        if (!noiseBuf) { noiseBuf = ctx.createBuffer(1, Math.round(ctx.sampleRate * 0.03), ctx.sampleRate); const d = noiseBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / d.length, 3); }
+        const src = ctx.createBufferSource(), bp = ctx.createBiquadFilter();
+        bp.type = "bandpass"; bp.frequency.value = kind === "acc" ? 2600 : kind === "beat" ? 1900 : 1500; bp.Q.value = 4;
+        src.buffer = noiseBuf; src.connect(bp); bp.connect(gain);
+        gain.gain.setValueAtTime(vol * 2.2, t);
+        src.start(t); src.stop(t + 0.04);
+        return;
+      }
+      const osc = ctx.createOscillator(), bell = SET.click === "bell", len = bell ? 0.18 : 0.05;
+      if (bell) osc.type = "triangle";
+      osc.frequency.value = bell ? (kind === "acc" ? 1318.5 : kind === "beat" ? 880 : 659.3) : (kind === "acc" ? 1760 : kind === "beat" ? 1046.5 : 784);
       gain.gain.setValueAtTime(0, t);
-      gain.gain.linearRampToValueAtTime(accent ? 0.55 : 0.4, t + 0.002);
-      gain.gain.linearRampToValueAtTime(0, t + 0.05);
-      osc.connect(gain); gain.connect(ctx.destination);
-      osc.start(t); osc.stop(t + 0.06);
+      gain.gain.linearRampToValueAtTime(vol, t + 0.002);
+      gain.gain.linearRampToValueAtTime(0, t + len);
+      osc.connect(gain);
+      osc.start(t); osc.stop(t + len + 0.01);
     } catch (e) { /* jeden úder vynechá */ }
+  }
+  // Tréner tempa: po každých N taktoch zrýchli (alebo spomalí) o krok, kým nedosiahne cieľ
+  function trainerBar() {
+    if (!SET.trOn || !M || M.bars % SET.trBars || SET.bpm === SET.trTarget) return;
+    const d = SET.trTarget > SET.bpm ? 1 : -1, v = SET.bpm + d * Math.min(SET.trStep, Math.abs(SET.trTarget - SET.bpm));
+    setBpm(v, false);
+    const r = $("#m-bpm"); if (r) r.value = String(SET.bpm);
   }
   function metroTick() {
     if (!M || !toneCtx) return;
     const now = toneCtx.currentTime;
     if (M.next < now - 0.2) M.next = now + 0.05;      // po prerušení (pozadie) nedobiehame zmeškané údery
     while (M.next < now + LOOKAHEAD) {
-      metroClick(M.next, M.beat === 0 && SET.beats > 1);
-      M.queue.push({ t: M.next, b: M.beat });
-      M.next += 60 / SET.bpm;
-      M.beat = (M.beat + 1) % SET.beats;
+      const lvl = accLevel(M.beat);
+      if (M.sub === 0) { if (lvl) metroClick(M.next, lvl === 2 ? "acc" : "beat"); M.queue.push({ t: M.next, b: M.beat }); }
+      else if (lvl) metroClick(M.next, "sub");
+      M.next += 60 / SET.bpm / SET.sub;
+      if (++M.sub >= SET.sub) {
+        M.sub = 0;
+        M.beat = (M.beat + 1) % SET.beats;
+        if (M.beat === 0) { M.bars++; trainerBar(); }
+      }
     }
     let cur = -1;
     while (M.queue.length && M.queue[0].t <= now) cur = M.queue.shift().b;
     if (cur >= 0) { const d = $("#m-dots"); if (d) d.innerHTML = dotsHtml(cur); }
   }
-  const dotsHtml = on => Array.from({ length: SET.beats }, (_, i) => '<i class="' + (i === 0 && SET.beats > 1 ? "acc" : "") + (i === on ? " on" : "") + '"></i>').join("");
+  // bodky taktu sú tlačidlá: ťuknutím sa mení prízvuk doby
+  const dotsHtml = on => Array.from({ length: SET.beats }, (_, i) => {
+    const l = accLevel(i);
+    return '<button class="dot' + (l === 2 ? " acc" : l === 0 ? " mute" : "") + (i === on ? " on" : "") + '" data-acc="' + i + '" type="button" aria-label="' +
+      esc(T("accentAria", { n: i + 1, what: T(["accMute", "accBeat", "accStrong"][l]) })) + '"></button>';
+  }).join("");
   function setBpm(v, full) {
     v = Math.round(Number(v));
     if (!Number.isFinite(v)) return;
@@ -1156,11 +1476,19 @@
       '<div><b id="m-bpmv">' + SET.bpm + '</b><span class="small muted">BPM · <span id="m-tempo">' + tempoName(SET.bpm) + "</span></span></div>" +
       '<button class="btn ghost" data-act="bpm" data-d="1" type="button" aria-label="' + esc(T("bpmUp")) + '">+</button></div>' +
       '<input type="range" id="m-bpm" min="' + BPM_MIN + '" max="' + BPM_MAX + '" step="1" value="' + SET.bpm + '" aria-label="' + esc(T("tempo")) + '">' +
-      '<div class="beats" id="m-dots" aria-hidden="true">' + dotsHtml(-1) + "</div></div>";
-    h += '<div class="card"><span class="set-label">' + T("beatsLabel") + "</span>" + seg("beats", BEATS.map(b => [b, String(b)]), SET.beats) +
-      '<p class="small muted">' + T("beatsHint") + "</p></div>";
-    h += '<div class="row"><button class="btn ghost" data-act="tap" type="button" style="flex:1">' + T("tapTempo") + "</button>" +
+      '<div class="beats" id="m-dots">' + dotsHtml(-1) + "</div></div>";
+    h += '<div class="row metro-go"><button class="btn ghost" data-act="tap" type="button" style="flex:1">' + T("tapTempo") + "</button>" +
       '<button class="btn" data-act="metro" type="button" style="flex:2">' + T(M ? "stop" : "metroStart") + "</button></div>";
+    h += '<div class="card"><span class="set-label">' + T("beatsLabel") + "</span>" + seg("beats", BEATS.map(b => [b, String(b)]), SET.beats) +
+      '<p class="small muted">' + T("beatsHint") + "</p>" +
+      '<span class="set-label">' + T("subLabel") + "</span>" + seg("sub", [[1, "♩"], [2, "♪♪"], [3, "3"], [4, "♬♬"]], SET.sub) +
+      '<span class="set-label">' + T("clickLabel") + "</span>" + seg("click", [["beep", T("clickBeep")], ["wood", T("clickWood")], ["bell", T("clickBell")]], SET.click) + "</div>";
+    h += '<div class="card"><span class="set-label">' + T("trLabel") + "</span>" + seg("trOn", [["0", T("off")], ["1", T("on")]], SET.trOn ? "1" : "0") +
+      (SET.trOn ? '<span class="small muted">' + T("trStepLabel") + "</span>" + seg("trStep", TR_STEPS.map(v => [v, "±" + v]), SET.trStep) +
+        '<span class="small muted">' + T("trBarsLabel") + "</span>" + seg("trBars", TR_BARS.map(v => [v, String(v)]), SET.trBars) +
+        '<span class="small muted">' + T("trTargetLabel") + '</span><div class="a4"><button class="btn ghost" data-act="trT" data-d="-5" type="button" aria-label="' + esc(T("bpmDown")) + '">−</button><b>' + SET.trTarget +
+        '</b><button class="btn ghost" data-act="trT" data-d="5" type="button" aria-label="' + esc(T("bpmUp")) + '">+</button></div>' : "") +
+      '<p class="small muted">' + T("trHint") + "</p></div>";
     return h;
   }
   function renderMetro() { if (UI.tab === "metro" && $("#sheet").hidden) render(); }
@@ -1309,7 +1637,7 @@
   function render() {
     const v = { tune: viewTune, inst: viewInst, tones: viewTones, metro: viewMetro }[UI.tab] || viewTune;
     $("#view").innerHTML = v();
-    if (UI.tab === "tune" && instView()) { if (!L) resetVis(); drawInst(); animStart(); }
+    if (UI.tab === "tune" && canvasView()) { if (!L) resetVis(); drawCanvas(); animStart(); }
     lastStrKey = "";
     document.querySelectorAll(".tab").forEach(t => t.setAttribute("aria-current", t.dataset.tab === UI.tab ? "page" : "false"));
   }
@@ -1357,8 +1685,9 @@
     if (ds.goto) { UI.open = null; goTab(ds.goto); return; }
     if (ds.str !== undefined) { pickString(Number(ds.str)); return; }
     if (ds.view) {
-      if (!VIEWS.includes(ds.view) || !canInstView()) return;
-      if (ds.view === "instrument") delete SET.views[SET.inst]; else SET.views[SET.inst] = ds.view; saveSet(); render(); return;
+      if (!viewsFor().includes(ds.view)) return;
+      if (ds.view === defView()) delete SET.views[SET.inst]; else SET.views[SET.inst] = ds.view;
+      saveSet(); render(); return;
     }
     if (ds.open) { UI.open = UI.open === ds.open ? "" : ds.open; render(); return; }
     if (ds.tuning !== undefined && ds.inst) { selectTuning(ds.inst, ds.tuning); return; }
@@ -1368,16 +1697,40 @@
       saveSet(); UI.open = null; setTab("tune"); return;
     }
     if (ds.ion !== undefined) { intonPick(Number(ds.ion)); return; }
+    if (ds.capo !== undefined) {
+      const v = Number(ds.capo);
+      if (!CAPO_INST.includes(SET.inst) || !(Number.isInteger(v) && v >= 0 && v <= CAPO_MAX)) return;
+      if (v) SET.capo[SET.inst] = v; else delete SET.capo[SET.inst];
+      saveSet(); resetTuned(); restartListening(); render(); return;
+    }
+    if (ds.harm !== undefined) {
+      const v = Number(ds.harm);
+      if (!HARM_INST.includes(SET.inst) || !(v === 0 || HARMS.includes(v))) return;
+      if (v) SET.harm[SET.inst] = v; else delete SET.harm[SET.inst];
+      saveSet(); resetTuned(); restartListening(); render(); return;
+    }
+    if (ds.prof) { applyProfile(ds.prof); return; }
     if (ds.tone) { playTone(Number(ds.tone)); return; }
     if (ds.oct) { UI.octave = Number(ds.oct); render(); return; }
+    if (ds.acc !== undefined) {
+      const i = Number(ds.acc);
+      if (!(Number.isInteger(i) && i >= 0 && i < SET.beats)) return;
+      const a = SET.accent.split(""); a[i] = String((Number(a[i]) + 2) % 3);   // 2 → 1 → 0 → 2
+      SET.accent = a.join(""); saveSet();
+      const d = $("#m-dots"); if (d) d.innerHTML = dotsHtml(-1);
+      return;
+    }
     if (ds.set) {
-      const k = ds.set, v = k === "tol" || k === "beats" ? Number(ds.v) : ds.v;
+      const k = ds.set, v = ["tol", "beats", "strWeeks", "sub", "trStep", "trBars", "drone"].includes(k) ? Number(ds.v) : k === "trOn" ? ds.v === "1" : ds.v;
       const next = cleanSettings(Object.assign({}, SET, { [k]: v }));
       if (next[k] !== v) return;
       SET[k] = v; saveSet();
       if (k === "theme") applyTheme();
       if (k === "stringMode") { UI.lock = null; if (L) { L.tracker.reset(); L.inTune = null; } }
-      if (k === "beats") { if (M) M.beat = 0; renderMetro(); return; }
+      if (k === "beats") { SET.accent = defAccent(v); saveSet(); if (M) { M.beat = 0; M.sub = 0; } renderMetro(); return; }
+      if (k === "strWeeks") { render(); return; }
+      if (["sub", "click", "trOn", "trStep", "trBars"].includes(k)) { if (k === "sub" && M) M.sub = 0; if (k === "trOn" && M) M.bars = 0; renderMetro(); return; }
+      if (k === "drone") { if (playing) { const m = playing.midi; stopTone(); playTone(m); } else renderTones(); return; }
       openSettings(); return;
     }
     switch (ds.act) {
@@ -1391,11 +1744,25 @@
         if (UI.cal && UI.cal.res) { SET.a4 = UI.cal.res.a4; saveSet(); endMode(); openSettings(); toast(T("calDone", { hz: SET.a4 })); }
         break;
       case "inton": openInton(); break;
+      case "sing": openSing(); break;
       case "ionAgain": if (UI.ion && UI.ion.idx !== null) intonPick(UI.ion.idx); break;
       case "copyCustom": copyCustom(ds.ci, ds.ct); break;
+      case "newProf": openProfileEditor(); break;
+      case "saveProf": saveProfile(); break;
+      case "askDelProf": {
+        const p = SET.profiles.find(x => x.id === ds.id);
+        if (!p) break;
+        confirmModal({ title: T("profileRemoveQ", { name: esc(p.name) }), text: T("profileRemoveText"), ok: T("remove"), danger: true }, () => {
+          SET.profiles = SET.profiles.filter(x => x.id !== p.id); saveSet(); closeModal(); render();
+        });
+        break;
+      }
+      case "strNew": SET.strDate[SET.inst] = isoDay(new Date()); delete SET.strSnooze[SET.inst]; saveSet(); render(); toast(T("strSaved")); break;
+      case "strSnooze": { const d = new Date(); d.setDate(d.getDate() + 7); SET.strSnooze[SET.inst] = isoDay(d); saveSet(); render(); break; }
       case "metro": if (M) stopMetro(); else startMetro(); break;
       case "bpm": setBpm(SET.bpm + Number(ds.d), true); break;
       case "tap": tapTempo(); break;
+      case "trT": SET.trTarget = Math.max(BPM_MIN, Math.min(BPM_MAX, SET.trTarget + Number(ds.d))); saveSet(); renderMetro(); break;
       case "privacy": openPrivacy(); break;
       case "notices": openNotices(); break;
       case "a4": {
@@ -1451,6 +1818,7 @@
   });
   document.addEventListener("input", e => {
     if (e.target.id === "ed-name" && UI.edit) UI.edit.name = e.target.value;
+    if (e.target.id === "prof-name" && UI.prof) UI.prof.name = e.target.value;
     if (e.target.id === "m-bpm") setBpm(e.target.value, false);
   });
   document.addEventListener("keydown", e => {
@@ -1493,7 +1861,7 @@
     if (UI.tab === "tones") render();
   });
   // otočenie, zmena okna alebo načítanie písma mení voľné miesto pre kresbu nástroja
-  const redrawInst = () => { if (UI.tab === "tune" && instView()) drawInst(); };
+  const redrawInst = () => { if (UI.tab === "tune" && canvasView()) drawCanvas(); };
   window.addEventListener("resize", redrawInst);
   window.addEventListener("load", redrawInst);
   window.addEventListener("pagehide", () => { stopListening(); stopTone(); stopMetro(); });

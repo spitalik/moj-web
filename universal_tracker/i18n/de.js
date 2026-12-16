@@ -221,7 +221,8 @@ UTI18N.add('de', {
   trkRecord: 'Strecke aufzeichnen',
   trkRecording: 'Strecke wird aufgezeichnet',
   trkStop: 'Beenden',
-  trkLayer: 'Strecken anzeigen',
+  trkVisible: 'Auf der Karte zeigen',
+  trkVisibleAll: 'Alle auf der Karte zeigen',
   trkNotifTitle: 'Strecke wird aufgezeichnet',
   trkNotifText: 'Der Standort wird auch bei gesperrtem Bildschirm aufgezeichnet.',
   trkStartFailed: 'Die Streckenaufzeichnung konnte nicht gestartet werden.',
@@ -276,6 +277,7 @@ UTI18N.add('de', {
   'err_map-too-big': 'Der Ausschnitt enthält zu viele Daten. Wähle eine kleinere Größe.',
   'err_map-empty': 'In diesem Ausschnitt gibt es keine Kartendaten.',
   'err_bad-map': 'Der Server hat ungültige Kartendaten gesendet.',
+  trkNoMapsApp: 'Keine App gefunden, die GPX öffnen kann (z. B. Mapy.cz, OsmAnd, Locus). Der Start der Strecke wird geöffnet.',
   aboutText: 'Spitalik Universal Tracker · MIT-Lizenz.',
   licenses: 'Lizenzen von Drittanbietern',
   appLicense: 'App-Lizenz'

@@ -221,7 +221,8 @@ UTI18N.add('sk', {
   trkRecord: 'Nahrávať trasu',
   trkRecording: 'Nahráva sa trasa',
   trkStop: 'Ukončiť',
-  trkLayer: 'Zobraziť trasy',
+  trkVisible: 'Zobraziť na mape',
+  trkVisibleAll: 'Zobraziť všetky na mape',
   trkNotifTitle: 'Nahráva sa trasa',
   trkNotifText: 'Poloha sa zaznamenáva aj so zamknutou obrazovkou.',
   trkStartFailed: 'Nahrávanie trasy sa nepodarilo spustiť.',
@@ -276,6 +277,7 @@ UTI18N.add('sk', {
   'err_map-too-big': 'Výrez má príliš veľa údajov. Zvoľ menšiu veľkosť.',
   'err_map-empty': 'V tomto výreze nie sú žiadne údaje mapy.',
   'err_bad-map': 'Server poslal neplatné údaje mapy.',
+  trkNoMapsApp: 'Nenašla sa aplikácia, ktorá vie otvoriť GPX (napr. Mapy.cz, OsmAnd, Locus). Otváram začiatok trasy.',
   aboutText: 'Spitalik Universal Tracker · licencia MIT.',
   licenses: 'Licencie tretích strán',
   appLicense: 'Licencia appky'

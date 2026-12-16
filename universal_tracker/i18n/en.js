@@ -221,7 +221,8 @@ UTI18N.add('en', {
   trkRecord: 'Record track',
   trkRecording: 'Recording track',
   trkStop: 'Stop',
-  trkLayer: 'Show tracks',
+  trkVisible: 'Show on map',
+  trkVisibleAll: 'Show all on map',
   trkNotifTitle: 'Recording track',
   trkNotifText: 'Your location is recorded even with the screen locked.',
   trkStartFailed: 'Track recording could not be started.',
@@ -276,6 +277,7 @@ UTI18N.add('en', {
   'err_map-too-big': 'The area has too much data. Choose a smaller size.',
   'err_map-empty': 'There is no map data in this area.',
   'err_bad-map': 'The server sent invalid map data.',
+  trkNoMapsApp: 'No app that can open GPX was found (e.g. Mapy.cz, OsmAnd, Locus). Opening the start of the track.',
   aboutText: 'Spitalik Universal Tracker · MIT license.',
   licenses: 'Third-party licenses',
   appLicense: 'App license'

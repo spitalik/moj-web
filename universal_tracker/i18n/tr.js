@@ -221,7 +221,8 @@ UTI18N.add('tr', {
   trkRecord: 'Rota kaydet',
   trkRecording: 'Rota kaydediliyor',
   trkStop: 'Bitir',
-  trkLayer: 'Rotaları göster',
+  trkVisible: 'Haritada göster',
+  trkVisibleAll: 'Tümünü haritada göster',
   trkNotifTitle: 'Rota kaydediliyor',
   trkNotifText: 'Konum, ekran kilitliyken de kaydedilir.',
   trkStartFailed: 'Rota kaydı başlatılamadı.',
@@ -276,6 +277,7 @@ UTI18N.add('tr', {
   'err_map-too-big': 'Alanda çok fazla veri var. Daha küçük bir boyut seç.',
   'err_map-empty': 'Bu alanda harita verisi yok.',
   'err_bad-map': 'Sunucu geçersiz harita verisi gönderdi.',
+  trkNoMapsApp: 'GPX açabilen bir uygulama bulunamadı (ör. Mapy.cz, OsmAnd, Locus). Rotanın başlangıcı açılıyor.',
   aboutText: 'Spitalik Universal Tracker · MIT lisansı.',
   licenses: 'Üçüncü taraf lisansları',
   appLicense: 'Uygulama lisansı'

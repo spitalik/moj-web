@@ -388,7 +388,7 @@
     return {
       id: tr.id, name: str(tr.name, 80), start: Math.round(start),
       end: end !== null ? Math.round(end) : Math.round(start + (pts.length ? pts[pts.length - 1][2] * 1000 : 0)),
-      pts: pts, updated: num(tr.updated, 0, 4102444800000) || 0
+      pts: pts, updated: num(tr.updated, 0, 4102444800000) || 0, hidden: tr.hidden === true
     };
   }
   function cleanTracks(list) {

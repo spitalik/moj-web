@@ -221,7 +221,8 @@ UTI18N.add('ru', {
   trkRecord: 'Записать трек',
   trkRecording: 'Идёт запись трека',
   trkStop: 'Стоп',
-  trkLayer: 'Показать треки',
+  trkVisible: 'Показывать на карте',
+  trkVisibleAll: 'Показывать все на карте',
   trkNotifTitle: 'Идёт запись трека',
   trkNotifText: 'Местоположение записывается и при заблокированном экране.',
   trkStartFailed: 'Не удалось начать запись трека.',
@@ -276,6 +277,7 @@ UTI18N.add('ru', {
   'err_map-too-big': 'На участке слишком много данных. Выберите меньший размер.',
   'err_map-empty': 'На этом участке нет данных карты.',
   'err_bad-map': 'Сервер прислал некорректные данные карты.',
+  trkNoMapsApp: 'Не найдено приложение, открывающее GPX (например, Mapy.cz, OsmAnd, Locus). Открываю начало трека.',
   aboutText: 'Spitalik Universal Tracker · лицензия MIT.',
   licenses: 'Лицензии третьих сторон',
   appLicense: 'Лицензия приложения'

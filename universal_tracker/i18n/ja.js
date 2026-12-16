@@ -221,7 +221,8 @@ UTI18N.add('ja', {
   trkRecord: 'ルートを記録',
   trkRecording: 'ルートを記録中',
   trkStop: '終了',
-  trkLayer: 'ルートを表示',
+  trkVisible: '地図に表示',
+  trkVisibleAll: 'すべて地図に表示',
   trkNotifTitle: 'ルートを記録中',
   trkNotifText: '画面がロックされていても位置情報を記録します。',
   trkStartFailed: 'ルートの記録を開始できませんでした。',
@@ -276,6 +277,7 @@ UTI18N.add('ja', {
   'err_map-too-big': '範囲のデータが多すぎます。小さいサイズを選んでください。',
   'err_map-empty': 'この範囲には地図データがありません。',
   'err_bad-map': 'サーバーから無効な地図データが届きました。',
+  trkNoMapsApp: 'GPX を開けるアプリが見つかりません（例：Mapy.cz、OsmAnd、Locus）。ルートの開始地点を開きます。',
   aboutText: 'Spitalik Universal Tracker · MITライセンス。',
   licenses: 'サードパーティのライセンス',
   appLicense: 'アプリのライセンス'

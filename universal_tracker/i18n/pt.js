@@ -221,7 +221,8 @@ UTI18N.add('pt', {
   trkRecord: 'Gravar trilha',
   trkRecording: 'Gravando trilha',
   trkStop: 'Parar',
-  trkLayer: 'Mostrar trilhas',
+  trkVisible: 'Mostrar no mapa',
+  trkVisibleAll: 'Mostrar todas no mapa',
   trkNotifTitle: 'Gravando trilha',
   trkNotifText: 'A localização é registrada mesmo com a tela bloqueada.',
   trkStartFailed: 'Não foi possível iniciar a gravação da trilha.',
@@ -276,6 +277,7 @@ UTI18N.add('pt', {
   'err_map-too-big': 'A área tem demasiados dados. Escolhe um tamanho menor.',
   'err_map-empty': 'Não há dados de mapa nesta área.',
   'err_bad-map': 'O servidor enviou dados de mapa inválidos.',
+  trkNoMapsApp: 'Não foi encontrada nenhuma app que abra GPX (p. ex. Mapy.cz, OsmAnd, Locus). A abrir o início da trilha.',
   aboutText: 'Spitalik Universal Tracker · licença MIT.',
   licenses: 'Licenças de terceiros',
   appLicense: 'Licença da app'

@@ -59,6 +59,9 @@
         <package android:name="com.vivo.permissionmanager" />
         <package android:name="com.iqoo.secure" />
         <package android:name="com.samsung.android.lool" />
+        <!-- Otvoriť trasu v Mapách: aplikácie, ktoré vedia otvoriť súbor GPX -->
+        <intent><action android:name="android.intent.action.VIEW" /><data android:mimeType="application/gpx+xml" /></intent>
+        <intent><action android:name="android.intent.action.VIEW" /><data android:mimeType="application/octet-stream" /></intent>
     </queries>
 
     <!-- Permissions -->

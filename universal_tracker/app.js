@@ -149,8 +149,7 @@
     nav: '<path d="M12 2l7 19-7-4-7 4z"/>',
     locate: '<circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2.5"/><path d="M12 1v4M12 19v4M1 12h4M19 12h4"/>',
     route: '<circle cx="5" cy="19" r="2"/><circle cx="19" cy="5" r="2"/><path d="M7 19h8.5a3.5 3.5 0 0 0 0-7h-7a3.5 3.5 0 0 1 0-7H17"/>',
-    stop: '<rect x="6" y="6" width="12" height="12" rx="2"/>',
-    layers: '<path d="m12 3 9 5-9 5-9-5z"/><path d="m3 13 9 5 9-5"/>',
+    stop: '<rect x="6" y="6" width="12" height="12" rx="2"/>',
     fit: '<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>',
     external: '<path d="M14 4h6v6M20 4l-9 9"/><path d="M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/>',
     map: '<path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2z"/><path d="M9 4v14M15 6v14"/>',
@@ -920,7 +919,6 @@
       '<button type="button" class="btn" data-map="base" aria-label="' + esc(t('baseDownload')) + '" title="' + esc(t('baseDownload')) + '">' + icon('download') + '</button>' +
       '<button type="button" class="btn" data-map="fit" aria-label="' + esc(t('mapFit')) + '" title="' + esc(t('mapFit')) + '">' + icon('fit') + '</button>' +
       ((NATIVE || geoOk) ? '<button type="button" class="btn' + (rec ? ' rec' : '') + '" data-map="rec" aria-label="' + esc(rec ? t('trkStop') : t('trkRecord')) + '" title="' + esc(rec ? t('trkStop') : t('trkRecord')) + '">' + icon(rec ? 'stop' : 'route') + '</button>' : '') +
-      (tracks.length ? '<button type="button" class="btn' + (showTracks ? ' on' : '') + '" data-map="tracks" aria-label="' + esc(t('trkLayer')) + '" title="' + esc(t('trkLayer')) + '">' + icon('layers') + '</button>' : '') +
       (geoOk ? '<button type="button" class="btn' + (mapGps != null ? ' on' : '') + '" data-map="me" aria-label="' + esc(t('mapMe')) + '" title="' + esc(t('mapMe')) + '">' + icon('locate') + '</button>' : '') +
       '</div><div class="map-note" id="map-note"></div><div class="map-pop" id="map-pop" hidden></div></div>';
     mapCanvas = $('map-c');
@@ -947,7 +945,7 @@
     var list = mapFinds();
     var pts = list.slice();
     if (here) pts.push(here);
-    var trs = mapTrack ? tracks.filter(function (x) { return x.id === mapTrack; }) : (showTracks ? tracks : []);
+    var trs = mapTrack ? tracks.filter(function (x) { return x.id === mapTrack; }) : tracks.filter(function (x) { return !x.hidden; });
     if (rec) trs = trs.concat([recTrack()]);
     trs.forEach(function (tr) { var tb = UT.trackBounds(tr); if (tb) pts.push({ lat: tb.minLat, lon: tb.minLon }, { lat: tb.maxLat, lon: tb.maxLon }); });
     var b = UT.bounds(pts);
@@ -1131,7 +1129,6 @@
       else if (a === 'close') { mapSel = null; renderPop(); drawMap(); }
       else if (a === 'base') openBaseDialog();
       else if (a === 'rec') { if (rec) stopRecording(); else startRecording(); }
-      else if (a === 'tracks') { showTracks = !showTracks; setPref('showTracks', showTracks); if (!showTracks) mapTrack = null; b.classList.toggle('on', showTracks); drawMap(); }
     });
   }
   function tapMap(x, y) {
@@ -1184,7 +1181,6 @@
   var rec = null;              // { id, start, name, pts, last, native, from, watch, wake, dirty }
   var recTimer = null, recSaveTimer = null;
   var mapTrack = null;         // id trasy vybranej na mape
-  var showTracks = getPref('showTracks') !== false;
   var TRACK_ID_RE = /^[A-Za-z0-9_-]{1,40}$/;
   function trackPlugin() { return NATIVE ? capPlugin('TrackRecorder') : null; }
   function trackName(tr) {
@@ -1379,10 +1375,11 @@
 
   function trackRow(tr, live) {
     var st = UT.trackStats(tr);
-    return '<button type="button" class="track' + (live ? ' live' : '') + '" data-track="' + esc(tr.id) + '">' +
+    return '<div class="track-row">' + (live ? '<span class="vis-box" aria-hidden="true"></span>' : '<label class="vis-box" title="' + esc(t('trkVisible')) + '"><input type="checkbox" data-track-vis="' + esc(tr.id) + '"' + (tr.hidden ? '' : ' checked') + ' aria-label="' + esc(t('trkVisible') + ': ' + trackName(tr)) + '"></label>') +
+      '<button type="button" class="track' + (live ? ' live' : '') + '" data-track="' + esc(tr.id) + '">' +
       '<span class="ti">' + icon('route') + '</span><span class="info"><span class="t">' + esc(live ? t('trkRecording') : trackName(tr)) + '</span>' +
       '<span class="s">' + esc([fmtDist(st.dist), fmtDur(st.dur), st.up ? '↑ ' + t('unitM', { n: fmtNum(st.up, 0) }) : ''].filter(Boolean).join(' · ')) + '</span>' +
-      (live ? '' : '<span class="s">' + esc(new Date(tr.start).toLocaleDateString(htmlLang(), { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' })) + '</span>') + '</span></button>';
+      (live ? '' : '<span class="s">' + esc(new Date(tr.start).toLocaleDateString(htmlLang(), { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' })) + '</span>') + '</span></button></div>';
   }
   function renderTracks() {
     var head = '<div class="card"><div class="row"><h2>' + esc(t('tabTracks')) + '</h2>' +
@@ -1390,7 +1387,12 @@
         : '<button type="button" class="btn small primary" data-act="rec-start">' + icon('route') + ' ' + esc(t('trkRecord')) + '</button>') + '</div>' +
       (!tracks.length && !rec ? '<p class="muted" style="margin-top:8px">' + esc(t('trkEmptyText')) + '</p>' : '') +
       (!trackPlugin() ? '<p class="muted small-note" style="margin-top:8px">' + esc(t('trkWebNote')) + '</p>' : '') + '</div>';
-    main.innerHTML = head + '<div class="stack">' + (rec ? trackRow(recTrack(), true) : '') + tracks.map(function (tr) { return trackRow(tr, false); }).join('') + '</div>';
+    var nVis = tracks.filter(function (x) { return !x.hidden; }).length;
+    var all = tracks.length ? '<label class="check-row vis-all"><input type="checkbox" id="trk-all"' + (nVis === tracks.length ? ' checked' : '') + '> ' + esc(t('trkVisibleAll')) +
+      ' <span class="muted">(' + esc(nVis + ' / ' + tracks.length) + ')</span></label>' : '';
+    main.innerHTML = head + all + '<div class="stack">' + (rec ? trackRow(recTrack(), true) : '') + tracks.map(function (tr) { return trackRow(tr, false); }).join('') + '</div>';
+    var ab = $('trk-all');
+    if (ab) ab.indeterminate = nVis > 0 && nVis < tracks.length;
   }
   function openTrack(id) {
     if (rec && id === rec.id) { mapTrack = null; setView('map'); return; }
@@ -1403,14 +1405,41 @@
     openDialog(t('trkDetail'), '<label>' + esc(t('trkName')) + '<input name="tname" maxlength="80" value="' + esc(tr.name) + '" placeholder="' + esc(trackName({ start: tr.start, name: '' })) + '" autocomplete="off"></label>' +
       '<p class="muted">' + esc(new Date(tr.start).toLocaleString(htmlLang(), { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' })) + '</p>' +
       '<div class="stat-grid">' + cells.map(function (c) { return '<div><span>' + esc(c[0]) + '</span><b>' + esc(c[1]) + '</b></div>'; }).join('') + '</div>' +
+      '<label class="check-row"><input type="checkbox" data-track-vis="' + esc(tr.id) + '"' + (tr.hidden ? '' : ' checked') + '> ' + esc(t('trkVisible')) + '</label>' +
       '<div class="btn-row"><button type="button" class="btn primary" data-act="track-map" data-id="' + esc(tr.id) + '">' + icon('map') + ' ' + esc(t('showOnMap')) + '</button>' +
       '<button type="button" class="btn" data-act="track-gpx" data-id="' + esc(tr.id) + '">' + icon('download') + ' GPX</button></div>' +
+      (trackPlugin() ? '<button type="button" class="btn" data-act="track-maps" data-id="' + esc(tr.id) + '">' + icon('external') + ' ' + esc(t('openInMaps')) + '</button>'
+        : extMapLink({ lat: tr.pts[0][0], lon: tr.pts[0][1] })) +
       '<button type="button" class="btn danger" data-act="track-del" data-id="' + esc(tr.id) + '">' + icon('trash') + ' ' + esc(t('delete')) + '</button>',
     { kind: 'track', onSubmit: function () {
       tr.name = UT.str(dlgForm.elements.tname.value, 80);
       tr.updated = Date.now();
       return UTStore.putTrack(tr).then(function () { closeDialog(); render(); toast(t('saved')); return null; });
     } });
+  }
+  // Otvoriť v Mapách: v Androide sa celá trasa odovzdá ako GPX mapovej aplikácii (Mapy.cz, OsmAnd, Locus…);
+  // ak taká aplikácia nie je, otvorí sa aspoň začiatok trasy (geo:). Na webe vedie odkaz na začiatok trasy.
+  function trackInMaps(id) {
+    var tr = tracks.filter(function (x) { return x.id === id; })[0], TR = trackPlugin();
+    if (!tr || !tr.pts.length || !TR) return;
+    var start = function () {
+      var a = document.createElement('a');
+      a.href = UT.geoUri(tr.pts[0][0], tr.pts[0][1]); a.target = '_blank'; a.rel = 'noopener noreferrer';
+      document.body.appendChild(a); a.click(); a.remove();
+    };
+    TR.openGpx({ name: 'track-' + UT.isoDate(new Date(tr.start)) + (UT.slug(tr.name) ? '-' + UT.slug(tr.name) : ''), data: UT.toGPX([], catName, t('appName'), [tr]) })
+      .catch(function (e) {
+        if (e && /no-app/.test(String(e.code || e.message))) { toast(t('trkNoMapsApp')); start(); }
+        else showError(e);
+      });
+  }
+  // Zobraziť / skryť trasy na mape (uloží sa pri trase).
+  function setTrackVisible(ids, on) {
+    var now = Date.now(), changed = tracks.filter(function (x) { return ids.indexOf(x.id) >= 0 && x.hidden === on; });
+    changed.forEach(function (x) { x.hidden = !on; x.updated = now; if (!on && mapTrack === x.id) mapTrack = null; });
+    Promise.all(changed.map(UTStore.putTrack)).catch(showError);
+    if (view === 'tracks') renderTracks();
+    else if (view === 'map') drawMap();
   }
   function deleteTrack(id) {
     var tr = tracks.filter(function (x) { return x.id === id; })[0];
@@ -1428,6 +1457,7 @@
     var tr = tracks.filter(function (x) { return x.id === id; })[0];
     if (!tr) return;
     closeDialog();
+    if (tr.hidden) setTrackVisible([id], true);
     mapTrack = id; mapSel = null;
     setView('map');
     fitTo(UT.trackBounds(tr));
@@ -1460,7 +1490,7 @@
       ctx.stroke();
       ctx.globalAlpha = 1;
     }
-    if (showTracks) tracks.forEach(function (tr) { if (tr.id !== mapTrack) line(tr, accent, 3, 0.45); });
+    tracks.forEach(function (tr) { if (tr.id !== mapTrack && !tr.hidden) line(tr, accent, 3, 0.45); });
     var sel = mapTrack && tracks.filter(function (x) { return x.id === mapTrack; })[0];
     if (sel && sel.pts.length) {
       line(sel, accent, 5, 0.95);
@@ -2112,6 +2142,7 @@
     else if (a === 'track-map') trackOnMap(id);
     else if (a === 'track-gpx') { var tg = tracks.filter(function (x) { return x.id === id; })[0]; if (tg) saveFile('spitalik-track-' + UT.isoDate(new Date(tg.start)) + '-' + (UT.slug(tg.name) || 'track') + '.gpx', 'application/gpx+xml', UT.toGPX([], catName, t('appName'), [tg])).catch(showError); }
     else if (a === 'track-del') deleteTrack(id);
+    else if (a === 'track-maps') trackInMaps(id);
     else if (a === 'power-dlg') openPowerDialog();
     else if (a === 'power-ask' || a === 'power-vendor') { var TRp = trackPlugin(); if (TRp) (a === 'power-ask' ? TRp.askBattery() : TRp.vendorSettings()).catch(function () {}).then(closeDialog); }
     else if (a === 'close') closeDialog();
@@ -2119,6 +2150,8 @@
   document.addEventListener('change', function (e) {
     var el = e.target;
     if (el.matches('[data-photo-in]')) { addPhotos(el.files); return; }
+    if (el.matches('[data-track-vis]')) { setTrackVisible([el.dataset.trackVis], el.checked); return; }
+    if (el.id === 'trk-all') { setTrackVisible(tracks.map(function (x) { return x.id; }), el.checked); return; }
     if (el.id === 'sort') {
       filt.sort = el.value;
       if (filt.sort === 'dist' && !here) locateOnce(false).then(render); else render();

@@ -1,6 +1,7 @@
 package sk.universaltracker.app;
 
 import android.Manifest;
+import android.content.ActivityNotFoundException;
 import android.content.ComponentName;
 import android.content.Intent;
 import android.content.pm.PackageManager;
@@ -10,6 +11,10 @@ import android.os.PowerManager;
 import android.provider.Settings;
 import androidx.activity.result.ActivityResult;
 import androidx.core.content.ContextCompat;
+import androidx.core.content.FileProvider;
+import java.io.File;
+import java.io.FileOutputStream;
+import java.nio.charset.StandardCharsets;
 import com.getcapacitor.JSObject;
 import com.getcapacitor.PermissionState;
 import com.getcapacitor.Plugin;
@@ -31,6 +36,8 @@ import org.json.JSONArray;
  *   TrackRecorder.power()        – { ignoring, vendor }: či je appka vyňatá zo šetrenia batérie
  *   TrackRecorder.askBattery()   – systémové okno „Povoliť beh na pozadí“
  *   TrackRecorder.vendorSettings() – nastavenia batérie výrobcu (Xiaomi, Huawei, Oppo, Vivo, Samsung…), inak info o appke
+ *   TrackRecorder.openGpx({ name, data }) – odovzdá trasu ako súbor GPX mapovej aplikácii (Mapy.cz, OsmAnd, Locus…);
+ *                                súbor je v cache appky a číta ho len vybraná aplikácia. Bez vhodnej aplikácie chyba "no-app".
  */
 @CapacitorPlugin(
     name = "TrackRecorder",
@@ -127,6 +134,37 @@ public class TrackRecorderPlugin extends Plugin {
         r.put("running", TrackService.running);
         r.put("error", TrackService.error);
         call.resolve(r);
+    }
+
+    @PluginMethod
+    public void openGpx(PluginCall call) {
+        String data = call.getString("data", "");
+        String name = call.getString("name", "track").replaceAll("[^A-Za-z0-9_-]", "");
+        if (name.isEmpty() || name.length() > 60) name = "track";
+        if (data == null || data.isEmpty() || data.length() > 50 * 1024 * 1024) { call.reject("bad", "bad"); return; }
+        try {
+            File dir = new File(getContext().getCacheDir(), "gpx");
+            if (dir.exists()) { File[] old = dir.listFiles(); if (old != null) for (File f : old) f.delete(); }
+            else if (!dir.mkdirs()) { call.reject("io", "io"); return; }
+            File file = new File(dir, name + ".gpx");
+            try (FileOutputStream o = new FileOutputStream(file)) { o.write(data.getBytes(StandardCharsets.UTF_8)); }
+            Uri uri = FileProvider.getUriForFile(getContext(), getContext().getPackageName() + ".fileprovider", file);
+            PackageManager pm = getContext().getPackageManager();
+            String[] types = { "application/gpx+xml", "application/octet-stream" };
+            for (String type : types) {
+                Intent view = new Intent(Intent.ACTION_VIEW).setDataAndType(uri, type).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                if (pm.queryIntentActivities(view, 0).isEmpty()) continue;
+                Intent chooser = Intent.createChooser(view, null).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                getActivity().startActivity(chooser);
+                call.resolve();
+                return;
+            }
+            call.reject("no-app", "no-app");
+        } catch (ActivityNotFoundException e) {
+            call.reject("no-app", "no-app");
+        } catch (Exception e) {
+            call.reject("io", "io");
+        }
     }
 
     // ---------- Šetrenie batérie (Xiaomi a iní výrobcovia uspávajú appky aj so službou na popredí) ----------

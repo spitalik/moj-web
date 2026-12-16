@@ -296,6 +296,10 @@ test('trasy: GPX export a import, záloha a zlúčenie', () => {
   assert.strictEqual(UT.mergeTracks([older], [newer])[0].name, 'nová');
   assert.strictEqual(UT.mergeTracks([newer], [older])[0].name, 'nová');
   assert.strictEqual(UT.mergeTracks([tr], [Object.assign({}, tr, { id: 'g2' })]).length, 2);
+  // zobrazenie na mape: predvolene áno, uloží sa v zálohe, len skutočné true skryje
+  assert.strictEqual(tr.hidden, false);
+  const hid = UT.importJSON(UT.exportJSON(UT.emptyState(), {}, [Object.assign({}, tr, { hidden: true }), Object.assign({}, tr, { id: 'g3', hidden: 'true' })])).tracks;
+  assert.deepStrictEqual(hid.map(x => x.hidden), [true, false]);
 });
 
 test('mapový podklad: výrez, dopyt, spracovanie dát OSM a podvrhnutá odpoveď', () => {

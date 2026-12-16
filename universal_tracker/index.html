@@ -251,6 +251,11 @@ body.recording .fab { bottom: calc(140px + env(safe-area-inset-bottom, 0px)); }
 body.recording main { padding-bottom: 170px; }
 body.recording main.map-view { padding-bottom: calc(122px + env(safe-area-inset-bottom, 0px)); }
 body.recording .toast { bottom: calc(210px + env(safe-area-inset-bottom, 0px)); }
+.track-row { display: flex; align-items: center; gap: 4px; }
+.track-row .track { flex: 1; min-width: 0; }
+.vis-box { flex: none; width: 40px; min-height: 44px; display: grid; place-items: center; cursor: pointer; }
+.vis-box input, .vis-all input { width: 22px; height: 22px; accent-color: var(--accent); }
+.vis-all { margin: 0 0 10px 10px; gap: 14px; }
 .track { display: flex; gap: 12px; align-items: center; padding: 12px; border-radius: 16px; background: var(--card); border: 1px solid var(--line); box-shadow: var(--shadow), inset 4px 0 0 var(--me); text-align: left; width: 100%; color: var(--fg); }
 .track:hover { background: var(--card-2); }
 .track .ti { flex: none; width: 44px; height: 44px; border-radius: 12px; display: grid; place-items: center; background: color-mix(in srgb, var(--me) 18%, transparent); color: var(--me); }
