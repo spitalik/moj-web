@@ -2018,14 +2018,22 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
 
   // Lieky
   views.meds = function () {
-    var tod = today(), now = nowTime();
     var html = '<div class="section-head"><h1>' + t('tabMeds') + '</h1>' + roundAdd('add-med') + '</div>';
     if (!state.meds.length) return html + '<div class="empty">' + t('medsEmptyHint') + '</div>';
     var ru = getPref('remindUntil');
     if (NATIVE && ru && state.meds.some(function (m) { return !HC.isPrn(m) && !m.remindersOff && m.active !== false; })) {
       html += '<p class="muted small-note" style="margin:0 0 8px">' + esc(t('remUntil', { date: fmtDate(ru) })) + '</p>';
     }
-    html += state.meds.map(function (m) {
+    if (state.meds.length > 1) html += '<input type="search" id="med-q" class="log-search" autocomplete="off" placeholder="' + esc(t('medSearchPh')) + '" aria-label="' + esc(t('medSearchPh')) + '" value="' + esc(medQ) + '">';
+    return html + '<div id="med-list">' + medListHtml() + '</div>';
+  };
+  // Vyhľadávanie liekov podľa názvu: nezáleží na veľkosti písmen ani na diakritike.
+  var medQ = '';
+  function medListHtml() {
+    var tod = today(), now = nowTime(), q = normText(medQ).trim();
+    var list = state.meds.filter(function (m) { return !q || normText(m.name).indexOf(q) >= 0; });
+    if (!list.length) return '<div class="empty">' + esc(t('searchNone')) + '</div>';
+    return list.map(function (m) {
       var active = HC.medActiveOn(m, tod);
       var badge = m.active === false ? '<span class="badge">' + t('badgePaused') + '</span>' : active ? '<span class="badge ok">' + t('badgeActive') + '</span>' : (m.startDate > tod ? '<span class="badge">' + t('badgePlanned') + '</span>' : '<span class="badge">' + t('badgeEnded') + '</span>');
       var prn = HC.isPrn(m);
@@ -2058,8 +2066,7 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
         '<button class="btn small" data-act="med-history" data-id="' + esc(m.id) + '">' + icon('timer') + ' ' + esc(t('histBtn')) + '</button>' +
         editDelBtns('med', m.id) + '</div></section>';
     }).join('');
-    return html;
-  };
+  }
 
   // Zdravie: príznaky + problémy
   views.symptoms = function () {
@@ -2751,9 +2758,9 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
       }
       options.push({ value: '__new', label: t('addDoctorOption') });
       openForm(isEdit ? t('formVisitEdit') : t('formVisitNew'), [
+        { name: 'contactId', label: t('fVisitDoctor'), type: 'select', options: options },
         { name: 'date', label: t('fVisitDate'), type: 'date', required: true },
         { name: 'time', label: t('fVisitTime'), type: 'time' },
-        { name: 'contactId', label: t('fVisitDoctor'), type: 'select', options: options },
         { name: 'remDay', label: t('fRemDay'), type: 'time' },
         { name: 'remBefore', label: t('fRemBefore'), type: 'select', options: HC.VISIT_REM_OPTIONS.map(function (n) { return { value: String(n), label: remDurLabel(n) }; }) },
         HCAlarm ? { name: 'remAlarm', label: t('fRemAlarm'), type: 'checkbox' } : { name: '_ra', type: 'note', label: t('remAlarmAppOnly') },
@@ -4756,6 +4763,7 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
   }
   // Zmena výberu v obsahu záložky (obdobie grafu).
   document.getElementById('view').addEventListener('input', function (e) {
+    if (e.target.id === 'med-q') { medQ = e.target.value; var ml = document.getElementById('med-list'); if (ml) ml.innerHTML = medListHtml(); }
     if (e.target.id === 'doc-q') { docQ = e.target.value; var dl = document.getElementById('doc-list'); if (dl) dl.innerHTML = doctorListHtml(); }
     if (e.target.id === 'log-q') { logF.q = e.target.value; logF.limit = 200; updateLogList(); }
   });
@@ -4856,6 +4864,7 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
     var b = e.target.closest('button[data-tab]');
     if (!b) return;
     // Záložka Lekár sa zo spodnej lišty otvorí vždy na zozname lekárov (bez filtrov).
+    if (b.dataset.tab === 'meds') medQ = '';
     if (b.dataset.tab === 'doctor') {
       docTab = 'doctors'; setPref('docTab', docTab); resetDocDates(); qFilter = ''; qDoc = ''; attFilter = ''; attDoc = ''; vFilter = '';
     }

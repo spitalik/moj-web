@@ -188,7 +188,9 @@ ul.plain { margin: 0; padding-left: 18px; display: flex; flex-direction: column;
 .iv-top > div { display: flex; flex-direction: column; min-width: 0; }
 .iv-top .status { text-align: left; }
 .scroll:has(.instview) .view-seg button { padding: 5px 6px; }
-.gauge.instview .inst-canvas { flex: 1 1 0; height: auto; min-height: 190px; max-height: 360px; }
+.gauge.instview .inst-canvas { flex: 1 1 0; height: auto; min-height: 190px; max-height: 460px; margin-top: 0; }
+/* pred spustením ladenia bez noty a pokynu: celé miesto dostane kresba (pokyn je na tlačidle) */
+.gauge.instview[data-state="idle"] .iv-top, .gauge.instview[data-state="idle"] .heard { display: none; }
 
 /* Graf odchýlky: zelený pás = tolerancia, čiara = posledné ~4 s */
 .trace { width: 100%; max-width: 300px; height: auto; display: block; margin-top: 4px; }

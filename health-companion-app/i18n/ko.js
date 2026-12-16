@@ -953,4 +953,5 @@ HCI18N.add('ko', {
   sortNewest: "최신순",
   sortOldest: "오래된순",
   docSearchPh: "이름으로 검색",
+  medSearchPh: "약 이름으로 검색",
 });

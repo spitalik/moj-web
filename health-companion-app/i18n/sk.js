@@ -953,4 +953,5 @@ HCI18N.add('sk', {
   sortNewest: "Od najnovšieho",
   sortOldest: "Od najstaršieho",
   docSearchPh: "Hľadať podľa mena",
+  medSearchPh: "Hľadať liek podľa názvu",
 });

@@ -249,13 +249,14 @@
   // Rozloženie: kolíky, poloha strún, pražcová hmatník. n = počet strún, w × h = rozmer plátna (CSS px).
   function instLayout(n, shape, w, h = INST_H) {
     const cx = w / 2, nutY = Math.round(h * (shape === "scroll" ? 0.52 : 0.44)), botY = h - 8;
-    const fw = Math.min(w * 0.46, Math.max(56, 18 * n)), sx = i => cx - fw / 2 + fw * (i + 0.5) / n;
+    // pri vyššom plátne širšie rozostupy strún a väčšie kolíky
+    const sp = Math.max(18, Math.min(24, h / 15)), fw = Math.min(w * 0.5, Math.max(56, sp * n)), sx = i => cx - fw / 2 + fw * (i + 0.5) / n;
     const head = shape === "banjo" ? [1, 2, 3, 4] : Array.from({ length: n }, (_, i) => i);
     const nl = Math.ceil(head.length / 2), nr = head.length - nl, rows = Math.max(nl, nr);
     const headW = shape === "scroll" ? fw + 14 : fw + 54;
     // pri slimáku sú kolíky až pod ním
     const top = 30, ptop = shape === "scroll" ? top + Math.max(12, headW * 0.32) + 12 : top, step = rows > 1 ? (nutY - ptop - 22) / (rows - 1) : 0;
-    const r = Math.max(7, Math.min(11, step * 0.4));
+    const r = Math.max(7, Math.min(13, step * 0.4));
     const pegs = [];
     head.forEach((i, k) => {
       const left = k < nl, row = left ? nl - 1 - k : k - nl;           // ľavá strana: najhrubšia struna pri nultom pražci
@@ -265,7 +266,9 @@
     });
     // 5. struna bendža má kolík na krku pri 5. pražci
     if (shape === "banjo") { const y = nutY + (botY - nutY) * 0.42; pegs[0] = { x: cx - fw / 2 - 16, y, left: true, post: sx(0), neck: true }; }
-    return { cx, nutY, botY, fw, sx, pegs, headW, r, top, shape };
+    // koľko pražcov je vidno: pri vyššom hmatníku viac (aspoň 4,7, najviac 9)
+    const fv = Math.max(4.7, Math.min(9, (botY - nutY) / 32));
+    return { cx, nutY, botY, fw, sx, pegs, headW, r, top, shape, fv };
   }
   // Na ktorú strunu sa ťuklo (kolík v hlave alebo struna na hmatníku); null = mimo
   function instHit(lay, px, py) {
@@ -307,8 +310,8 @@
     }
     x.restore();
   }
-  // poloha pražca f (skutočný pomer 2^(-f/12)); na plátne je vidno asi 4,7 pražca
-  const fretY = (lay, f) => lay.nutY + (lay.botY - lay.nutY) * (1 - Math.pow(2, -f / 12)) / (1 - Math.pow(2, -4.7 / 12));
+  // poloha pražca f (skutočný pomer 2^(-f/12)); na plátne je vidno lay.fv pražcov
+  const fretY = (lay, f) => lay.nutY + (lay.botY - lay.nutY) * (1 - Math.pow(2, -f / 12)) / (1 - Math.pow(2, -lay.fv / 12));
   // Statická časť (hlava, hmatník, pražce, mechaniky) sa kreslí raz do zásobníka, animuje sa len struna.
   let instCache = { key: "", cv: null };
   function drawInstStatic(x, lay, n) {
@@ -366,15 +369,15 @@
     woodPaint(x, () => { x.beginPath(); x.rect(cx - fw / 2, nutY, fw, botY - nutY + 8); }, cx - fw / 2, cx + fw / 2, nutY, botY + 8, fb[0], fb[1], 0.73);
     if (!scroll) { x.fillStyle = "rgba(240,230,205,.55)"; x.fillRect(cx - fw / 2, nutY, 1, botY - nutY + 8); x.fillRect(cx + fw / 2 - 1, nutY, 1, botY - nutY + 8); }
     if (!FRETLESS[SET.inst] && !scroll || SET.inst === "gamba") {
-      // perleťové bodky na 3. a 5. pražci
-      [3, 5].forEach(f => {
+      // perleťové bodky na 3., 5., 7. a 9. pražci
+      [3, 5, 7, 9].forEach(f => {
         const y = (fretY(lay, f - 1) + fretY(lay, f)) / 2;
         if (y > botY - 4) return;
         const rr = Math.max(2.5, Math.min(4.5, fw * 0.05)), gp = x.createRadialGradient(cx - 1, y - 1, 0, cx, y, rr);
         gp.addColorStop(0, "#fffaf0"); gp.addColorStop(1, "#cfc4ad");
         x.fillStyle = gp; x.beginPath(); x.arc(cx, y, rr, 0, Math.PI * 2); x.fill();
       });
-      for (let f = 1; f <= 5; f++) {
+      for (let f = 1; f <= 10; f++) {
         const y = fretY(lay, f);
         if (y > botY) break;
         x.fillStyle = "rgba(0,0,0,.45)"; x.fillRect(cx - fw / 2, y + 1, fw, 1.5);

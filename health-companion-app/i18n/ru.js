@@ -953,4 +953,5 @@ HCI18N.add('ru', {
   sortNewest: "Сначала новые",
   sortOldest: "Сначала старые",
   docSearchPh: "Поиск по имени",
+  medSearchPh: "Поиск лекарства по названию",
 });

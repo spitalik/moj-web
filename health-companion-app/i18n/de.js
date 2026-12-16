@@ -953,4 +953,5 @@ HCI18N.add('de', {
   sortNewest: "Neueste zuerst",
   sortOldest: "Älteste zuerst",
   docSearchPh: "Nach Namen suchen",
+  medSearchPh: "Medikament nach Namen suchen",
 });

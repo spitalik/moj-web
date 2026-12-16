@@ -953,4 +953,5 @@ HCI18N.add('zh', {
   sortNewest: "最新优先",
   sortOldest: "最早优先",
   docSearchPh: "按姓名搜索",
+  medSearchPh: "按名称搜索药物",
 });

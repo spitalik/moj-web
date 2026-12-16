@@ -1,0 +1,364 @@
+// Testy Spitalik Universal Tracker: node tools/test.js
+// Logika (logic.js), záloha s podvrhnutým obsahom, GPX, EXIF, preklady a pravidlá index.html (CSP, žiadny inline skript).
+'use strict';
+const assert = require('assert');
+const fs = require('fs');
+const path = require('path');
+const APP = path.join(__dirname, '..');
+global.UTI18N = require(path.join(APP, 'i18n', 'core.js'));
+const LANGS = ['sk', 'en', 'es', 'pt', 'de', 'fr', 'it', 'ru', 'tr', 'ja', 'ko', 'zh'];
+LANGS.forEach(c => { const f = path.join(APP, 'i18n', c + '.js'); if (fs.existsSync(f)) require(f); });
+const UT = require(path.join(APP, 'logic.js'));
+
+let passed = 0;
+function test(name, fn) {
+  try { fn(); passed++; console.log('ok   ' + name); }
+  catch (e) { console.error('FAIL ' + name + '\n  ' + (e && e.stack || e)); process.exitCode = 1; }
+}
+const near = (a, b, eps, msg) => assert.ok(Math.abs(a - b) <= eps, (msg || '') + ' ' + a + ' ≠ ' + b);
+
+test('parseCoords: desatinné, čiarky, DM, DMS, odkazy', () => {
+  assert.deepStrictEqual(UT.parseCoords('48.1486, 17.1077'), { lat: 48.1486, lon: 17.1077 });
+  assert.deepStrictEqual(UT.parseCoords('48,1486 17,1077'), { lat: 48.1486, lon: 17.1077 });
+  assert.deepStrictEqual(UT.parseCoords('-33.86;151.2'), { lat: -33.86, lon: 151.2 });
+  const dm = UT.parseCoords("N 48° 08.916' E 17° 06.462'");
+  near(dm.lat, 48.1486, 1e-6); near(dm.lon, 17.1077, 1e-6);
+  const dms = UT.parseCoords('48°08\'55.0"N 17°06\'27.7"E');
+  near(dms.lat, 48.148611, 1e-5); near(dms.lon, 17.107694, 1e-5);
+  const sw = UT.parseCoords('33° 52′ 4″ S 151° 12′ 26″ W');
+  assert.ok(sw.lat < 0 && sw.lon < 0);
+  assert.deepStrictEqual(UT.parseCoords('https://www.google.com/maps/@48.1486,17.1077,15z'), { lat: 48.1486, lon: 17.1077 });
+  assert.deepStrictEqual(UT.parseCoords('geo:48.1,17.2?q=x'), { lat: 48.1, lon: 17.2 });
+  assert.strictEqual(UT.parseCoords('91, 10'), null);
+  assert.strictEqual(UT.parseCoords('48, 181'), null);
+  assert.strictEqual(UT.parseCoords('hello'), null);
+  assert.strictEqual(UT.parseCoords(''), null);
+  assert.strictEqual(UT.parseCoords("48° 61' N 17° 0' E"), null);
+});
+
+test('fmtCoords: späť čitateľné vo všetkých zápisoch', () => {
+  const p = { lat: 48.148611, lon: -17.107694 };
+  assert.strictEqual(UT.fmtCoords(p.lat, p.lon, 'dec'), '48.148611, -17.107694');
+  assert.strictEqual(UT.fmtCoords(p.lat, p.lon, 'dm'), 'N 48° 08.917′ W 17° 06.462′');
+  assert.strictEqual(UT.fmtCoords(p.lat, p.lon, 'dms'), '48° 08′ 55.0″ N 17° 06′ 27.7″ W');
+  ['dec', 'dm', 'dms'].forEach(f => {
+    const back = UT.parseCoords(UT.fmtCoords(p.lat, p.lon, f));
+    near(back.lat, p.lat, 2e-5, f); near(back.lon, p.lon, 2e-5, f);
+  });
+  assert.strictEqual(UT.fmtCoords(null, 1), '');
+  assert.strictEqual(UT.fmtCoords(10.9999999, 0, 'dm'), 'N 11° 00.000′ E 0° 00.000′');
+});
+
+test('vzdialenosť, azimut, svetová strana, projekcia', () => {
+  const ba = { lat: 48.1486, lon: 17.1077 }, ke = { lat: 48.7164, lon: 21.2611 };
+  near(UT.distance(ba, ke), 312000, 3000);
+  near(UT.distance(ba, ba), 0, 1e-6);
+  near(UT.bearing({ lat: 0, lon: 0 }, { lat: 1, lon: 0 }), 0, 1e-9);
+  near(UT.bearing({ lat: 0, lon: 0 }, { lat: 0, lon: 1 }), 90, 1e-9);
+  near(UT.bearing({ lat: 0, lon: 0 }, { lat: -1, lon: 0 }), 180, 1e-9);
+  assert.deepStrictEqual([0, 44, 46, 90, 180, 270, 337, 359].map(UT.compassIndex), [0, 1, 1, 2, 4, 6, 7, 0]);
+  const pr = UT.project(48.1486, 17.1077), back = UT.unproject(pr.x, pr.y);
+  near(back.lat, 48.1486, 1e-9); near(back.lon, 17.1077, 1e-9);
+  assert.deepStrictEqual(UT.project(0, 0), { x: 0.5, y: 0.5 });
+  assert.deepStrictEqual([0.13, 0.3, 0.6, 0.9, 1400].map(UT.niceStep), [0.1, 0.2, 0.5, 1, 1000]);
+  assert.deepStrictEqual(UT.bounds([{ lat: 1, lon: 2 }, { lat: null, lon: 5 }, { lat: -1, lon: 4 }]), { minLat: -1, maxLat: 1, minLon: 2, maxLon: 4 });
+  assert.strictEqual(UT.bounds([]), null);
+});
+
+test('normalizeState: čistenie nálezov a kategórií', () => {
+  const st = UT.normalizeState({
+    cats: [{ id: 'mushrooms', key: 'mushrooms', color: '#C98A4B', icon: 'mushroom' }, { id: 'x1', name: '  Ryby  ', color: 'red', icon: 'nope' }, { id: 'bad id!', name: 'Z' }, { id: 'x2', key: 'evil' }],
+    finds: [
+      { id: 'a', cat: 'mushrooms', title: 'Hríby\u0000', lat: '48.1', lon: 17.2, acc: 12.4, rating: 9, photos: ['p1', 'p1', '../x', 'p2'], date: '2026-02-30' },
+      { id: 'a', cat: 'mushrooms' },
+      { id: 'b', cat: 'gone', lat: 100, lon: 10, acc: 5, alt: 300 },
+      { id: '__proto__x', cat: 'x1' },
+      null, 'str'
+    ],
+    settings: { coordFmt: 'dms', lastExport: 'yesterday' }
+  });
+  assert.deepStrictEqual(st.cats.map(c => c.id), ['mushrooms', 'x1', 'other']);
+  assert.strictEqual(st.cats[0].color, '#c98a4b');
+  assert.deepStrictEqual([st.cats[1].name, st.cats[1].color, st.cats[1].icon], ['Ryby', '#c98a4b', 'pin']);
+  assert.deepStrictEqual(st.finds.map(f => f.id), ['a', 'b', '__proto__x']);
+  const a = st.finds[0];
+  assert.deepStrictEqual([a.title, a.lat, a.lon, a.acc, a.rating, a.date], ['Hríby', 48.1, 17.2, 12, 0, '']);
+  assert.deepStrictEqual(a.photos, ['p1', 'p2']);
+});
+
+test('normalizeState: neplatná poloha sa zahodí celá, chýbajúca kategória → other', () => {
+  const st = UT.normalizeState({ finds: [{ id: 'b', cat: 'gone', lat: 100, lon: 10, acc: 5, alt: 300 }, { id: '__proto__', cat: 'herbs', lat: 1, lon: 2 }] });
+  const b = st.finds[0];
+  assert.deepStrictEqual([b.cat, b.lat, b.lon, b.acc, b.alt], ['other', null, null, null, null]);
+  assert.strictEqual(st.finds[1].id, '__proto__');
+  assert.strictEqual(Object.getPrototypeOf(st.finds[1]), Object.prototype);
+  assert.deepStrictEqual(UT.normalizeState(null).cats.length, UT.DEFAULT_CATS.length);
+  assert.strictEqual(UT.normalizeState({ settings: { coordFmt: '<b>' } }).settings.coordFmt, 'dec');
+});
+
+test('filterFinds: hľadanie bez diakritiky, filtre a triedenie', () => {
+  const finds = UT.normalizeState({ finds: [
+    { id: 'a', cat: 'mushrooms', title: 'Dubáky pri prameni', date: '2026-08-01', lat: 48.2, lon: 17.1, rating: 3 },
+    { id: 'b', cat: 'bonsai', title: 'Borovica', date: '2026-09-01', lat: 48.15, lon: 17.11, fav: true, rating: 5 },
+    { id: 'c', cat: 'mushrooms', title: 'Kuriatka', date: '2026-07-01', note: 'pri dubaku' }
+  ] }).finds;
+  assert.deepStrictEqual(UT.filterFinds(finds, {}).map(f => f.id), ['b', 'a', 'c']);
+  assert.deepStrictEqual(UT.filterFinds(finds, { q: 'dubak' }).map(f => f.id), ['a', 'c']);
+  assert.deepStrictEqual(UT.filterFinds(finds, { q: 'DUBÁK prameni' }).map(f => f.id), ['a']);
+  assert.deepStrictEqual(UT.filterFinds(finds, { cats: ['bonsai'] }).map(f => f.id), ['b']);
+  assert.deepStrictEqual(UT.filterFinds(finds, { fav: true }).map(f => f.id), ['b']);
+  assert.deepStrictEqual(UT.filterFinds(finds, { sort: 'name' }).map(f => f.id), ['b', 'a', 'c']);
+  assert.deepStrictEqual(UT.filterFinds(finds, { sort: 'rating' }).map(f => f.id), ['b', 'a', 'c']);
+  assert.deepStrictEqual(UT.filterFinds(finds, { sort: 'dist', here: { lat: 48.2, lon: 17.1 } }).map(f => f.id), ['a', 'b', 'c']);
+  assert.deepStrictEqual(UT.filterFinds(finds, { q: 'huby' }, id => id === 'mushrooms' ? 'Huby' : '').map(f => f.id), ['a', 'c']);
+});
+
+// Minimálny JPEG s EXIF: GPS (N/E alebo S/W), výška a DateTimeOriginal.
+function jpegWithGps(lat, lon, opts) {
+  opts = opts || {};
+  const le = !!opts.le;
+  const parts = [];
+  const tiff = Buffer.alloc(400);
+  const w16 = (o, v) => le ? tiff.writeUInt16LE(v, o) : tiff.writeUInt16BE(v, o);
+  const w32 = (o, v) => le ? tiff.writeUInt32LE(v, o) : tiff.writeUInt32BE(v, o);
+  tiff.write(le ? 'II' : 'MM', 0, 'ascii'); w16(2, 42); w32(4, 8);
+  // IFD0 na 8: 2 položky (GPS IFD, Exif IFD)
+  w16(8, 2);
+  w16(10, 0x8825); w16(12, 4); w32(14, 1); w32(18, 50);
+  w16(22, 0x8769); w16(24, 4); w32(26, 1); w32(30, 200);
+  w32(34, 0);
+  // GPS IFD na 50: 6 položiek
+  const dms = v => { v = Math.abs(v); const d = Math.floor(v), m = Math.floor((v - d) * 60), s = Math.round(((v - d) * 60 - m) * 60 * 1000); return [[d, 1], [m, 1], [s, 1000]]; };
+  w16(50, 6);
+  let e = 52, data = 130;
+  const ent = (tag, type, count, val) => { w16(e, tag); w16(e + 2, type); w32(e + 4, count); val(e + 8); e += 12; };
+  const rat = (arr) => o => { w32(o, data); arr.forEach(([n, dd], i) => { w32(data + i * 8, n); w32(data + i * 8 + 4, dd); }); data += arr.length * 8; };
+  ent(1, 2, 2, o => tiff.write(lat < 0 ? 'S' : 'N', o, 'ascii'));
+  ent(2, 5, 3, rat(dms(lat)));
+  ent(3, 2, 2, o => tiff.write(lon < 0 ? 'W' : 'E', o, 'ascii'));
+  ent(4, 5, 3, rat(dms(lon)));
+  ent(5, 1, 1, o => tiff.writeUInt8(0, o));
+  ent(6, 5, 1, rat([[3125, 10]]));
+  w32(e, 0);
+  // Exif IFD na 200: DateTimeOriginal
+  w16(200, 1); w16(202, 0x9003); w16(204, 2); w32(206, 20); w32(210, 220); w32(214, 0);
+  tiff.write('2026:09:14 07:45:12\0', 220, 'ascii');
+  const app1 = Buffer.concat([Buffer.from('Exif\0\0', 'binary'), tiff]);
+  const len = Buffer.alloc(2); len.writeUInt16BE(app1.length + 2);
+  parts.push(Buffer.from([0xFF, 0xD8, 0xFF, 0xE1]), len, app1, Buffer.from([0xFF, 0xDA, 0, 2, 0xFF, 0xD9]));
+  const b = Buffer.concat(parts);
+  return b.buffer.slice(b.byteOffset, b.byteOffset + b.length);
+}
+
+test('exifGps: poloha, výška a dátum z fotky; poškodené dáta → null', () => {
+  const g = UT.exifGps(jpegWithGps(48.148611, 17.107694));
+  near(g.lat, 48.148611, 1e-5); near(g.lon, 17.107694, 1e-5);
+  assert.strictEqual(g.alt, 313);
+  assert.strictEqual(g.date, '2026-09-14');
+  assert.strictEqual(g.time, '07:45');
+  const s = UT.exifGps(jpegWithGps(-33.8568, -151.2153, { le: true }));
+  near(s.lat, -33.8568, 1e-4); near(s.lon, -151.2153, 1e-4);
+  assert.strictEqual(UT.exifGps(new ArrayBuffer(10)), null);
+  assert.strictEqual(UT.exifGps(Buffer.from('not a jpeg at all').buffer), null);
+  // useknutý súbor nesmie zhodiť appku
+  const full = jpegWithGps(1, 2);
+  for (const n of [4, 20, 60, 120, 300]) UT.exifGps(full.slice(0, n));
+  // nekonečné/obrovské počty položiek
+  const bad = Buffer.from(jpegWithGps(1, 2)); bad.writeUInt16BE(0xFFFF, 4 + 2 + 6 + 8);
+  assert.strictEqual(UT.exifGps(bad.buffer.slice(bad.byteOffset, bad.byteOffset + bad.length)), null);
+});
+
+test('GPX: export a import späť, entity, nebezpečný obsah', () => {
+  const finds = UT.normalizeState({ finds: [
+    { id: 'a', cat: 'mushrooms', title: 'Hríb <b>&"x"', note: 'pri ceste', qty: '5 ks', lat: 48.1, lon: 17.2, alt: 350, date: '2026-08-01', time: '09:30' },
+    { id: 'b', cat: 'other', title: 'bez polohy' }
+  ] }).finds;
+  const gpx = UT.toGPX(finds, id => id === 'mushrooms' ? 'Huby' : 'Ostatné', 'Test');
+  assert.ok(gpx.indexOf('<b>') < 0 && gpx.indexOf('&lt;b&gt;&amp;&quot;x&quot;') > 0);
+  assert.strictEqual((gpx.match(/<wpt /g) || []).length, 1);
+  const back = UT.parseGPX(gpx);
+  assert.strictEqual(back.length, 1);
+  assert.deepStrictEqual([back[0].lat, back[0].lon, back[0].alt, back[0].title, back[0].date, back[0].time], [48.1, 17.2, 350, 'Hríb <b>&"x"', '2026-08-01', '09:30']);
+  assert.ok(back[0].note.indexOf('pri ceste') >= 0);
+  const evil = '<?xml version="1.0"?><!DOCTYPE gpx [<!ENTITY e SYSTEM "file:///etc/passwd">]><gpx><wpt lat="95" lon="1"/><wpt lat="1" lon="2"><name><![CDATA[<img src=x onerror=alert(1)>]]>&e;&#x1F344;</name></wpt><rtept lat=\'3\' lon=\'4\'/></gpx>';
+  const ev = UT.parseGPX(evil);
+  assert.strictEqual(ev.length, 2);
+  assert.strictEqual(ev[0].title, '<img src=x onerror=alert(1)>&e;🍄'); // text sa v appke vždy escapuje
+  assert.strictEqual(UT.parseGPX('{"no":"gpx"}'), null);
+  assert.strictEqual(UT.parseGPX('<gpx></gpx>').length, 0);
+});
+
+test('CSV: úvodzovky a ochrana pred vzorcami', () => {
+  assert.strictEqual(UT.toCSV(['a', 'b'], [['x "y"', null], ['=1+1', '-5']]), '"a","b"\n"x ""y""",""\n"\'=1+1","\'-5"');
+});
+
+const JPEG_B64 = '/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAgGBgcGBQgHBwcJCQgKDBQNDAsLDBkSEw8UHRofHh0aHBwgJC4nICIsIxwcKDcpLDAxNDQ0Hyc5PTgyPC4zNDL/wAALCAABAAEBAREA/8QAFAABAAAAAAAAAAAAAAAAAAAACf/EABQQAQAAAAAAAAAAAAAAAAAAAAD/2gAIAQEAAD8AKp//2Q==';
+test('záloha: export → import, fotky, podvrhnutý obsah', () => {
+  const st = UT.normalizeState({ finds: [{ id: 'a', cat: 'mushrooms', title: 'A', lat: 1, lon: 2, photos: ['p1', 'p2', 'p3'] }] });
+  const json = UT.exportJSON(st, { p1: JPEG_B64, p2: 'PHNjcmlwdD5hbGVydCgxKTwvc2NyaXB0Pg==', p3: 'not base64!', extra: JPEG_B64 });
+  assert.ok(UT.isBackup(json));
+  const imp = UT.importJSON(json);
+  assert.deepStrictEqual(Object.keys(imp.photos), ['p1']);            // HTML ani neplatný base64 sa neprijme
+  assert.strictEqual(imp.photos.p1.mime, 'image/jpeg');
+  assert.deepStrictEqual(imp.state.finds[0].photos, ['p1']);          // odkazy na chýbajúce fotky sa odstránia
+  assert.throws(() => UT.importJSON('{'), /bad-backup/);
+  assert.throws(() => UT.importJSON('{"format":"other","state":{}}'), /bad-backup/);
+  assert.throws(() => UT.importJSON(JSON.stringify({ format: UT.FORMAT, version: 99, state: {} })), /new-backup/);
+  const hostile = JSON.stringify({ format: UT.FORMAT, version: 1, state: {
+    __proto__: { polluted: 1 },
+    cats: [{ id: 'z', name: '<img src=x onerror=alert(1)>', color: 'url(javascript:alert(1))', icon: '"><script>' }],
+    finds: [{ id: 'q', cat: 'z', title: 'x'.repeat(5000), lat: 'NaN', lon: Infinity, photos: 'p1', created: 'now', rating: -3 },
+      { id: '<x>', cat: 'z' }]
+  }, photos: { __proto__: JPEG_B64 } });
+  const h = UT.importJSON(hostile);
+  assert.strictEqual(({}).polluted, undefined);
+  const cz = h.state.cats.filter(c => c.id === 'z')[0];
+  assert.deepStrictEqual([cz.color, cz.icon], ['#c98a4b', 'pin']);   // farba a ikona len zo zoznamu
+  assert.strictEqual(h.state.finds.length, 1);
+  const q = h.state.finds[0];
+  assert.deepStrictEqual([q.title.length, q.lat, q.lon, q.photos, q.created, q.rating], [80, null, null, [], 0, 0]);
+});
+
+test('mergeState: novšia úprava vyhrá, nové sa pridajú', () => {
+  const a = UT.normalizeState({ finds: [{ id: 'x', title: 'old', updated: 5 }, { id: 'y', title: 'keep', updated: 9 }] });
+  const b = UT.normalizeState({ cats: [{ id: 'n', name: 'Nová' }], finds: [{ id: 'x', title: 'new', updated: 7 }, { id: 'y', title: 'older', updated: 1 }, { id: 'z', title: 'add' }] });
+  const m = UT.mergeState(a, b);
+  assert.deepStrictEqual(m.finds.map(f => f.id + ':' + f.title), ['x:new', 'y:keep', 'z:add']);
+  assert.ok(m.cats.some(c => c.id === 'n'));
+  assert.strictEqual(m.cats[m.cats.length - 1].id === 'other' || m.cats.some(c => c.id === 'other'), true);
+});
+
+test('trasy: filter bodov (presnosť, chvenie, skoky)', () => {
+  const t0 = 1700000000000;
+  const a = { lat: 48.1, lon: 17.1, t: t0, acc: 5 };
+  assert.ok(UT.trackAccept(null, a), 'prvý presný bod');
+  assert.ok(!UT.trackAccept(null, { lat: 48.1, lon: 17.1, t: t0, acc: 80 }), 'nepresný bod');
+  assert.ok(!UT.trackAccept(null, { lat: 95, lon: 17.1, t: t0, acc: 5 }), 'zlá šírka');
+  assert.ok(!UT.trackAccept(a, { lat: 48.10002, lon: 17.1, t: t0 + 2000, acc: 5 }), '2 m – chvenie');
+  assert.ok(UT.trackAccept(a, { lat: 48.10009, lon: 17.1, t: t0 + 5000, acc: 5 }), '10 m – pohyb');
+  assert.ok(!UT.trackAccept(a, { lat: 48.10009, lon: 17.1, t: t0 + 5000, acc: 30 }), '10 m pri presnosti 30 m');
+  assert.ok(!UT.trackAccept(a, { lat: 48.2, lon: 17.1, t: t0 + 10000, acc: 5 }), '11 km za 10 s – chyba GPS');
+  assert.ok(!UT.trackAccept(a, { lat: 48.10009, lon: 17.1, t: t0, acc: 5 }), 'rovnaký čas');
+});
+
+test('trasy: štatistiky, čistenie, podvrhnuté body', () => {
+  const pts = [];
+  for (let i = 0; i <= 10; i++) pts.push([48 + i * 0.0009, 17, i * 60, 5, 300 + (i % 2 ? 2 : 0) + i * 3]);
+  const tr = UT.cleanTrack({ id: 'tr1', name: '<b>Ranná</b>', start: 1700000000000, pts: pts });
+  const st = UT.trackStats(tr);
+  near(st.dist, 1000.8, 2, 'dĺžka');
+  assert.strictEqual(st.dur, 600);
+  assert.strictEqual(st.moving, 600);
+  assert.ok(st.up >= 25 && st.up <= 35, 'stúpanie ' + st.up);
+  assert.strictEqual(st.down, 0, 'drobné kolísanie výšky sa nepočíta');
+  assert.strictEqual(st.lo, 300); assert.strictEqual(st.hi, 330);
+  // podvrhnutá trasa: zlé id, zlé body, čas dozadu, objekty namiesto polí
+  assert.strictEqual(UT.cleanTrack({ id: '../x', start: 1, pts: [] }), null);
+  assert.strictEqual(UT.cleanTrack({ id: 'ok', start: 'x', pts: [] }), null);
+  const bad = UT.cleanTrack({ id: 'b', start: 1700000000000, end: 'zle', pts: [[48, 17, 0, 5, 1], [200, 17, 5], { 0: 48 }, '48,17', [48.1, 17, -1], [48.1, 17, 10, 'x', 99999], [48.2, 17, 5]] });
+  assert.deepStrictEqual(bad.pts, [[48, 17, 0, 5, 1], [48.1, 17, 10, 0, null]]);
+  assert.strictEqual(typeof bad.name, 'string');
+  const many = UT.cleanTracks([{ id: '__proto__', start: 1, pts: [] }, { id: 'a', start: 1, pts: [] }, { id: 'a', start: 2, pts: [] }, null, 5]);
+  assert.deepStrictEqual(many.map(x => x.id), ['__proto__', 'a']);
+  assert.strictEqual(Object.prototype.polluted, undefined);
+});
+
+test('trasy: GPX export a import, záloha a zlúčenie', () => {
+  const tr = UT.cleanTrack({ id: 'g1', name: 'Les & "lúka"', start: Date.UTC(2026, 4, 1, 8, 0, 0), pts: [[48.1, 17.1, 0, 4, 200], [48.101, 17.101, 30, 4, null], [48.102, 17.103, 90, 6, 210]] });
+  const gpx = UT.toGPX([], () => '', 'Test', [tr]);
+  assert.ok(/<trk>[\s\S]*<trkpt lat="48.1" lon="17.1"><ele>200<\/ele><time>2026-05-01T08:00:00Z<\/time>/.test(gpx));
+  assert.ok(gpx.indexOf('Les &amp; &quot;lúka&quot;') > 0 || gpx.indexOf('Les &amp; "lúka"') > 0);
+  const back = UT.parseGPXTracks(gpx);
+  assert.strictEqual(back.length, 1);
+  assert.strictEqual(back[0].name, 'Les & "lúka"');
+  assert.strictEqual(back[0].start, tr.start);
+  assert.deepStrictEqual(back[0].pts.map(p => p[2]), [0, 30, 90]);
+  assert.deepStrictEqual(back[0].pts.map(p => p[4]), [200, null, 210]);
+  // GPX bez časov, s viacerými úsekmi a s nebezpečným názvom
+  const g2 = '<gpx><trk><name><![CDATA[<img src=x onerror=alert(1)>]]></name><trkseg><trkpt lat="1" lon="2"/><trkpt lat="1.001" lon="2"/></trkseg><trkseg><trkpt lat="1.002" lon="2"></trkpt><trkpt lat="999" lon="2"/></trkseg></trk><trk><trkseg><trkpt lat="5" lon="5"/></trkseg></trk></gpx>';
+  const r2 = UT.parseGPXTracks(g2);
+  assert.strictEqual(r2.length, 1, 'trasa s jedným bodom sa vynechá');
+  assert.strictEqual(r2[0].pts.length, 3);
+  assert.strictEqual(r2[0].name, '<img src=x onerror=alert(1)>', 'text ostáva text (escapuje sa pri zobrazení)');
+  assert.strictEqual(UT.parseGPXTracks('nie je gpx'), null);
+  // záloha s trasami a podvrhnutými trasami
+  const st = UT.emptyState();
+  const json = UT.exportJSON(st, {}, [tr]);
+  const imp = UT.importJSON(json);
+  assert.strictEqual(imp.tracks.length, 1);
+  assert.deepStrictEqual(imp.tracks[0].pts, tr.pts);
+  const raw = JSON.parse(json); raw.tracks = [{ id: 'x', start: 1, pts: 'zle' }, 'abc', { id: '<x>', start: 1, pts: [] }];
+  assert.deepStrictEqual(UT.importJSON(JSON.stringify(raw)).tracks, []);
+  delete raw.tracks;
+  assert.deepStrictEqual(UT.importJSON(JSON.stringify(raw)).tracks, [], 'stará záloha bez trás');
+  // zlúčenie: novšia úprava vyhrá
+  const older = Object.assign({}, tr, { name: 'stará', updated: 1 }), newer = Object.assign({}, tr, { name: 'nová', updated: 2 });
+  assert.strictEqual(UT.mergeTracks([older], [newer])[0].name, 'nová');
+  assert.strictEqual(UT.mergeTracks([newer], [older])[0].name, 'nová');
+  assert.strictEqual(UT.mergeTracks([tr], [Object.assign({}, tr, { id: 'g2' })]).length, 2);
+});
+
+test('odkazy do Máp a slug', () => {
+  assert.strictEqual(UT.geoUri(48.1, 17.2), 'geo:48.1,17.2?q=48.1,17.2');
+  assert.strictEqual(UT.osmUrl(48.1, 17.2), 'https://www.openstreetmap.org/?mlat=48.1&mlon=17.2#map=17/48.1/17.2');
+  assert.strictEqual(UT.slug('Hríby – Malé Karpaty!'), 'hriby-male-karpaty');
+});
+
+// ---------- Preklady ----------
+test('preklady: 12 jazykov, rovnaké kľúče a zástupné znaky', () => {
+  const sk = UTI18N.dicts.sk;
+  const ph = s => (String(s).match(/\{\w+\}/g) || []).sort().join(',');
+  LANGS.forEach(c => {
+    const d = UTI18N.dicts[c];
+    assert.ok(d, 'chýba jazyk ' + c);
+    const miss = Object.keys(sk).filter(k => !(k in d)), extra = Object.keys(d).filter(k => !(k in sk));
+    assert.deepStrictEqual([miss, extra], [[], []], c);
+    Object.keys(sk).forEach(k => { if (k[0] !== '_') assert.strictEqual(ph(d[k]), ph(sk[k]), c + '.' + k); });
+  });
+});
+
+test('preklady: každý kľúč z app.js a index.html existuje', () => {
+  const sk = UTI18N.dicts.sk;
+  const app = fs.readFileSync(path.join(APP, 'app.js'), 'utf8');
+  const html = fs.readFileSync(path.join(APP, 'index.html'), 'utf8');
+  const keys = new Set();
+  for (const m of app.matchAll(/\bt\('([A-Za-z0-9_-]+)'\s*[,)]/g)) keys.add(m[1]);
+  (html.match(/data-i18n(?:-aria|-title)?="([^"]+)"/g) || []).forEach(m => keys.add(m.replace(/^[^"]*"|"$/g, '')));
+  ['sortDate', 'sortDist', 'sortName', 'sortRating', 'fontNormal', 'fontLarge', 'fontXLarge', 'csvCat', 'csvLat', 'csvLon'].forEach(k => keys.add(k));
+  for (let i = 0; i < 8; i++) keys.add('dir' + i);
+  UT.DEFAULT_CATS.forEach(c => keys.add('cat_' + c.key));
+  const missing = [...keys].filter(k => !(k in sk));
+  assert.deepStrictEqual(missing, []);
+});
+
+// ---------- index.html, service worker ----------
+test('index.html: CSP bez cudzích serverov, žiadny inline skript ani on…=', () => {
+  const html = fs.readFileSync(path.join(APP, 'index.html'), 'utf8');
+  const csp = /<meta http-equiv="Content-Security-Policy" content="([^"]+)"/.exec(html);
+  assert.ok(csp, 'chýba CSP');
+  ["default-src 'self'", "script-src 'self'", "connect-src 'self'", "object-src 'none'", "base-uri 'none'", "form-action 'none'"].forEach(p => assert.ok(csp[1].indexOf(p) >= 0, p));
+  assert.ok(!/https?:\/\//.test(csp[1]), 'CSP povoľuje cudzí server');
+  (html.match(/<script\b[^>]*>/g) || []).forEach(tag => assert.ok(/\bsrc="[^":]+"/.test(tag), 'inline skript: ' + tag));
+  assert.ok(!/\son[a-z]+\s*=/i.test(html.replace(/<style[\s\S]*?<\/style>/, '')), 'atribút on…=');
+  // nič mimo priečinka appky
+  assert.ok(!/(src|href)="(\.\.\/|\/)/.test(html), 'odkaz mimo appky');
+});
+
+test('app.js: žiadne eval / new Function / innerHTML s neescapovaným názvom', () => {
+  const app = fs.readFileSync(path.join(APP, 'app.js'), 'utf8');
+  assert.ok(!/\beval\(|new Function|setTimeout\('/.test(app));
+  // názvy a poznámky idú do HTML len cez esc()
+  assert.ok(!/\+ f\.(title|note|qty) \+/.test(app), 'neescapovaný text nálezu');
+  assert.ok(!/\+ c\.name \+/.test(app), 'neescapovaný názov kategórie');
+});
+
+test('sw.js: všetky ASSETS existujú a CACHE je aktuálna', () => {
+  const sw = fs.readFileSync(path.join(APP, 'sw.js'), 'utf8');
+  const assets = (/const ASSETS = \[([\s\S]*?)\];/.exec(sw)[1].match(/'\.\/[^']*'/g) || []).map(s => s.slice(3, -1)).filter(Boolean);
+  assets.forEach(a => assert.ok(fs.existsSync(path.join(APP, a)), 'chýba ' + a));
+  ['app.js', 'logic.js', 'store.js', 'boot.js'].concat(LANGS.map(c => 'i18n/' + c + '.js')).forEach(f => assert.ok(assets.indexOf(f) >= 0, 'nie je v ASSETS: ' + f));
+  const bc = require('./bump_cache.js');
+  assert.strictEqual(bc.currentCache(), bc.expectedCache(), 'spusti node tools/bump_cache.js');
+});
+
+console.log('\n' + passed + ' testov prešlo' + (process.exitCode ? ', niektoré ZLYHALI' : ''));

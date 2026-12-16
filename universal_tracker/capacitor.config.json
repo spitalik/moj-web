@@ -1,0 +1,6 @@
+{
+  "appId": "sk.universaltracker.app",
+  "appName": "Spitalik Universal Tracker",
+  "webDir": "www",
+  "server": { "androidScheme": "https" }
+}
