@@ -954,4 +954,8 @@ HCI18N.add('tr', {
   sortOldest: "Önce en eski",
   docSearchPh: "Ada göre ara",
   medSearchPh: "İlacı ada göre ara",
+  symGroupLast: "Son: {date}",
+  ctxOpen: "Ayrıntıları göster",
+  ctxClose: "Ayrıntıları gizle",
+  ctxNewVisit: "Yeni ziyaret",
 });

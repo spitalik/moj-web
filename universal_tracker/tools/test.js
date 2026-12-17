@@ -398,6 +398,29 @@ test('trasy: orezanie, rozdelenie, profil, upozornenie pri nálezisku', () => {
   assert.strictEqual(UT.nearFinds({ lat: 48, lon: 19.0003 }, [f], 50, seen).length, 1);
 });
 
+test('navigácia po trase: najbližší bod, časť trasy, výber trasy k cieľu', () => {
+  // trasa v tvare L: 1 km na východ, potom 1 km na sever
+  const pts = [];
+  for (let i = 0; i <= 10; i++) pts.push([48, 19 + i * 0.0013434, i * 60]);
+  for (let i = 1; i <= 10; i++) pts.push([48 + i * 0.0008993, 19.013434, 600 + i * 60]);
+  const cum = UT.routeCum(pts);
+  near(cum[10], 1000, 5); near(cum[20], 2000, 10);
+  const nr = UT.routeNearest(pts, cum, { lat: 48.0002, lon: 19.0067 });              // 22 m severne od polovice prvej časti
+  near(nr.d, 22, 2); near(nr.along, 500, 5);
+  assert.strictEqual(UT.routeNearest(pts, cum, { lat: 48.0002, lon: 19.0067 }, 1200, 2000).i >= 10, true); // obmedzené hľadanie
+  near(UT.distance(UT.routeAt(pts, cum, 1500), { lat: 48.0045, lon: 19.013434 }), 0, 3);
+  assert.deepStrictEqual(UT.routeAt(pts, cum, -5), { lat: 48, lon: 19 });
+  const back = UT.routePart(pts, cum, 1500, 200);                                     // spätný smer
+  assert.ok(back.length > 3 && back[1].lat > back[back.length - 1].lat - 1);
+  near(UT.distance(back[back.length - 1], UT.routeAt(pts, cum, 200)), 0, 0.1);
+  const tr = { id: 'r1', pts };
+  const rf = UT.routeFor([{ id: 'x', pts: [[1, 1]] }, tr], { lat: 48.0001, lon: 19 }, { lat: 48.008, lon: 19.0135 });
+  assert.strictEqual(rf.id, 'r1'); near(rf.from, 0, 5); near(rf.to, 1890, 15);
+  assert.strictEqual(UT.routeFor([tr], { lat: 48.0001, lon: 19 }, { lat: 48.02, lon: 19.05 }), null);   // cieľ ďaleko od trasy
+  assert.strictEqual(UT.routeFor([tr], { lat: 48, lon: 19 }, { lat: 48, lon: 19.0002 }), null);       // cieľ hneď vedľa
+  assert.strictEqual(UT.routeFor([{ id: 'zz', pts: 'x' }, null], { lat: 48, lon: 19 }, { lat: 48.01, lon: 19 }), null);
+});
+
 test('mapový podklad: značené turistické trasy (aj podvrhnuté)', () => {
   assert.strictEqual(UT.hikeKind({ 'osmc:symbol': 'red:white:red_bar' }), 'hr');
   assert.strictEqual(UT.hikeKind({ colour: 'blue' }), 'hb');

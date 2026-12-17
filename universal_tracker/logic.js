@@ -244,6 +244,69 @@
     var x = Math.cos(rad(a.lat)) * Math.sin(rad(b.lat)) - Math.sin(rad(a.lat)) * Math.cos(rad(b.lat)) * Math.cos(rad(b.lon - a.lon));
     return (Math.atan2(y, x) * 180 / Math.PI + 360) % 360;
   }
+  // ---------- Navigácia po trase ----------
+  // Body trasy [lat, lon, …] ako lomená čiara; cum = vzdialenosť každého bodu od začiatku v metroch.
+  function routeCum(pts) {
+    var cum = [0];
+    for (var i = 1; i < pts.length; i++) cum.push(cum[i - 1] + distance({ lat: pts[i - 1][0], lon: pts[i - 1][1] }, { lat: pts[i][0], lon: pts[i][1] }));
+    return cum;
+  }
+  // Najbližšie miesto na trase k polohe: { along (m od začiatku), d (m od trasy), lat, lon, i (úsek) }.
+  // lo/hi (m) obmedzia hľadanie na časť trasy, aby pri trase, ktorá sa kríži, poloha neskákala.
+  function routeNearest(pts, cum, pos, lo, hi) {
+    if (!pts || !pts.length || !pos) return null;
+    if (pts.length === 1) return { i: 0, d: distance(pos, { lat: pts[0][0], lon: pts[0][1] }), along: 0, lat: pts[0][0], lon: pts[0][1] };
+    var kx = Math.cos(rad(pos.lat)) * 111320, ky = 110574, best = null;
+    for (var i = 0; i < pts.length - 1; i++) {
+      if (lo != null && cum[i + 1] < lo) continue;
+      if (hi != null && cum[i] > hi) break;
+      var ax = (pts[i][1] - pos.lon) * kx, ay = (pts[i][0] - pos.lat) * ky;
+      var dx = (pts[i + 1][1] - pos.lon) * kx - ax, dy = (pts[i + 1][0] - pos.lat) * ky - ay;
+      var L = dx * dx + dy * dy, f = L > 0 ? Math.max(0, Math.min(1, -(ax * dx + ay * dy) / L)) : 0;
+      var px = ax + f * dx, py = ay + f * dy, d = Math.sqrt(px * px + py * py);
+      if (!best || d < best.d) best = { i: i, f: f, d: d };
+    }
+    if (!best) return null;
+    var a = pts[best.i], b = pts[best.i + 1];
+    return { i: best.i, d: best.d, along: cum[best.i] + best.f * (cum[best.i + 1] - cum[best.i]), lat: a[0] + best.f * (b[0] - a[0]), lon: a[1] + best.f * (b[1] - a[1]) };
+  }
+  // Miesto na trase vo vzdialenosti along (m od začiatku), orezané na trasu.
+  function routeAt(pts, cum, along) {
+    var n = pts.length, last = cum[n - 1];
+    if (n === 1 || along <= 0) return { lat: pts[0][0], lon: pts[0][1] };
+    if (along >= last) return { lat: pts[n - 1][0], lon: pts[n - 1][1] };
+    var lo = 0, hi = n - 1;
+    while (hi - lo > 1) { var mid = (lo + hi) >> 1; if (cum[mid] <= along) lo = mid; else hi = mid; }
+    var seg = cum[hi] - cum[lo], f = seg > 0 ? (along - cum[lo]) / seg : 0;
+    return { lat: pts[lo][0] + f * (pts[hi][0] - pts[lo][0]), lon: pts[lo][1] + f * (pts[hi][1] - pts[lo][1]) };
+  }
+  // Časť trasy od from do to (m) v poradí chôdze (aj späť): zoznam { lat, lon }.
+  function routePart(pts, cum, from, to) {
+    var out = [routeAt(pts, cum, from)], i;
+    if (to >= from) { for (i = 0; i < pts.length; i++) if (cum[i] > from && cum[i] < to) out.push({ lat: pts[i][0], lon: pts[i][1] }); }
+    else { for (i = pts.length - 1; i >= 0; i--) if (cum[i] < from && cum[i] > to) out.push({ lat: pts[i][0], lon: pts[i][1] }); }
+    out.push(routeAt(pts, cum, to));
+    return out;
+  }
+  // Uložená trasa, po ktorej sa dá dôjsť od polohy k cieľu: vedie blízko oboch (≤ near m)
+  // a cesta po nej nie je oveľa dlhšia ako vzdušnou čiarou. Vráti najkratšiu { id, from, to, len } alebo null.
+  function routeFor(tracks, pos, target, near) {
+    near = near || 60;
+    var straight = distance(pos, target), best = null;
+    if (!(straight >= 40)) return null;
+    (tracks || []).forEach(function (tr) {
+      if (!tr || !Array.isArray(tr.pts) || tr.pts.length < 2) return;
+      var cum = routeCum(tr.pts), a = routeNearest(tr.pts, cum, pos), b = routeNearest(tr.pts, cum, target);
+      if (!a || !b || a.d > near || b.d > near) return;
+      var len = Math.abs(b.along - a.along);
+      if (len < 30) return;
+      var total = a.d + len + b.d;
+      if (total > Math.max(3 * straight, straight + 1000)) return;
+      if (!best || total < best.total) best = { id: tr.id, from: a.along, to: b.along, len: len, total: total };
+    });
+    return best;
+  }
+
   // Index svetovej strany 0–7 (S, SV, V, JV, J, JZ, Z, SZ); text je v prekladoch dir0…dir7.
   function compassIndex(deg) { return Math.round(((deg % 360) + 360) % 360 / 45) % 8; }
 
@@ -903,7 +966,7 @@
     parseCoords: parseCoords, fmtCoords: fmtCoords, distance: distance, bearing: bearing, compassIndex: compassIndex,
     project: project, unproject: unproject, niceStep: niceStep, bounds: bounds, geoUri: geoUri, osmUrl: osmUrl,
     filterFinds: filterFinds, fold: fold, exifGps: exifGps, toGPX: toGPX, parseGPX: parseGPX, toCSV: toCSV,
-    cleanVisits: cleanVisits, findDates: findDates, seasonFinds: seasonFinds, trackSlice: trackSlice, trackSplit: trackSplit, trackProfile: trackProfile, nearFinds: nearFinds, hikeKind: hikeKind, HIKE_KINDS: HIKE_KINDS,
+    cleanVisits: cleanVisits, findDates: findDates, seasonFinds: seasonFinds, trackSlice: trackSlice, trackSplit: trackSplit, trackProfile: trackProfile, nearFinds: nearFinds, routeCum: routeCum, routeNearest: routeNearest, routeAt: routeAt, routePart: routePart, routeFor: routeFor, hikeKind: hikeKind, HIKE_KINDS: HIKE_KINDS,
     trackAccept: trackAccept, cleanTrack: cleanTrack, cleanTracks: cleanTracks, trackStats: trackStats, trackBounds: trackBounds, mergeTracks: mergeTracks, parseGPXTracks: parseGPXTracks,
     bboxAround: bboxAround, overpassQuery: overpassQuery, baseKind: baseKind, parseOverpass: parseOverpass, cleanArea: cleanArea, bboxInside: bboxInside,
     OVERPASS: OVERPASS, AREA_SIZES: AREA_SIZES, BASE_AREA: BASE_AREA,

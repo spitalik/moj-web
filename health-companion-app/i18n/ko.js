@@ -954,4 +954,8 @@ HCI18N.add('ko', {
   sortOldest: "오래된순",
   docSearchPh: "이름으로 검색",
   medSearchPh: "약 이름으로 검색",
+  symGroupLast: "최근 {date}",
+  ctxOpen: "자세히 보기",
+  ctxClose: "자세히 숨기기",
+  ctxNewVisit: "새 진료",
 });

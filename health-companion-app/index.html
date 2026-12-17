@@ -232,6 +232,8 @@ main[data-tab="checkups"] { --sec: var(--c-checkups); }
 .photo-btns { display: flex; flex-wrap: wrap; gap: 8px; }
 .photo-btns label.btn { display: inline-flex; flex-direction: row; align-items: center; gap: 6px; cursor: pointer; }
 .med-head { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.row.fold .med-head { flex: 1; }
+.row.fold > .go { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
 .med-thumb { flex: none; width: 52px; height: 52px; padding: 0; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; background: none; cursor: zoom-in; }
 .med-thumb img, .dose-thumb { width: 100%; height: 100%; object-fit: cover; display: block; }
 .dose-thumb { flex: none; width: 34px; height: 34px; border-radius: 8px; }
@@ -406,6 +408,14 @@ textarea { min-height: 70px; resize: vertical; }
 .ico { width: 18px; height: 18px; flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; vertical-align: -3px; }
 .btn-round svg { width: 22px; height: 22px; }
 /* Potvrdzovacie okno: ikona, otázka a dve rovnako široké tlačidlá. */
+dialog.ctx-menu { width: min(360px, calc(100vw - 40px)); padding: 8px 0; }
+dialog.ctx-menu .ctx-title { padding: 10px 18px 8px; font-weight: 700; overflow-wrap: anywhere; border-bottom: 1px solid var(--line); }
+dialog.ctx-menu .ctx-item { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 48px; padding: 0 18px; background: none; border: 0; color: var(--fg); font: inherit; text-align: left; text-decoration: none; cursor: pointer; }
+dialog.ctx-menu .ctx-item:hover, dialog.ctx-menu .ctx-item:focus-visible { background: var(--card-2); }
+dialog.ctx-menu .ctx-item.danger { color: var(--danger, #e5484d); }
+dialog.ctx-menu .ctx-item.cancel { color: var(--muted); border-top: 1px solid var(--line); }
+dialog.ctx-menu .ctx-item .ico { width: 20px; height: 20px; flex: none; }
+[data-ctx] { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
 dialog.confirm { width: min(340px, calc(100vw - 40px)); padding: 24px 20px 18px; text-align: center; }
 dialog.confirm .c-ico { width: 52px; height: 52px; margin: 0 auto 14px; border-radius: 50%; display: grid; place-items: center;
   background: var(--card-2); background: color-mix(in srgb, var(--danger) 16%, transparent); color: var(--danger); }
@@ -457,6 +467,8 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
 .log-row .info { min-width: 0; overflow-wrap: anywhere; }
 .log-ch { font-size: 12.5px; color: var(--muted); margin-top: 2px; }
 .log-search { width: 100%; margin: 12px 0 2px; }
+.sym-entry { border-top: 1px solid var(--line); margin-top: 10px; padding-top: 10px; }
+.sym-subs { padding-left: 12px; border-left: 2px solid var(--line); margin-left: 4px; }
 .log-filters { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 0 12px; }
 .log-dates { flex-wrap: wrap; gap: 4px 6px; }
 .log-dates > .lbl { flex: 0 0 100%; }
@@ -553,6 +565,7 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
   </form>
 </dialog>
 
+<dialog id="ctxdlg" class="ctx-menu" aria-labelledby="ctx-title"><div class="ctx-title" id="ctx-title"></div><div class="ctx-items"></div></dialog>
 <dialog id="cdlg" class="confirm" aria-labelledby="cdlg-msg">
   <div class="c-ico" id="cdlg-ico" aria-hidden="true"></div>
   <p id="cdlg-msg"></p>
@@ -1983,13 +1996,18 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
       }).join('') + '</div></section>';
     }
 
-    var recent = sortBy(state.symptoms, 'date', true).slice(0, 3);
+    var recent = symptomGroups().slice(0, 3);
     if (recent.length) {
-      html += '<section class="card"><h2>' + t('recentSymptoms') + '</h2><div class="stack">' + recent.map(function (s) {
-        // Ťuknutím sa presunie na príznak na záložke Zdravie.
-        return '<div class="row link" data-act="goto-symptom" data-id="' + esc(s.id) + '" role="button" tabindex="0">' +
-          '<div><strong>' + esc(s.name) + '</strong><div class="muted">' + fmtDate(s.date) + (s.time ? ' ' + esc(s.time) : '') + '</div></div>' +
+      // Ťuknutím sa presunie na príznak na záložke Zdravie.
+      var symRow = function (s, sub) {
+        return '<div class="row link' + (sub ? ' sym-sub' : '') + '" data-act="goto-symptom" data-id="' + esc(s.id) + '" role="button" tabindex="0">' +
+          '<div>' + (sub ? '' : '<strong>' + esc(s.name) + '</strong>') + '<div class="muted">' + fmtDate(s.date) + (s.time ? ' ' + esc(s.time) : '') + '</div></div>' +
           '<span class="go"><span class="badge">' + s.severity + '/10</span>' + icon('chevron') + '</span></div>';
+      };
+      html += '<section class="card"><h2>' + t('recentSymptoms') + '</h2><div class="stack">' + recent.map(function (g) {
+        if (g.items.length === 1) return symRow(g.items[0]);
+        var open = !!openSymGroups['today:' + g.key];
+        return symGroupHead(g, open, 'today:') + (open ? '<div class="sym-subs">' + g.items.map(function (s) { return symRow(s, true); }).join('') + '</div>' : '');
       }).join('') + '</div></section>';
     }
 
@@ -2028,7 +2046,7 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
     return html + '<div id="med-list">' + medListHtml() + '</div>';
   };
   // Vyhľadávanie liekov podľa názvu: nezáleží na veľkosti písmen ani na diakritike.
-  var medQ = '';
+  var medQ = '', openMeds = {};
   function medListHtml() {
     var tod = today(), now = nowTime(), q = normText(medQ).trim();
     var list = state.meds.filter(function (m) { return !q || normText(m.name).indexOf(q) >= 0; });
@@ -2053,7 +2071,12 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
           (adh.percent === null ? t('adherenceNone') : '<strong>' + adh.percent + ' %</strong> · ' + t('adherenceDetail', { taken: adh.taken, skipped: adh.skipped, missed: adh.missed })) + '</div>';
       }
       var thumb = m.photo ? '<button type="button" class="med-thumb" data-act="med-photo" data-id="' + esc(m.id) + '" aria-label="' + esc(t('fMedPhoto')) + '"><img src="' + esc(m.photo) + '" alt=""></button>' : '';
-      return '<section class="card" id="med-' + esc(m.id) + '"><div class="row"><div class="med-head">' + thumb + '<div><h3>' + esc(m.name) + '</h3><div class="muted">' + esc(m.dose || t('noDose')) + '</div></div></div>' + badge + '</div>' +
+      // Rozbaľovacia karta ako pri lekároch: zatvorená ukáže názov, dávku, stav (a dochádzajúcu zásobu).
+      var open = !!openMeds[m.id];
+      var head = '<div class="row link fold' + (open ? ' open' : '') + '" data-act="toggle-med" data-id="' + esc(m.id) + '" role="button" tabindex="0" aria-expanded="' + open + '"><div class="med-head">' + thumb + '<div class="info"><h3>' + esc(m.name) + '</h3><div class="muted">' + esc(m.dose || t('noDose')) + '</div></div></div>' +
+        '<span class="go">' + (!open && HC.lowStock(m) ? '<span class="badge warn">' + esc(t('lowStockBadge')) + '</span>' : '') + badge + icon('chevron') + '</span></div>';
+      if (!open) return '<section class="card" id="med-' + esc(m.id) + '" data-ctx="med">' + head + '</section>';
+      return '<section class="card" id="med-' + esc(m.id) + '" data-ctx="med">' + head +
         '<div class="muted" style="margin-top:8px">' + (prn ? '' : t('timeLabel') + ' ') + esc(medScheduleText(m)) + '</div>' +
         '<div class="muted">' + t('fromLabel') + ' ' + (m.startDate ? fmtDate(m.startDate) : t('notSpecified')) + (m.endDate ? ' · ' + t('toLabel') + ' ' + fmtDate(m.endDate) : ' · ' + t('noEnd')) + '</div>' +
         stock + usage +
@@ -2099,20 +2122,56 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
     }
 
     html += '<div class="section-head"><h2>' + t('symptomsLog') + '</h2>' + roundAdd('add-symptom', t('logSymptom')) + '</div>';
-    var list = sortBy(state.symptoms, 'date', true);
-    if (!list.length) html += '<div class="empty">' + t('symptomsEmpty') + '</div>';
-    html += list.map(function (s) {
-      var cls = s.severity >= 8 ? 'danger' : s.severity >= 5 ? 'warn' : 'ok';
-      var meds = HC.medsBeforeSymptom(state, s, 3);
-      var med = s.medId ? findBy(state.meds, s.medId) : null;
-      return '<section class="card" id="sym-' + esc(s.id) + '"><div class="row"><div><strong>' + esc(s.name) + '</strong><div class="muted">' + fmtDate(s.date) + (s.time ? ' · ' + esc(s.time) : '') + (s.duration ? ' · ' + t('lastsLabel') + ' ' + esc(s.duration) : '') + '</div></div><span class="badge ' + cls + '">' + s.severity + '/10</span></div>' +
-        (med ? '<div class="badge warn" style="margin-top:6px">' + esc(t('sideEffectOf', { name: med.name })) + '</div>' : '') +
-        (meds.length ? '<div class="muted" style="margin-top:6px">' + t('medsLast3') + ' ' + meds.map(esc).join(', ') + '</div>' : '') +
-        (s.notes ? '<p style="margin-top:6px">' + esc(s.notes) + '</p>' : '') +
-        '<div class="form-actions" style="margin-top:8px"><button class="btn small" data-act="edit-symptom" data-id="' + esc(s.id) + '">' + t('edit') + '</button><button class="btn small danger" data-act="del-symptom" data-id="' + esc(s.id) + '">' + t('remove') + '</button></div></section>';
+    var groups = symptomGroups();
+    if (!groups.length) html += '<div class="empty">' + t('symptomsEmpty') + '</div>';
+    html += groups.map(function (g) {
+      if (g.items.length === 1) return '<section class="card" id="sym-' + esc(g.items[0].id) + '">' + symptomBody(g.items[0], false) + '</section>';
+      var open = !!openSymGroups['sym:' + g.key];
+      return '<section class="card">' + symGroupHead(g, open, 'sym:') +
+        (open ? g.items.map(function (s) { return '<div class="sym-entry" id="sym-' + esc(s.id) + '">' + symptomBody(s, true) + '</div>'; }).join('') : '') + '</section>';
     }).join('');
     return html;
   };
+  // Rovnaké príznaky (názov bez ohľadu na veľkosť písmen a diakritiku) v jednej skupine, od najnovšieho.
+  var openSymGroups = {};
+  function symKey(name) { return normText(name).trim().replace(/\s+/g, ' '); }
+  function symStamp(x) { return (x.date || '') + ' ' + (x.time || ''); }
+  function symptomGroups() {
+    var map = {}, out = [];
+    state.symptoms.map(function (x, i) { return { x: x, i: i }; }).sort(function (a, b) {
+      var ka = symStamp(a.x), kb = symStamp(b.x);
+      return ka < kb ? 1 : ka > kb ? -1 : b.i - a.i;
+    }).forEach(function (o) {
+      var k = symKey(o.x.name);
+      if (!map[k]) { map[k] = { key: k, items: [] }; out.push(map[k]); }
+      map[k].items.push(o.x);
+    });
+    // Názov skupiny: najčastejší zápis (pri zhode najnovší).
+    out.forEach(function (g) {
+      var cnt = {}, best = null;
+      g.items.forEach(function (x) { cnt[x.name] = (cnt[x.name] || 0) + 1; if (best === null || cnt[x.name] > cnt[best]) best = x.name; });
+      g.name = best;
+    });
+    return out;
+  }
+  function symGroupHead(g, open, pre) {
+    var s = g.items[0];
+    return '<div class="row link fold' + (open ? ' open' : '') + '" data-act="toggle-symgroup" data-id="' + esc(pre + g.key) + '" role="button" tabindex="0" aria-expanded="' + open + '">' +
+      '<div class="info"><strong>' + esc(g.name) + ' <span class="badge">' + g.items.length + '×</span></strong><div class="muted">' + esc(t('symGroupLast', { date: fmtDate(s.date) + (s.time ? ' ' + s.time : '') })) + '</div></div>' +
+      '<span class="go"><span class="badge">' + s.severity + '/10</span>' + icon('chevron') + '</span></div>';
+  }
+  // Príznak sa pred presunom naň rozbalí v skupine.
+  function openSymFor(id) { var x = findBy(state.symptoms, id); if (x) openSymGroups['sym:' + symKey(x.name)] = true; }
+  function symptomBody(s, sub) {
+      var cls = s.severity >= 8 ? 'danger' : s.severity >= 5 ? 'warn' : 'ok';
+      var meds = HC.medsBeforeSymptom(state, s, 3);
+      var med = s.medId ? findBy(state.meds, s.medId) : null;
+      return '<div class="row"><div>' + (sub ? '' : '<strong>' + esc(s.name) + '</strong>') + '<div class="muted">' + fmtDate(s.date) + (s.time ? ' · ' + esc(s.time) : '') + (s.duration ? ' · ' + t('lastsLabel') + ' ' + esc(s.duration) : '') + '</div></div><span class="badge ' + cls + '">' + s.severity + '/10</span></div>' +
+        (med ? '<div class="badge warn" style="margin-top:6px">' + esc(t('sideEffectOf', { name: med.name })) + '</div>' : '') +
+        (meds.length ? '<div class="muted" style="margin-top:6px">' + t('medsLast3') + ' ' + meds.map(esc).join(', ') + '</div>' : '') +
+        (s.notes ? '<p style="margin-top:6px">' + esc(s.notes) + '</p>' : '') +
+        '<div class="form-actions" style="margin-top:8px"><button class="btn small" data-act="edit-symptom" data-id="' + esc(s.id) + '">' + t('edit') + '</button><button class="btn small danger" data-act="del-symptom" data-id="' + esc(s.id) + '">' + t('remove') + '</button></div>';
+  }
 
   // Merania: krvný tlak, tep, hmotnosť, glykémia, teplota a výsledky vyšetrení s trendom
   // Merania s rovnakým dátumom a časom sa v grafe zobrazia ako jeden bod s priemernou hodnotou.
@@ -2403,14 +2462,12 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
       '<button class="btn small danger" data-act="del-' + kind + '" data-id="' + esc(id) + '">' + t('remove') + '</button>';
   }
   function visitCard(v, planned) {
-    var open = planned || !!openVisits[v.id];
+    var open = !!openVisits[v.id];
     var info = '<div class="info"><strong>' + esc(v.doctor || v.specialty) + '</strong>' + (v.specialty && v.doctor ? ' <span class="muted">(' + esc(v.specialty) + ')</span>' : '') +
       '<div class="muted">' + fmtDate(v.date) + (v.time ? ' · ' + esc(v.time) : '') + (!open && (v.diagnosis || v.reason) ? ' · ' + esc(v.diagnosis || v.reason) : '') + '</div></div>';
-    var head = planned
-      ? '<div class="row">' + info + '</div>' + visitRemLine(v)
-      : '<div class="row link fold' + (open ? ' open' : '') + '" data-act="toggle-visit" data-id="' + esc(v.id) + '" role="button" tabindex="0" aria-expanded="' + open + '">' +
+    var head = '<div class="row link fold' + (open ? ' open' : '') + '" data-act="toggle-visit" data-id="' + esc(v.id) + '" role="button" tabindex="0" aria-expanded="' + open + '">' +
         info + '<span class="go">' + icon('chevron') + '</span></div>';
-    var body = !open ? '' :
+    var body = !open ? '' : (planned ? visitRemLine(v) : '') +
       (v.reason ? '<p style="margin-top:6px"><strong>' + t('reasonLabel') + '</strong> ' + esc(v.reason) + '</p>' : '') +
       (v.diagnosis ? '<p><strong>' + t('diagnosisLabel') + '</strong> ' + esc(v.diagnosis) + '</p>' : '') +
       (v.prescriptions ? '<p><strong>' + t('prescribedLabel') + '</strong> ' + esc(v.prescriptions) + '</p>' : '') +
@@ -2422,7 +2479,7 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
         '<button class="btn small" data-act="visit-questions" data-id="' + esc(v.id) + '">' + t('docTabQuestions') + ' (' + state.questions.filter(function (q) { return q.visitId === v.id; }).length + ')</button>' +
         '<button class="btn small" data-act="visit-atts" data-id="' + esc(v.id) + '">' + icon('clip') + t('attTitle') + ' (' + visitAtts(v).length + ')</button>' +
         editDelBtns('visit', v.id) + '</div>';
-    return '<section class="card" id="visit-' + esc(v.id) + '">' + head + body + '</section>';
+    return '<section class="card" id="visit-' + esc(v.id) + '" data-ctx="visit">' + head + body + '</section>';
   }
   function docVisits() {
     var td = today();
@@ -2564,7 +2621,7 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
           '<button class="btn small" data-act="doctor-atts" data-id="' + esc(c.id) + '">' + icon('clip') + esc(t('attTitle')) + ' (' + contactAtts(c).length + ')</button>' +
           '<button class="btn small" data-act="doctor-history" data-id="' + esc(c.id) + '">' + icon('timer') + ' ' + esc(t('histBtn')) + '</button>' +
           editDelBtns('contact', c.id) + '</div>';
-      return '<section class="card" id="contact-' + esc(c.id) + '">' + head + body + '</section>';
+      return '<section class="card" id="contact-' + esc(c.id) + '" data-ctx="contact">' + head + body + '</section>';
     }).join('');
   }
   function docAtts() {
@@ -4658,9 +4715,9 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
   function goSearch(kind, id) {
     dlg.close();
     switch (kind) {
-      case 'med': setView('meds'); flashEl('med-' + id); break;
+      case 'med': openMeds[id] = true; setView('meds'); flashEl('med-' + id); break;
       case 'problem': setView('symptoms'); flashEl('prob-' + id); break;
-      case 'symptom': setView('symptoms'); flashEl('sym-' + id); break;
+      case 'symptom': openSymFor(id); setView('symptoms'); flashEl('sym-' + id); break;
       case 'visit': handleAct('open-visit', id); break;
       case 'contact': docTab = 'doctors'; setPref('docTab', docTab); resetDocDates(); openContacts[id] = true; setView('doctor'); flashEl('contact-' + id); break;
       case 'question': docTab = 'questions'; setPref('docTab', docTab); resetDocDates(); qFilter = ''; qDoc = ''; setView('doctor'); break;
@@ -4879,6 +4936,87 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
     var el = e.target.closest('[data-act]');
     if (el) handleAct(el.dataset.act, el.dataset.id, el);
   });
+
+  // ---------- Kontextové menu: dlhé podržanie (alebo pravé tlačidlo) na lieku, lekárovi či návšteve ----------
+  var ctxdlg = document.getElementById('ctxdlg');
+  function ctxItems(kind, id) {
+    var it = [], x;
+    var A = function (act, label, ico, extra) { it.push(Object.assign({ act: act, label: label, ico: ico }, extra || {})); };
+    if (kind === 'med' && (x = findBy(state.meds, id))) {
+      A('toggle-med', openMeds[id] ? t('ctxClose') : t('ctxOpen'), 'chevron');
+      if (HC.isPrn(x) && HC.medActiveOn(x, today())) A('prn-take', t('prnTakeNow'), 'check');
+      A('med-history', t('histBtn'), 'timer');
+      A('edit-med', t('edit'), 'edit');
+      A('del-med', t('remove'), 'trash', { danger: true });
+    } else if (kind === 'contact' && (x = findBy(state.contacts, id))) {
+      A('toggle-contact', openContacts[id] ? t('ctxClose') : t('ctxOpen'), 'chevron');
+      if (x.phone) A('', t('callBtn'), 'phone', { href: HC.telHref(x.phone) });
+      A('ctx-new-visit', t('ctxNewVisit'), 'plus');
+      A('doctor-visits', t('docTabVisits'), 'medical');
+      A('doctor-atts', t('attTitle'), 'clip');
+      A('doctor-history', t('histBtn'), 'timer');
+      A('edit-contact', t('edit'), 'edit');
+      A('del-contact', t('remove'), 'trash', { danger: true });
+    } else if (kind === 'visit' && (x = findBy(state.visits, id))) {
+      A('toggle-visit', openVisits[id] ? t('ctxClose') : t('ctxOpen'), 'chevron');
+      if (x.date >= today()) A('prep-visit', t('prepVisit'), 'check');
+      A('visit-questions', t('docTabQuestions'), 'more');
+      A('visit-atts', t('attTitle'), 'clip');
+      A('edit-visit', t('edit'), 'edit');
+      A('del-visit', t('remove'), 'trash', { danger: true });
+    }
+    return { x: x, items: it };
+  }
+  function openCtxMenu(card) {
+    var kind = card.dataset.ctx, id = card.id.slice(card.id.indexOf('-') + 1);
+    var r = ctxItems(kind, id);
+    if (!r.x) return;
+    var title = kind === 'visit' ? visitLabel(r.x) : r.x.name;
+    ctxdlg.querySelector('.ctx-title').textContent = title;
+    ctxdlg.querySelector('.ctx-items').innerHTML = r.items.map(function (o) {
+      var cls = 'ctx-item' + (o.danger ? ' danger' : '');
+      var ic = ICON_PATHS[o.ico] ? icon(o.ico) : '';
+      return o.href
+        ? '<a class="' + cls + '" href="' + esc(o.href) + '" data-ctx-close="1">' + ic + esc(o.label) + '</a>'
+        : '<button type="button" class="' + cls + '" data-act="' + esc(o.act) + '" data-id="' + esc(id) + '">' + ic + esc(o.label) + '</button>';
+    }).join('') + '<button type="button" class="ctx-item cancel" data-ctx-close="1">' + esc(t('cancel')) + '</button>';
+    if (navigator.vibrate) { try { navigator.vibrate(15); } catch (e) { /* bez vibrácie */ } }
+    ctxdlg.showModal();
+  }
+  ctxdlg.addEventListener('click', function (e) {
+    if (e.target === ctxdlg) { ctxdlg.close(); return; } // klik mimo menu
+    var close = e.target.closest('[data-ctx-close]');
+    if (close) { ctxdlg.close(); return; }
+    var b = e.target.closest('[data-act]');
+    if (!b) return;
+    ctxdlg.close();
+    handleAct(b.dataset.act, b.dataset.id, b);
+  });
+  (function () {
+    var timer = null, sx = 0, sy = 0, fired = 0;
+    var vw = document.getElementById('view');
+    function cancel() { clearTimeout(timer); timer = null; }
+    vw.addEventListener('pointerdown', function (e) {
+      if (e.pointerType === 'mouse' && e.button !== 0) return;
+      var card = e.target.closest('[data-ctx]');
+      if (!card || e.target.closest('input, select, textarea, a[href]')) return;
+      sx = e.clientX; sy = e.clientY; cancel();
+      timer = setTimeout(function () { timer = null; fired = Date.now(); openCtxMenu(card); }, 550);
+    });
+    vw.addEventListener('pointermove', function (e) { if (timer && (Math.abs(e.clientX - sx) > 10 || Math.abs(e.clientY - sy) > 10)) cancel(); });
+    ['pointerup', 'pointercancel', 'pointerleave'].forEach(function (ev) { vw.addEventListener(ev, cancel); });
+    window.addEventListener('scroll', cancel, true);
+    // Po otvorení menu dlhým podržaním sa nasledujúci klik (pustenie prsta) ignoruje.
+    vw.addEventListener('click', function (e) { if (Date.now() - fired < 800) { e.stopPropagation(); e.preventDefault(); } }, true);
+    // Systémové kontextové menu (dlhé podržanie v Androide, pravé tlačidlo myši).
+    vw.addEventListener('contextmenu', function (e) {
+      var card = e.target.closest('[data-ctx]');
+      if (!card || e.target.closest('input, select, textarea')) return;
+      e.preventDefault();
+      if (ctxdlg.open || Date.now() - fired < 800) return;
+      cancel(); fired = Date.now(); openCtxMenu(card);
+    });
+  })();
   // Stav dávky: 'taken', 'skipped' alebo null. Zásoby: užitie odpočíta kus, zrušenie ho vráti.
   // Zmení stav dávky v stave st (aktívny profil alebo iný profil pri akcii z notifikácie).
   function doseOn(st, date, key, next) {
@@ -4953,8 +5091,9 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
         }); break;
       case 'add-symptom': forms.symptom(null); break;
       case 'add-symptom-like': forms.symptom(null, symName); break;
-      case 'goto-symptom': setView('symptoms'); flashEl('sym-' + id); break;
-      case 'goto-med': setView('meds'); flashEl('med-' + id); break;
+      case 'goto-symptom': openSymFor(id); setView('symptoms'); flashEl('sym-' + id); break;
+      case 'toggle-symgroup': openSymGroups[id] = !openSymGroups[id]; render(); break;
+      case 'goto-med': openMeds[id] = true; setView('meds'); flashEl('med-' + id); break;
       case 'edit-symptom': forms.symptom(findBy(state.symptoms, id)); break;
       case 'del-symptom':
         confirmDelete(t('confirmDeleteSymptom')).then(function (ok) { if (ok) commit(function () { state.symptoms = removeBy(state.symptoms, id); }); }); break;
@@ -5038,6 +5177,8 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
       case 'doctor-atts':
         docTab = 'att'; setPref('docTab', docTab); resetDocDates(); attFilter = ''; attDoc = id; setView('doctor'); window.scrollTo(0, 0); break;
       case 'toggle-visit': openVisits[id] = !openVisits[id]; render(); break;
+      case 'ctx-new-visit': forms.visit(null, { date: today(), contactId: id }); break;
+      case 'toggle-med': openMeds[id] = !openMeds[id]; render(); break;
       case 'toggle-contact': openContacts[id] = !openContacts[id]; render(); break;
       case 'toggle-answered': showAnswered = !showAnswered; render(); break;
       case 'show-older': showAllPast = true; render(); break;
@@ -5045,9 +5186,9 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
       case 'open-visit':
         docTab = 'visits'; setPref('docTab', 'visits'); resetDocDates(); vFilter = '';
         v = findBy(state.visits, id);
-        if (v && v.date < today()) {
+        if (v) {
           openVisits[id] = true;
-          if (pastVisits().indexOf(v) >= PAST_LIMIT) showAllPast = true;
+          if (v.date < today() && pastVisits().indexOf(v) >= PAST_LIMIT) showAllPast = true;
         }
         setView('doctor');
         var card = document.getElementById('visit-' + id);
@@ -5481,6 +5622,7 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
     if (!AppP) return;
     AppP.addListener('backButton', function () {
       if (cdlg.open) { cdlg.close(); return; }
+      if (ctxdlg.open) { ctxdlg.close(); return; }
       if (dlg.open) { if (!mustUnlock) leaveForm(); return; }
       if (view === 'report') { handleAct('report-back'); return; }
       if (view === 'activity') { handleAct('log-back'); return; }

@@ -1048,7 +1048,7 @@
       needle.style.transform = 'rotate(' + b + 'deg)';
       if (hint && !hint.textContent) hint.textContent = t('compassNone');
     }
-    if (d <= Math.max(8, n.pos.acc)) $('nv-sub').textContent = t('navArrived', { acc: fmtDist(n.pos.acc) });
+    if (d <= arriveR(n.pos.acc)) $('nv-sub').textContent = t('navArrived', { acc: fmtDist(n.pos.acc) });
   }
   function stopNavigate() {
     if (!navState) return;
@@ -1313,6 +1313,7 @@
       else if (a === 'out') zoomMap(0.5);
       else if (mapNav && (a === 'fit' || a === 'me')) { mapNav.follow = true; if (mapGps == null) { startMapGps(false); var mb = wrap.querySelector('[data-map="me"]'); if (mb) mb.classList.add('on'); } fitNav(); drawMap(); updateNavBar(); }
       else if (a === 'nav-end') stopMapNav();
+      else if (a === 'nav-route') toggleNavRoute();
       else if (a === 'nav-compass') { if (mapNav) openCompass(mapNav.f); }
       else if (a === 'fit') { fitMap(); drawMap(); }
       else if (a === 'me') { if (mapGps != null) { stopMapGps(); b.classList.remove('on'); drawMap(); } else { startMapGps(false); b.classList.add('on'); } }
@@ -1355,8 +1356,8 @@
       here = { lat: c.latitude, lon: c.longitude, acc: c.accuracy, at: Date.now(), hdg: c.heading != null && isFinite(c.heading) && c.speed > 0.7 ? c.heading : null };
       if (mapNav) {
         first = false;
-        if (mapNav.follow && mapV) fitNav();
         updateNavBar();
+        if (mapNav.follow && mapV) fitNav();
       } else if (first && mapV) {
         first = false;
         var pp = UT.project(here.lat, here.lon);
@@ -1378,15 +1379,18 @@
     mapHeading = null;
   }
   // ---------- Navigácia na mape ----------
-  function startMapNav(f) {
+  // route (voliteľne): { pts, to, name } – navigovať po trase až po miesto to (m od jej začiatku).
+  function startMapNav(f, route) {
     closeDialog();
-    mapNav = { f: f, follow: true };
+    mapNav = { f: f, follow: true, arrived: false, offer: route || null, offerTried: !!route, route: null };
+    if (route) mapNav.route = makeRoute(route);
     mapSel = null;
+    primeArrivalAudio();
     if (!geoOk) toast(t('gpsUnavailable'));
     if (view === 'map') renderMap(); else setView('map');
     if (mapGps == null && geoOk) startMapGps(false);
     var b = main.querySelector('[data-map="me"]'); if (b) b.classList.add('on');
-    fitNav(); drawMap(); updateNavBar();
+    updateNavBar(); fitNav(); drawMap();
   }
   function stopMapNav() {
     mapNav = null;
@@ -1398,9 +1402,18 @@
   // Pohľad tak, aby bol vidno mňa aj cieľ (bez polohy len cieľ zblízka).
   function fitNav() {
     if (!mapNav || !mapCanvas) return;
-    var f = mapNav.f, fresh = here && Date.now() - here.at < 120000;
-    if (!fresh) { var p = UT.project(f.lat, f.lon); mapV = { cx: p.x, cy: p.y, world: 256 * Math.pow(2, 16) }; return; }
-    var b = UT.bounds([here, f]);
+    var f = mapNav.f, r = mapNav.route, fresh = here && Date.now() - here.at < 120000;
+    var b;
+    if (r) {
+      // po trase: ja a najbližších ~800 m trasy (cieľ, keď je bližšie); bez polohy celá trasa k cieľu
+      var from = fresh && r.along != null ? r.along : r.from;
+      var ahead = Math.min(Math.abs(r.to - from), 800);
+      var part = UT.routePart(r.pts, r.cum, from, from + (r.to >= from ? ahead : -ahead));
+      if (fresh) part.push(here);
+      if (!fresh || Math.abs(r.to - from) <= 800) part.push(f);
+      b = UT.bounds(part);
+    } else if (!fresh) { var p = UT.project(f.lat, f.lon); mapV = { cx: p.x, cy: p.y, world: 256 * Math.pow(2, 16) }; return; }
+    else b = UT.bounds([here, f]);
     // tesne pri cieli nepribližovať viac ako na ~ulicu
     var pad = 0.0004;
     fitTo({ minLat: b.minLat - pad, maxLat: b.maxLat + pad, minLon: b.minLon - pad, maxLon: b.maxLon + pad });
@@ -1413,7 +1426,7 @@
     return '<div class="map-nav" id="map-nav" style="--cc:' + esc(f.color) + '">' +
       '<svg class="nav-arrow" id="mn-arrow" viewBox="0 0 24 24" aria-hidden="true">' + ICON_PATHS.arrow + '</svg>' +
       '<div class="nav-info"><span class="nav-t">' + esc(f.label) + '</span><b id="mn-dist">…</b><span id="mn-sub">' + esc(geoOk ? t('gpsSearching') : t('gpsUnavailable')) + '</span></div>' +
-      '<div class="nav-acts"><button type="button" class="btn small" data-map="nav-compass">' + icon('nav') + ' ' + esc(t('navCompass')) + '</button>' +
+      '<div class="nav-acts">' + routeBtnHtml() + '<button type="button" class="btn small" data-map="nav-compass">' + icon('nav') + ' ' + esc(t('navCompass')) + '</button>' +
       '<button type="button" class="btn small" data-map="nav-end">' + icon('close') + ' ' + esc(t('navEnd')) + '</button></div></div>';
   }
   function updateNavBar() {
@@ -1421,17 +1434,155 @@
     if (!n || !dEl) return;
     var fresh = here && Date.now() - here.at < 120000;
     if (!fresh) return;
-    var d = UT.distance(here, n.f), b = UT.bearing(here, n.f), hd = headingNow();
+    navOfferCheck();
+    var r = n.route, aim = n.f, sub = null, direct = UT.distance(here, n.f), d = direct;
+    if (r) {
+      // najprv hľadať pri doterajšom mieste na trase (trasa sa môže krížiť), inak na celej
+      var nr = r.along != null ? UT.routeNearest(r.pts, r.cum, here, r.along - 300, r.along + 300) : null;
+      if (!nr || nr.d > 80) nr = UT.routeNearest(r.pts, r.cum, here);
+      r.along = nr.along; r.nr = nr;
+      var rest = Math.abs(r.to - nr.along), dEnd = UT.distance(UT.routeAt(r.pts, r.cum, r.to), n.f);
+      var offLim = Math.max(30, Math.min(60, here.acc * 1.5));
+      if (!r.off && nr.d > offLim) {
+        r.off = true; toast(t('routeOffToast'));
+        try { if (navigator.vibrate) navigator.vibrate([150, 100, 150]); } catch (e) { /* bez vibrácie */ }
+      } else if (r.off && nr.d < offLim * 0.6) r.off = false;
+      d = nr.d + rest + dEnd;
+      // šípka: mimo trasy k nej, inak na miesto trasy asi 30 m vpred, na konci k cieľu
+      if (r.off) aim = nr;
+      else if (rest > 15) aim = UT.routeAt(r.pts, r.cum, nr.along + (r.to > nr.along ? 1 : -1) * Math.min(rest, 30));
+      if (r.off) sub = t('routeOffSub', { d: fmtDist(nr.d) });
+    }
+    var b = UT.bearing(here, aim), hd = headingNow();
     dEl.textContent = fmtDist(d);
-    $('mn-sub').textContent = d <= Math.max(8, here.acc) ? t('navArrived', { acc: fmtDist(here.acc) })
-      : t('navSub', { dir: t('dir' + UT.compassIndex(b)), deg: Math.round(b), acc: fmtDist(here.acc) });
+    var ar = arriveR(here.acc), at = direct <= ar;
+    // príchod ohlásiť raz; znova až keď sa človek vzdiali (3× polomer, aspoň 40 m)
+    if (at && !n.arrived) { n.arrived = true; announceArrival(); }
+    else if (!at && n.arrived && direct > Math.max(40, 3 * ar)) n.arrived = false;
+    $('map-nav').classList.toggle('arrived', at);
+    $('map-nav').classList.toggle('off-route', !!(r && r.off) && !at);
+    $('mn-sub').textContent = at ? t('navArrived', { acc: fmtDist(here.acc) })
+      : sub || t(r ? 'routeSub' : 'navSub', { dir: t('dir' + UT.compassIndex(b)), deg: Math.round(b), acc: fmtDist(here.acc) });
     // šípka: so známym smerom telefónu/pohybu ukazuje, kam sa otočiť; inak smer od severu (sever = hore, ako mapa)
     $('mn-arrow').style.transform = 'rotate(' + Math.round(hd != null ? b - hd : b) + 'deg)';
   }
+  // ---------- Navigácia po trase ----------
+  function makeRoute(o) {
+    var cum = UT.routeCum(o.pts), last = cum[cum.length - 1];
+    var to = Math.max(0, Math.min(last, o.to));
+    return { pts: o.pts, cum: cum, to: to, from: o.from != null ? o.from : (to > last / 2 ? 0 : last), name: o.name || '', along: null, nr: null, off: false };
+  }
+  // Pri navigácii k cieľu raz (pri prvej polohe) pohľadá uloženú trasu, ktorá k nemu vedie, a ponúkne ju.
+  function navOfferCheck() {
+    var n = mapNav;
+    if (!n || n.offerTried) return;
+    n.offerTried = true;
+    var c = UT.routeFor(tracks, here, n.f, 60);
+    if (!c) return;
+    var tr = tracks.filter(function (x) { return x.id === c.id; })[0];
+    if (!tr) return;
+    n.offer = { pts: tr.pts, to: c.to, from: c.from, name: trackName(tr) };
+    toast(t('routeFound', { name: n.offer.name, d: fmtDist(c.total) }));
+    syncRouteBtn();
+  }
+  function routeBtnHtml() {
+    var n = mapNav;
+    return '<button type="button" class="btn small" id="mn-route" data-map="nav-route"' + (n && n.offer ? '' : ' hidden') + '>' +
+      (n && n.route ? icon('nav') + ' ' + esc(t('navDirect')) : icon('route') + ' ' + esc(t('navByRoute'))) + '</button>';
+  }
+  function syncRouteBtn() {
+    var el = $('mn-route');
+    if (el) el.outerHTML = routeBtnHtml();
+  }
+  function toggleNavRoute() {
+    var n = mapNav;
+    if (!n || !n.offer) return;
+    n.route = n.route ? null : makeRoute(n.offer);
+    n.follow = true;
+    syncRouteBtn();
+    var bar = $('map-nav'); if (bar) bar.classList.remove('off-route');
+    updateNavBar(); fitNav(); drawMap();
+  }
+  // Výber smeru pri navigácii po uloženej trase.
+  function openTrackNav(id) {
+    var tr = tracks.filter(function (x) { return x.id === id; })[0];
+    if (!tr || tr.pts.length < 2) return;
+    var len = UT.trackStats(tr).dist;
+    openDialog(t('navRoute'), '<p class="muted">' + esc(trackName(tr) + ' · ' + fmtDist(len)) + '</p><div class="menu-list">' +
+      menuBtn('track-nav-end', id, 'route', t('routeToEnd')) +
+      menuBtn('track-nav-start', id, 'route', t('routeToStart')) + '</div>', { kind: 'menu' });
+  }
+  function startTrackNav(id, toEnd) {
+    var tr = tracks.filter(function (x) { return x.id === id; })[0];
+    if (!tr || tr.pts.length < 2) return;
+    var p = toEnd ? tr.pts[tr.pts.length - 1] : tr.pts[0], name = trackName(tr);
+    startMapNav({ lat: p[0], lon: p[1], label: t(toEnd ? 'routeEndLabel' : 'routeStartLabel', { name: name }), color: toEnd ? '#c8463a' : '#1e9e4a', title: t('navRoute') },
+      { pts: tr.pts, to: toEnd ? Infinity : 0, name: name });
+  }
+  // Cesta späť po práve nahrávanej trase (kópia bodov z tejto chvíle, aby sa cesta späť do nej nemiešala).
+  function navBackRoute() {
+    if (!rec || rec.pts.length < 2) return;
+    var pts = rec.pts.map(function (q) { return [q[0], q[1]]; });
+    startMapNav({ lat: pts[0][0], lon: pts[0][1], label: t('trkStartPoint'), color: '#1e9e4a', title: t('backRoute') },
+      { pts: pts, to: 0, name: t('trkRecording') });
+  }
+  // Polomer „som v cieli“: podľa presnosti GPS, ale nie menej ako 8 m a nie viac ako 30 m.
+  function arriveR(acc) { return Math.max(8, Math.min(30, acc || 0)); }
+  function arriveOn() { return getPref('arriveAlert') !== false; }
+  // Ohlásenie príchodu: vibrácia a krátky tón (Web Audio, nič sa nesťahuje); zvuk sa dá vypnúť v Nastaveniach.
+  var arriveAc = null;
+  function announceArrival() {
+    toast(t('navArrivedToast', { name: mapNav ? mapNav.f.label : '' }));
+    try { if (navigator.vibrate) navigator.vibrate([300, 150, 300, 150, 500]); } catch (e) { /* bez vibrácie */ }
+    if (!arriveOn()) return;
+    try {
+      var AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return;
+      if (!arriveAc) arriveAc = new AC();
+      var ac = arriveAc, t0 = ac.currentTime + 0.05;
+      if (ac.state === 'suspended' && ac.resume) ac.resume();
+      [659.25, 783.99, 1046.5].forEach(function (hz, i) {
+        var o = ac.createOscillator(), g = ac.createGain(), s0 = t0 + i * 0.22;
+        o.type = 'sine'; o.frequency.value = hz;
+        g.gain.setValueAtTime(0.0001, s0);
+        g.gain.exponentialRampToValueAtTime(0.5, s0 + 0.02);
+        g.gain.exponentialRampToValueAtTime(0.0001, s0 + (i === 2 ? 0.7 : 0.2));
+        o.connect(g); g.connect(ac.destination);
+        o.start(s0); o.stop(s0 + 0.75);
+      });
+    } catch (e) { /* bez zvuku */ }
+  }
+  // Prehliadač pustí zvuk až po dotyku: pri štarte navigácie (z kliknutia) audio pripraviť.
+  function primeArrivalAudio() {
+    if (!arriveOn()) return;
+    try {
+      var AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return;
+      if (!arriveAc) arriveAc = new AC();
+      if (arriveAc.state === 'suspended' && arriveAc.resume) arriveAc.resume();
+    } catch (e) { /* bez zvuku */ }
+  }
   function drawNavTarget(ctx) {
     if (!mapNav) return;
-    var f = mapNav.f, tp = toScreen(f.lat, f.lon);
-    if (here && Date.now() - here.at < 120000) {
+    var f = mapNav.f, tp = toScreen(f.lat, f.lon), r = mapNav.route;
+    var fresh = here && Date.now() - here.at < 120000;
+    if (r) {
+      // zostávajúca časť trasy: hrubá čiara vo farbe cieľa s bielym lemom
+      var part = UT.routePart(r.pts, r.cum, fresh && r.along != null ? r.along : r.from, r.to).map(function (q) { return toScreen(q.lat, q.lon); });
+      ctx.save(); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+      [['#ffffff', 10, 0.85], [f.color, 6, 1]].forEach(function (st) {
+        ctx.strokeStyle = st[0]; ctx.lineWidth = st[1]; ctx.globalAlpha = st[2];
+        ctx.beginPath(); part.forEach(function (q, i) { if (i) ctx.lineTo(q.x, q.y); else ctx.moveTo(q.x, q.y); }); ctx.stroke();
+      });
+      // prerušované spojky: ja → trasa (mimo nej) a koniec trasy → cieľ
+      var links = [];
+      if (fresh && r.nr && r.nr.d > 3) links.push([toScreen(here.lat, here.lon), toScreen(r.nr.lat, r.nr.lon)]);
+      var e = part[part.length - 1];
+      if (Math.abs(e.x - tp.x) + Math.abs(e.y - tp.y) > 3) links.push([e, tp]);
+      ctx.setLineDash([8, 6]); ctx.strokeStyle = f.color; ctx.lineWidth = 3; ctx.globalAlpha = 1;
+      links.forEach(function (l) { ctx.beginPath(); ctx.moveTo(l[0].x, l[0].y); ctx.lineTo(l[1].x, l[1].y); ctx.stroke(); });
+      ctx.restore();
+    } else if (fresh) {
       var m = toScreen(here.lat, here.lon);
       ctx.save();
       ctx.setLineDash([10, 7]); ctx.lineCap = 'round';
@@ -1739,7 +1890,8 @@
   function openBackDialog() {
     var car = carPos(), start = rec && rec.pts.length ? rec.pts[0] : null;
     var h = '<p class="muted">' + esc(t('backInfo')) + '</p><div class="stack">';
-    if (start) h += '<button type="button" class="btn primary" data-act="back-start">' + icon('nav') + ' ' + esc(t('backToStart')) + '</button>';
+    if (start && rec.pts.length > 1) h += '<button type="button" class="btn primary" data-act="back-route">' + icon('route') + ' ' + esc(t('backRoute')) + '</button>';
+    if (start) h += '<button type="button" class="btn' + (rec.pts.length > 1 ? '' : ' primary') + '" data-act="back-start">' + icon('nav') + ' ' + esc(t('backToStart')) + '</button>';
     if (car) h += '<button type="button" class="btn' + (start ? '' : ' primary') + '" data-act="back-car">' + icon('car') + ' ' + esc(t('backToCar')) + '</button>' +
       '<p class="muted small-note">' + esc(t('carSavedAt', { when: new Date(car.at).toLocaleString(htmlLang(), { day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' }) })) + '</p>';
     h += '<button type="button" class="btn" data-act="car-set">' + icon('car') + ' ' + esc(car ? t('carMove') : t('carSet')) + '</button>';
@@ -1819,6 +1971,7 @@
       '<label class="check-row"><input type="checkbox" data-track-vis="' + esc(tr.id) + '"' + (tr.hidden ? '' : ' checked') + '> ' + esc(t('trkVisible')) + '</label>' +
       '<div class="btn-row"><button type="button" class="btn primary" data-act="track-map" data-id="' + esc(tr.id) + '">' + icon('map') + ' ' + esc(t('showOnMap')) + '</button>' +
       '<button type="button" class="btn" data-act="track-gpx" data-id="' + esc(tr.id) + '">' + icon('download') + ' GPX</button></div>' +
+      (tr.pts.length > 1 ? '<button type="button" class="btn" data-act="track-nav" data-id="' + esc(tr.id) + '">' + icon('nav') + ' ' + esc(t('navRoute')) + '</button>' : '') +
       (trackPlugin() ? '<button type="button" class="btn" data-act="track-maps" data-id="' + esc(tr.id) + '">' + icon('external') + ' ' + esc(t('openInMaps')) + '</button>'
         : extMapLink({ lat: tr.pts[0][0], lon: tr.pts[0][1] })) +
       '<button type="button" class="btn" data-act="track-edit" data-id="' + esc(tr.id) + '">' + icon('scissors') + ' ' + esc(t('trkEdit')) + '</button>' +
@@ -2789,6 +2942,7 @@
         return '<option value="' + r + '"' + (r === nearR() ? ' selected' : '') + '>' + esc(fmtDist(r)) + '</option>';
       }).join('') + '</select></label>' +
       '<p class="muted small-note">' + esc(t('nearHint')) + '</p>' +
+      '<label class="check-row"><input type="checkbox" id="s-arrive"' + (arriveOn() ? ' checked' : '') + '> ' + esc(t('arriveSetting')) + '</label>' +
       (trackPlugin() ? '<p class="muted small-note">' + esc(t('trkPowerText')) + '</p><button type="button" class="btn" data-act="power-dlg">' + esc(t('trkPowerTitle')) + '</button>' : '') +
       lockSettingsHtml() +
       '<h3 class="sec">' + esc(t('privacyTitle')) + '</h3>' +
@@ -2820,6 +2974,7 @@
     openDialog(trackName(tr), '<div class="menu-list">' +
       menuBtn('track-open', id, 'route', t('menuOpen')) +
       menuBtn('track-map', id, 'map', t('showOnMap')) +
+      (tr.pts.length > 1 ? menuBtn('track-nav', id, 'nav', t('navRoute')) : '') +
       (tr.hidden ? menuBtn('track-show', id, 'check', t('trkShowOn')) : menuBtn('track-hide', id, 'close', t('trkHide'))) +
       menuBtn('track-maps', id, 'external', t('openInMaps')) +
       menuBtn('track-gpx', id, 'download', 'GPX') +
@@ -2988,6 +3143,10 @@
     else if (a === 'rec-pause') { if (rec && rec.paused) resumeRec(); else pauseRecording(); }
     else if (a === 'back-dlg') openBackDialog();
     else if (a === 'back-start') navBack('start');
+    else if (a === 'back-route') navBackRoute();
+    else if (a === 'track-nav') openTrackNav(id);
+    else if (a === 'track-nav-end') startTrackNav(id, true);
+    else if (a === 'track-nav-start') startTrackNav(id, false);
     else if (a === 'back-car') navBack('car');
     else if (a === 'car-set') setCarHere();
     else if (a === 'car-clear') { setPref('car', null); openBackDialog(); if (view === 'map') drawMap(); }
@@ -3015,6 +3174,7 @@
     else if (el.id === 'f-month') { filt.month = Number(el.value) || 0; render(); }
     else if (el.id === 's-backupevery') setPref('backupEvery', Number(el.value));
     else if (el.id === 's-near') { setPref('nearAlert', el.checked); syncNear(); }
+    else if (el.id === 's-arrive') setPref('arriveAlert', el.checked);
     else if (el.id === 's-nearr') { setPref('nearR', Number(el.value)); syncNear(); }
     else if (el.id === 's-lockdelay') setPref('lockDelay', Number(el.value));
     else if (el.id === 's-bio') {

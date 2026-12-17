@@ -954,4 +954,8 @@ HCI18N.add('sk', {
   sortOldest: "Od najstaršieho",
   docSearchPh: "Hľadať podľa mena",
   medSearchPh: "Hľadať liek podľa názvu",
+  symGroupLast: "Naposledy {date}",
+  ctxOpen: "Zobraziť podrobnosti",
+  ctxClose: "Skryť podrobnosti",
+  ctxNewVisit: "Nová návšteva",
 });

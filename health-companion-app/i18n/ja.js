@@ -954,4 +954,8 @@ HCI18N.add('ja', {
   sortOldest: "古い順",
   docSearchPh: "名前で検索",
   medSearchPh: "薬を名前で検索",
+  symGroupLast: "最終 {date}",
+  ctxOpen: "詳細を表示",
+  ctxClose: "詳細を隠す",
+  ctxNewVisit: "新しい受診",
 });

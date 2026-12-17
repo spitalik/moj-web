@@ -954,4 +954,8 @@ HCI18N.add('zh', {
   sortOldest: "最早优先",
   docSearchPh: "按姓名搜索",
   medSearchPh: "按名称搜索药物",
+  symGroupLast: "最近 {date}",
+  ctxOpen: "显示详情",
+  ctxClose: "隐藏详情",
+  ctxNewVisit: "新就诊",
 });
