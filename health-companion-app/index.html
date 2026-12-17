@@ -639,9 +639,14 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
   // ---------- Jazyk ----------
   function detectLang() {
     var supported = I18N.languages().map(function (l) { return l.code; });
-    var nav = (navigator.language || 'sk').toLowerCase();
-    var pick = supported.filter(function (c) { return nav === c || nav.indexOf(c + '-') === 0; })[0];
-    return pick || (nav.indexOf('zh') === 0 ? 'zh' : 'sk');
+    // Jazyk telefónu (prehliadača): prvý podporovaný z preferovaných jazykov, inak angličtina.
+    var prefs = (navigator.languages && navigator.languages.length ? navigator.languages : [navigator.language || '']);
+    for (var i = 0; i < prefs.length; i++) {
+      var nav = String(prefs[i] || '').toLowerCase();
+      var pick = supported.filter(function (c) { return nav === c || nav.indexOf(c + '-') === 0; })[0];
+      if (pick) return pick;
+    }
+    return 'en';
   }
   function applyLang(code) {
     I18N.setLang(code);
@@ -2416,6 +2421,8 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
   var qFilter = '', attFilter = '';  // filter podľa návštevy ('' = všetky, '__none' = bez návštevy)
   var attDoc = '';  // filter príloh podľa lekára ('' = všetci)
   var qDoc = '';  // filter otázok podľa lekára ('' = všetci)
+  // Lekár návštevy pre filter (pri prechode z návštevy na jej otázky či prílohy).
+  function visitDocId(id) { var v = findBy(state.visits, id); return (v && visitContactId(v)) || ''; }
   function visitAtts(v) { return state.attachments.filter(function (x) { return x.visitId === v.id; }); }
   // Lekár prílohy: priamo priradený, inak lekár jej návštevy.
   function attContactId(x) {
@@ -2618,6 +2625,7 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
         '<div class="form-actions" style="margin-top:10px">' +
           (c.phone ? '<a class="btn small primary" data-act="noop" href="' + esc(HC.telHref(c.phone)) + '">' + icon('phone') + t('callBtn') + '</a>' : '') +
           '<button class="btn small" data-act="doctor-visits" data-id="' + esc(c.id) + '">' + esc(t('docTabVisits')) + ' (' + state.visits.filter(function (v) { return visitContactId(v) === c.id; }).length + ')</button>' +
+          '<button class="btn small" data-act="doctor-questions" data-id="' + esc(c.id) + '">' + esc(t('docTabQuestions')) + ' (' + state.questions.filter(function (q) { return questionContactId(q) === c.id; }).length + ')</button>' +
           '<button class="btn small" data-act="doctor-atts" data-id="' + esc(c.id) + '">' + icon('clip') + esc(t('attTitle')) + ' (' + contactAtts(c).length + ')</button>' +
           '<button class="btn small" data-act="doctor-history" data-id="' + esc(c.id) + '">' + icon('timer') + ' ' + esc(t('histBtn')) + '</button>' +
           editDelBtns('contact', c.id) + '</div>';
@@ -4953,6 +4961,7 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
       if (x.phone) A('', t('callBtn'), 'phone', { href: HC.telHref(x.phone) });
       A('ctx-new-visit', t('ctxNewVisit'), 'plus');
       A('doctor-visits', t('docTabVisits'), 'medical');
+      A('doctor-questions', t('docTabQuestions'), 'more');
       A('doctor-atts', t('attTitle'), 'clip');
       A('doctor-history', t('histBtn'), 'timer');
       A('edit-contact', t('edit'), 'edit');
@@ -5171,9 +5180,11 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
       case 'doctor-visits':
         docTab = 'visits'; setPref('docTab', docTab); resetDocDates(); vFilter = id; showAllPast = false; setView('doctor'); break;
       case 'visit-questions':
-        docTab = 'questions'; setPref('docTab', docTab); resetDocDates(); qFilter = id; qDoc = ''; setView('doctor'); break;
+        docTab = 'questions'; setPref('docTab', docTab); resetDocDates(); qFilter = id; qDoc = visitDocId(id); setView('doctor'); break;
       case 'visit-atts':
-        docTab = 'att'; setPref('docTab', docTab); resetDocDates(); attFilter = id; attDoc = ''; setView('doctor'); break;
+        docTab = 'att'; setPref('docTab', docTab); resetDocDates(); attFilter = id; attDoc = visitDocId(id); setView('doctor'); break;
+      case 'doctor-questions':
+        docTab = 'questions'; setPref('docTab', docTab); resetDocDates(); qFilter = ''; qDoc = id; setView('doctor'); window.scrollTo(0, 0); break;
       case 'doctor-atts':
         docTab = 'att'; setPref('docTab', docTab); resetDocDates(); attFilter = ''; attDoc = id; setView('doctor'); window.scrollTo(0, 0); break;
       case 'toggle-visit': openVisits[id] = !openVisits[id]; render(); break;
