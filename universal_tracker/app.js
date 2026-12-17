@@ -12,7 +12,7 @@
 
   var state = UT.emptyState();
   var view = 'list';
-  var filt = { q: '', cats: null, fav: false, sort: 'date' };
+  var filt = { q: '', cats: null, fav: false, year: 0, month: 0, sort: 'date' };
   var here = null;          // posledná známa poloha { lat, lon, acc, at }
   var toastTimer = null;
   var saveChain = Promise.resolve();
@@ -149,7 +149,17 @@
     nav: '<path d="M12 2l7 19-7-4-7 4z"/>',
     locate: '<circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2.5"/><path d="M12 1v4M12 19v4M1 12h4M19 12h4"/>',
     route: '<circle cx="5" cy="19" r="2"/><circle cx="19" cy="5" r="2"/><path d="M7 19h8.5a3.5 3.5 0 0 0 0-7h-7a3.5 3.5 0 0 1 0-7H17"/>',
-    stop: '<rect x="6" y="6" width="12" height="12" rx="2"/>',
+    stop: '<rect x="6" y="6" width="12" height="12" rx="2"/>',
+    pause: '<path d="M8 5v14M16 5v14"/>',
+    play: '<path d="M7 4l13 8-13 8z"/>',
+    car: '<path d="M5 16V11l2-5h10l2 5v5"/><path d="M3 16h18v3H3z"/><circle cx="7.5" cy="13" r="1"/><circle cx="16.5" cy="13" r="1"/>',
+    home: '<path d="M4 11l8-7 8 7"/><path d="M6 10v10h12V10"/>',
+    share: '<circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="6" r="2.5"/><circle cx="18" cy="18" r="2.5"/><path d="M8.2 10.8l7.6-3.6M8.2 13.2l7.6 3.6"/>',
+    scissors: '<circle cx="6" cy="7" r="3"/><circle cx="6" cy="17" r="3"/><path d="M8.5 8.5 20 18M8.5 15.5 20 6"/>',
+    lock: '<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>',
+    finger: '<path d="M12 11v4c0 2-.5 4-2 6"/><path d="M8 13v-2a4 4 0 0 1 8 0v3c0 2.5-.5 4.5-1.5 6"/><path d="M5 15v-4a7 7 0 0 1 14 0v2"/>',
+    calendar: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>',
+
     fit: '<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>',
     external: '<path d="M14 4h6v6M20 4l-9 9"/><path d="M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/>',
     map: '<path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2z"/><path d="M9 4v14M15 6v14"/>',
@@ -180,6 +190,8 @@
   function save() {
     var snap = JSON.parse(JSON.stringify(state));
     saveChain = saveChain.then(function () { return UTStore.saveState(snap); }).catch(function (e) { console.error(e); toast(t('errSave')); });
+    // nový alebo zmenený nález počas nahrávania: služba dostane aktuálny zoznam nálezísk
+    if (rec && rec.native) syncNear();
     return saveChain;
   }
   // Fotky: objectURL z Blobu v IndexedDB (cache na čas behu appky).
@@ -246,6 +258,7 @@
     dlg.dataset.kind = opts.kind || '';
     if (!dlg.open) dlg.showModal();
     dlgForm.scrollTop = 0;
+    raiseLock();
   }
   function closeDialog() { stopDialogWork(); if (dlg.open) dlg.close(); }
   function stopDialogWork() {
@@ -275,6 +288,8 @@
       $('cdlg-no').onclick = function () { done(false); };
       cdlg.oncancel = function () { done(false); };
       cdlg.showModal();
+      // potvrdenie „Zabudnutý PIN“ patrí nad zámok, iné pod neho
+      if (!(locked && msg === t('lockForgotConfirm'))) raiseLock();
     });
   }
 
@@ -315,7 +330,7 @@
     if (ff) { filt.fav = !filt.fav; render(); return true; }
     if (!fc) return false;
     var id = fc.dataset.fcat;
-    if (!id) { filt.cats = null; filt.fav = false; }
+    if (!id) { filt.cats = null; filt.fav = false; filt.year = 0; filt.month = 0; }
     else {
       var list = filt.cats ? filt.cats.slice() : [];
       var i = list.indexOf(id);
@@ -326,7 +341,54 @@
     return true;
   }
   function visibleFinds() {
-    return UT.filterFinds(state.finds, { q: filt.q, cats: filt.cats, fav: filt.fav, sort: filt.sort, here: here }, catName);
+    return UT.filterFinds(state.finds, { q: filt.q, cats: filt.cats, fav: filt.fav, year: filt.year, month: filt.month, sort: filt.sort, here: here }, catName);
+  }
+  function anyFilter() { return !!(filt.cats || filt.fav || filt.q || filt.year || filt.month); }
+  function monthName(m) { return new Date(2000, m - 1, 15).toLocaleDateString(htmlLang(), { month: 'long' }); }
+  // Výber roka a mesiaca (sezóna): roky podľa nálezov a návštev.
+  function periodFilterHtml() {
+    var years = {};
+    state.finds.forEach(function (f) { UT.findDates(f).forEach(function (d) { years[d.slice(0, 4)] = 1; }); });
+    var ys = Object.keys(years).sort().reverse();
+    return '<div class="two period">' +
+      '<select id="f-year" aria-label="' + esc(t('filterYear')) + '"><option value="0">' + esc(t('filterYearAll')) + '</option>' + ys.map(function (y) {
+        return '<option value="' + esc(y) + '"' + (String(filt.year) === y ? ' selected' : '') + '>' + esc(y) + '</option>';
+      }).join('') + '</select>' +
+      '<select id="f-month" aria-label="' + esc(t('filterMonth')) + '"><option value="0">' + esc(t('filterMonthAll')) + '</option>' + [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].map(function (m) {
+        return '<option value="' + m + '"' + (filt.month === m ? ' selected' : '') + '>' + esc(monthName(m)) + '</option>';
+      }).join('') + '</select></div>';
+  }
+  // Sezónny tip: náleziská z tohto mesiaca v minulých rokoch (dá sa skryť do konca mesiaca).
+  function seasonCardHtml() {
+    if (anyFilter()) return '';
+    var now = new Date(), m = now.getMonth() + 1, key = now.getFullYear() + '-' + m;
+    if (getPref('seasonHide') === key) return '';
+    var n = UT.seasonFinds(state.finds, m, now.getFullYear()).length;
+    if (!n) return '';
+    return '<div class="card tip">' + icon('calendar') + '<div class="tip-body"><b>' + esc(t('seasonTitle', { month: monthName(m) })) + '</b>' +
+      '<span class="muted">' + esc(t('seasonText', { n: n })) + '</span>' +
+      '<div class="stack inline"><button type="button" class="btn small primary" data-act="season-show">' + esc(t('seasonShow')) + '</button>' +
+      '<button type="button" class="btn small" data-act="season-hide">' + esc(t('later')) + '</button></div></div></div>';
+  }
+  // Pripomienka zálohy podľa nastaveného intervalu (dni od poslednej zálohy alebo od prvého nálezu).
+  var BACKUP_EVERY = [0, 7, 14, 30, 90];
+  function backupEvery() { var d = getPref('backupEvery'); return BACKUP_EVERY.indexOf(d) >= 0 ? d : 30; }
+  function backupDue() {
+    var every = backupEvery();
+    if (!every || !state.finds.length) return null;
+    var snooze = getPref('backupSnooze');
+    if (typeof snooze === 'string' && UT.parseISO(snooze) && snooze > today()) return null;
+    var last = state.settings.lastExport ? UT.parseISO(state.settings.lastExport).getTime() : Math.min.apply(null, state.finds.map(function (f) { return f.created || Date.now(); }));
+    var days = Math.floor((Date.now() - last) / 86400000);
+    return days >= every ? { days: days, never: !state.settings.lastExport } : null;
+  }
+  function backupCardHtml() {
+    var due = backupDue();
+    if (!due) return '';
+    return '<div class="card tip warn">' + icon('download') + '<div class="tip-body"><b>' + esc(t('backupDueTitle')) + '</b>' +
+      '<span class="muted">' + esc(due.never ? t('backupNever', { n: state.finds.length }) : t('backupDue', { days: due.days })) + '</span>' +
+      '<div class="stack inline"><button type="button" class="btn small primary" data-act="export">' + esc(t('exportBackup')) + '</button>' +
+      '<button type="button" class="btn small" data-act="backup-snooze">' + esc(t('later')) + '</button></div></div></div>';
   }
 
   function findRow(f) {
@@ -336,7 +398,7 @@
       var dd = UT.distance(here, f), br = UT.bearing(here, f);
       dist = '<div class="d">' + esc(fmtDist(dd)) + '<br><svg class="arrow ico" viewBox="0 0 24 24" style="transform:rotate(' + Math.round(br) + 'deg)" aria-hidden="true">' + ICON_PATHS.arrow + '</svg> ' + esc(t('dir' + UT.compassIndex(br))) + '</div>';
     } else if (!hasPos(f)) dist = '<div class="d">' + esc(t('noPosShort')) + '</div>';
-    var sub = [catName(c), fmtDate(f.date), f.qty].filter(Boolean).join(' · ');
+    var sub = [catName(c), fmtDate(f.visits.length && f.visits[0].date > f.date ? f.visits[0].date : f.date), f.qty, f.visits.length ? t('visitsShort', { n: f.visits.length }) : ''].filter(Boolean).join(' · ');
     return '<button type="button" class="find" data-open="' + esc(f.id) + '" style="--cc:' + esc(c.color) + '">' +
       '<span class="thumb">' + (f.photos.length ? '<img alt="" data-pid="' + esc(f.photos[0]) + '">' : icon(c.icon)) + '</span>' +
       '<span class="info"><span class="t">' + (f.fav ? '<span class="fav-mark">♥</span> ' : '') + esc(f.title || catName(c)) + '</span>' +
@@ -351,11 +413,11 @@
     }
     var list = visibleFinds();
     var sorts = [['date', 'sortDate'], ['dist', 'sortDist'], ['name', 'sortName'], ['rating', 'sortRating']];
-    main.innerHTML =
+    main.innerHTML = backupCardHtml() + seasonCardHtml() +
       '<div class="toolbar"><input type="search" id="q" placeholder="' + esc(t('searchPh')) + '" aria-label="' + esc(t('searchPh')) + '" value="' + esc(filt.q) + '" autocomplete="off">' +
       '<select id="sort" aria-label="' + esc(t('sortLabel')) + '" style="width:auto">' + sorts.map(function (s) {
         return '<option value="' + s[0] + '"' + (filt.sort === s[0] ? ' selected' : '') + '>' + esc(t(s[1])) + '</option>';
-      }).join('') + '</select></div>' + catChips(true) +
+      }).join('') + '</select></div>' + catChips(true) + periodFilterHtml() +
       '<div class="count-line muted"><span>' + esc(t('countFinds', { n: list.length, total: state.finds.length })) + '</span>' +
       (geoOk ? '<button type="button" class="btn small" data-act="locate-list">' + icon('locate') + ' ' + esc(here ? t('refreshPos') : t('showDistances')) + '</button>' : '') + '</div>' +
       '<div class="stack" id="finds">' + (list.length ? list.map(findRow).join('') : '<p class="muted empty">' + esc(t('noMatch')) + '</p>') + '</div>';
@@ -391,6 +453,9 @@
         '<div class="btn-row">' + extMapLink(f) +
         '<button type="button" class="btn" data-act="copy-coords" data-id="' + esc(f.id) + '">' + icon('copy') + ' ' + esc(t('copyCoords')) + '</button></div>'
         : '<p class="muted">' + esc(t('noPosLong')) + '</p>') +
+      visitsHtml(f) +
+      '<div class="btn-row"><button type="button" class="btn" data-act="share-find" data-id="' + esc(f.id) + '">' + icon('share') + ' ' + esc(t('shareFind')) + '</button>' +
+      (hasPos(f) ? '<button type="button" class="btn" data-act="base-here" data-id="' + esc(f.id) + '">' + icon('download') + ' ' + esc(t('baseHere')) + '</button>' : '') + '</div>' +
       '<div class="btn-row"><button type="button" class="btn" data-act="edit" data-id="' + esc(f.id) + '">' + icon('edit') + ' ' + esc(t('edit')) + '</button>' +
       '<button type="button" class="btn danger" data-act="delete" data-id="' + esc(f.id) + '">' + icon('trash') + ' ' + esc(t('delete')) + '</button></div>';
     openDialog(t('findDetail'), html, { kind: 'detail' });
@@ -402,6 +467,87 @@
     var android = NATIVE || /android/i.test(navigator.userAgent);
     var href = android ? UT.geoUri(f.lat, f.lon) : UT.osmUrl(f.lat, f.lon);
     return '<a class="btn" href="' + esc(href) + '" target="_blank" rel="noopener noreferrer">' + icon('external') + ' ' + esc(t('openInMaps')) + '</a>';
+  }
+  // ---------- Návštevy náleziska ----------
+  function visitsHtml(f) {
+    return '<div class="visits"><div class="row"><h3>' + esc(t('visitsTitle')) + (f.visits.length ? ' <span class="muted">(' + f.visits.length + ')</span>' : '') + '</h3>' +
+      '<button type="button" class="btn small" data-act="visit-add" data-id="' + esc(f.id) + '">' + icon('plus') + ' ' + esc(t('visitAdd')) + '</button></div>' +
+      (f.visits.length ? '<ul class="visit-list">' + f.visits.map(function (v) {
+        return '<li><span class="v-main"><b>' + esc(fmtDate(v.date)) + '</b>' + (v.qty ? ' · ' + esc(v.qty) : '') + (v.note ? '<span class="muted">' + esc(v.note) + '</span>' : '') + '</span>' +
+          '<button type="button" class="btn small icon" data-act="visit-del" data-id="' + esc(f.id) + '" data-visit="' + esc(v.id) + '" aria-label="' + esc(t('delete')) + '">' + icon('trash') + '</button></li>';
+      }).join('') + '</ul>' : '<p class="muted small-note">' + esc(t('visitsNone')) + '</p>') + '</div>';
+  }
+  function openVisit(fid) {
+    var f = findById(fid);
+    if (!f) return;
+    openDialog(t('visitAdd'), '<p class="muted">' + esc(f.title || catName(f.cat)) + '</p>' +
+      '<label>' + esc(t('fDate')) + '<input type="date" name="vdate" value="' + esc(today()) + '"></label>' +
+      '<label>' + esc(t('fQty')) + '<input name="vqty" maxlength="40" placeholder="' + esc(t('fQtyPh')) + '" autocomplete="off"></label>' +
+      '<label>' + esc(t('fNote')) + '<textarea name="vnote" maxlength="500" placeholder="' + esc(t('visitNotePh')) + '"></textarea></label>',
+    { kind: 'visit', onSubmit: function () {
+      var el = dlgForm.elements, d = el.vdate.value;
+      if (!UT.parseISO(d)) return t('dateBad');
+      f.visits = UT.cleanVisits([{ id: UT.newId(), date: d, qty: el.vqty.value, note: el.vnote.value }].concat(f.visits));
+      f.updated = Date.now();
+      save(); render(); openFind(fid); toast(t('saved'));
+      return null;
+    } });
+  }
+  function deleteVisit(fid, vid) {
+    var f = findById(fid);
+    if (!f) return;
+    var v = f.visits.filter(function (x) { return x.id === vid; })[0];
+    if (!v) return;
+    confirmBox(t('visitConfirmDelete', { date: fmtDate(v.date) })).then(function (ok) {
+      if (!ok) return;
+      f.visits = f.visits.filter(function (x) { return x.id !== vid; });
+      f.updated = Date.now();
+      save(); render(); openFind(fid);
+    });
+  }
+
+  // ---------- Zdieľanie nálezu ----------
+  // Text s názvom, dátumom a polohou (voliteľne zaokrúhlenou na ~1 km) + titulná fotka (bez EXIF, je prekreslená).
+  function openShare(fid) {
+    var f = findById(fid);
+    if (!f) return;
+    openDialog(t('shareFind'), '<p class="muted">' + esc(f.title || catName(f.cat)) + '</p>' +
+      (hasPos(f) ? '<label class="check-row"><input type="checkbox" name="sround" checked> ' + esc(t('shareRound')) + '</label>' +
+        '<label class="check-row"><input type="checkbox" name="spos" checked> ' + esc(t('sharePos')) + '</label>' : '') +
+      (f.photos.length ? '<label class="check-row"><input type="checkbox" name="sphoto" checked> ' + esc(t('sharePhoto')) + '</label>' : '') +
+      '<p class="muted small-note">' + esc(t('shareHint')) + '</p>',
+    { kind: 'share', saveText: t('shareBtn'), onSubmit: function () {
+      var el = dlgForm.elements;
+      var withPos = hasPos(f) && el.spos.checked, round = withPos && el.sround.checked, withPhoto = f.photos.length && el.sphoto.checked;
+      var lat = f.lat, lon = f.lon;
+      if (round) { lat = Math.round(lat * 100) / 100; lon = Math.round(lon * 100) / 100; }
+      var lines = [f.title || catName(f.cat), catName(f.cat) + (f.date ? ' · ' + fmtDate(f.date) : '') + (f.qty ? ' · ' + f.qty : '')];
+      if (withPos) lines.push((round ? t('shareApprox') + ' ' : '') + UT.fmtCoords(lat, lon, round ? 'dec' : state.settings.coordFmt), UT.osmUrl(lat, lon));
+      var text = lines.join('\n');
+      var photo = withPhoto ? UTStore.getPhoto(f.photos[0]).then(function (r) { return r && r.blob instanceof Blob ? r.blob : null; }).catch(function () { return null; }) : Promise.resolve(null);
+      return photo.then(function (blob) { return shareOut(text, blob, UT.slug(f.title || catName(f.cat)) || 'find'); }).then(function (ok) {
+        if (ok) closeDialog();
+        return null;
+      });
+    } });
+  }
+  // Odovzdá text (a fotku) inej aplikácii: v Androide cez vlastný plugin, v prehliadači Web Share, inak kopírovanie.
+  function shareOut(text, blob, name) {
+    var TR = trackPlugin();
+    if (TR) {
+      var b64 = blob ? blobToB64(blob) : Promise.resolve('');
+      return b64.then(function (data) { return TR.share({ text: text, image: data, name: name }); }).then(function () { return true; }, function (e) { showError(e); return false; });
+    }
+    if (navigator.share) {
+      var data = { text: text };
+      if (blob && typeof File === 'function') {
+        var file = new File([blob], name + '.jpg', { type: blob.type || 'image/jpeg' });
+        if (navigator.canShare && navigator.canShare({ files: [file] })) data.files = [file];
+      }
+      return navigator.share(data).then(function () { return true; }, function (e) { if (e && e.name === 'AbortError') return false; copyText(text); return true; });
+    }
+    copyText(text);
+    return Promise.resolve(true);
   }
   function copyText(s) {
     var done = function () { toast(t('copied')); };
@@ -495,11 +641,15 @@
     draft.photos = (f ? f.photos : []).map(function (p) { return { id: p, src: '', dirty: false }; });
     draft.origPhotos = f ? f.photos.slice() : [];
     draft.exif = null;
+    // Rýchly nález počas nahrávania trasy: hneď sa použije posledná poloha z trasy (meranie ju potom spresní).
+    if (!f && preset && preset.quick && here && Date.now() - here.at < 30000 && here.acc <= 50) {
+      draft.lat = Math.round(here.lat * 1e7) / 1e7; draft.lon = Math.round(here.lon * 1e7) / 1e7; draft.acc = Math.round(here.acc);
+    }
     Promise.all(draft.photos.map(function (p) { return photoUrl(p.id).then(function (u) { p.src = u; }); })).then(function () {
       draft.photos = draft.photos.filter(function (p) { return p.src; });
       showEditor();
       // Nový nález: poloha sa začne zisťovať hneď (najčastejšie sa zapisuje priamo na mieste).
-      if (!f && geoOk && getPref('autoGps') !== false && !preset) startGps();
+      if (!f && geoOk && (getPref('autoGps') !== false || (preset && preset.quick)) && !(preset && preset.cat)) startGps();
     }).catch(showError);
   }
   function findCatOk(id) { return state.cats.some(function (c) { return c.id === id; }); }
@@ -646,7 +796,7 @@
       var old = findById(id);
       var rec = UT.cleanFind({
         id: id, cat: d.cat, title: d.title, date: d.date, time: d.time, lat: d.lat, lon: d.lon, acc: d.acc, alt: d.alt,
-        qty: d.qty, rating: d.rating, note: d.note, fav: d.fav, photos: keep, created: old ? old.created : now, updated: now
+        qty: d.qty, rating: d.rating, note: d.note, fav: d.fav, photos: keep, visits: old ? old.visits : [], created: old ? old.created : now, updated: now
       }, state.cats.map(function (c) { return c.id; }));
       if (old) state.finds[state.finds.indexOf(old)] = rec; else state.finds.push(rec);
       setPref('lastCat', d.cat);
@@ -830,14 +980,19 @@
     var f = findById(id);
     if (!f || !hasPos(f)) return;
     var c = catById(f.cat);
-    openDialog(t('navTitle'), '<div class="compass">' +
-      '<div class="muted">' + esc(f.title || catName(c)) + '</div>' +
+    openNavigateTo({ lat: f.lat, lon: f.lon, label: f.title || catName(c), color: c.color, findId: f.id, title: t('navTitle') });
+  }
+  // Navigácia k ľubovoľnému cieľu { lat, lon, label, color, title, findId? } (nález, začiatok trasy, auto).
+  function openNavigateTo(f) {
+    openDialog(f.title, '<div class="compass">' +
+      '<div class="muted">' + esc(f.label) + '</div>' +
       '<div class="dial"><div class="rose" id="nv-rose"><svg viewBox="0 0 220 220" aria-hidden="true"><text x="110" y="22" text-anchor="middle" font-weight="800" font-size="16" fill="var(--danger)">N</text>' +
       '<text x="204" y="116" text-anchor="middle" font-size="13" fill="var(--muted)">E</text><text x="110" y="210" text-anchor="middle" font-size="13" fill="var(--muted)">S</text><text x="16" y="116" text-anchor="middle" font-size="13" fill="var(--muted)">W</text></svg></div>' +
-      '<div class="needle" id="nv-needle"><svg viewBox="0 0 220 220" aria-hidden="true"><path d="M110 30 L132 140 L110 124 L88 140 Z" fill="' + esc(c.color) + '" stroke="var(--fg)" stroke-width="2" stroke-linejoin="round"/><circle cx="110" cy="110" r="6" fill="var(--fg)"/></svg></div></div>' +
+      '<div class="needle" id="nv-needle"><svg viewBox="0 0 220 220" aria-hidden="true"><path d="M110 30 L132 140 L110 124 L88 140 Z" fill="' + esc(f.color) + '" stroke="var(--fg)" stroke-width="2" stroke-linejoin="round"/><circle cx="110" cy="110" r="6" fill="var(--fg)"/></svg></div></div>' +
       '<div class="dist" id="nv-dist">…</div><div class="sub" id="nv-sub">' + esc(t('gpsSearching')) + '</div>' +
       '<div class="sub" id="nv-hint"></div>' +
-      '<div class="btn-row" style="width:100%">' + extMapLink(f) + '<button type="button" class="btn" data-act="open" data-id="' + esc(f.id) + '">' + icon('back') + ' ' + esc(t('back')) + '</button></div></div>',
+      '<div class="btn-row" style="width:100%">' + extMapLink(f) + (f.findId ? '<button type="button" class="btn" data-act="open" data-id="' + esc(f.findId) + '">' + icon('back') + ' ' + esc(t('back')) + '</button>'
+        : '<button type="button" class="btn" data-act="close">' + icon('close') + ' ' + esc(t('close')) + '</button>') + '</div></div>',
     { kind: 'nav', onClose: stopNavigate });
     navState = { f: f, heading: null, watch: null, pos: null };
     if (geoOk) {
@@ -1003,11 +1158,35 @@
     ctx.fillText(fmtDist(sc), bx + px / 2, by - 3);
     drawTracks(ctx, W, H);
     // Moja poloha a presnosť
+    var car = carPos();
+    if (car) {
+      var cp = toScreen(car.lat, car.lon);
+      ctx.fillStyle = '#1f5fbf'; ctx.strokeStyle = '#fff'; ctx.lineWidth = 2.5;
+      ctx.beginPath(); ctx.moveTo(cp.x - 9, cp.y - 9); ctx.lineTo(cp.x + 9, cp.y - 9); ctx.lineTo(cp.x + 9, cp.y + 9); ctx.lineTo(cp.x - 9, cp.y + 9); ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#fff'; ctx.font = '800 13px system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('P', cp.x, cp.y + 1);
+    }
     if (here) {
       var m = toScreen(here.lat, here.lon), rr = Math.max(0, here.acc / mpp);
-      ctx.fillStyle = me; ctx.globalAlpha = 0.16;
+      // kruh presnosti: výplň a obrys (vidno, aké presné je meranie)
+      ctx.fillStyle = me; ctx.globalAlpha = 0.14;
       ctx.beginPath(); ctx.arc(m.x, m.y, rr, 0, 2 * Math.PI); ctx.fill();
-      ctx.globalAlpha = 1; ctx.strokeStyle = '#fff'; ctx.lineWidth = 3;
+      if (rr > 10) { ctx.globalAlpha = 0.55; ctx.strokeStyle = me; ctx.lineWidth = 1.5; ctx.stroke(); }
+      ctx.globalAlpha = 1;
+      // smer: kužeľ podľa kompasu alebo smeru pohybu
+      var hd = headingNow();
+      if (hd != null) {
+        var a0 = (hd - 90) * Math.PI / 180, cone = ctx.createRadialGradient(m.x, m.y, 4, m.x, m.y, 46);
+        cone.addColorStop(0, me); cone.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.fillStyle = cone; ctx.globalAlpha = 0.6;
+        ctx.beginPath(); ctx.moveTo(m.x, m.y); ctx.arc(m.x, m.y, 46, a0 - 0.45, a0 + 0.45); ctx.closePath(); ctx.fill();
+        ctx.globalAlpha = 1;
+        // šípka na okraji bodky
+        var ax = m.x + Math.cos(a0) * 13, ay = m.y + Math.sin(a0) * 13;
+        ctx.fillStyle = me; ctx.strokeStyle = '#fff'; ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.moveTo(ax + Math.cos(a0) * 6, ay + Math.sin(a0) * 6);
+        ctx.lineTo(ax + Math.cos(a0 + 2.3) * 6, ay + Math.sin(a0 + 2.3) * 6); ctx.lineTo(ax + Math.cos(a0 - 2.3) * 6, ay + Math.sin(a0 - 2.3) * 6); ctx.closePath(); ctx.fill(); ctx.stroke();
+      }
+      ctx.fillStyle = me; ctx.strokeStyle = '#fff'; ctx.lineWidth = 3;
       ctx.beginPath(); ctx.arc(m.x, m.y, 7, 0, 2 * Math.PI); ctx.fill(); ctx.stroke();
     }
     // Nálezy
@@ -1138,11 +1317,31 @@
     renderPop();
     drawMap();
   }
+  // Smer pre šípku na mape: kompas (keď je zapnutá moja poloha na mape), inak smer pohybu z GPS.
+  var mapHeading = null, mapHeadingAt = 0, mapHeadingDraw = 0;
+  function headingNow() {
+    if (mapHeading != null && Date.now() - mapHeadingAt < 3000) return mapHeading;
+    if (here && here.hdg != null && Date.now() - here.at < 15000) return here.hdg;
+    return null;
+  }
+  function onMapOrient(e) {
+    var h = null;
+    if (typeof e.webkitCompassHeading === 'number') h = e.webkitCompassHeading;
+    else if (e.absolute && e.alpha != null) h = (360 - e.alpha) % 360;
+    if (h == null) return;
+    var so = screen.orientation && typeof screen.orientation.angle === 'number' ? screen.orientation.angle : 0;
+    mapHeading = (h + so + 360) % 360; mapHeadingAt = Date.now();
+    // prekreslenie najviac 8× za sekundu
+    if (view === 'map' && Date.now() - mapHeadingDraw > 120) { mapHeadingDraw = Date.now(); drawMap(); }
+  }
   function startMapGps(fitAfter) {
     if (!geoOk || mapGps != null) return;
     var first = true;
+    window.addEventListener('deviceorientationabsolute', onMapOrient);
+    window.addEventListener('deviceorientation', onMapOrient);
     mapGps = navigator.geolocation.watchPosition(function (p) {
-      here = { lat: p.coords.latitude, lon: p.coords.longitude, acc: p.coords.accuracy, at: Date.now() };
+      var c = p.coords;
+      here = { lat: c.latitude, lon: c.longitude, acc: c.accuracy, at: Date.now(), hdg: c.heading != null && isFinite(c.heading) && c.speed > 0.7 ? c.heading : null };
       if (first && mapV) {
         first = false;
         var pp = UT.project(here.lat, here.lon);
@@ -1159,6 +1358,9 @@
   function stopMapGps() {
     if (mapGps != null && geoOk) navigator.geolocation.clearWatch(mapGps);
     mapGps = null;
+    window.removeEventListener('deviceorientationabsolute', onMapOrient);
+    window.removeEventListener('deviceorientation', onMapOrient);
+    mapHeading = null;
   }
   function showOnMap(id) {
     var f = findById(id);
@@ -1210,9 +1412,15 @@
   // Nový bod z GPS (zo služby aj z prehliadača): prejde filtrom a pridá sa do trasy.
   function recFix(p) {
     if (!rec) return;
+    if (rec.paused) return;
     if (p.t < rec.start) p.t = rec.start;
-    if (p.acc <= 100) here = { lat: p.lat, lon: p.lon, acc: p.acc, at: Date.now() };
+    if (p.acc <= 100) {
+      here = { lat: p.lat, lon: p.lon, acc: p.acc, at: Date.now(), hdg: here && here.hdg != null && Date.now() - here.at < 15000 ? here.hdg : null };
+      checkNear(here);
+    }
     if (!UT.trackAccept(rec.last, p)) return;
+    // smer pohybu (šípka na mape): z posledného úseku dlhšieho ako 8 m
+    if (rec.last && UT.distance(rec.last, p) >= 8 && here) here.hdg = UT.bearing(rec.last, p);
     rec.pts.push([Math.round(p.lat * 1e6) / 1e6, Math.round(p.lon * 1e6) / 1e6, Math.round((p.t - rec.start) / 1000), Math.round(p.acc), p.alt == null || !isFinite(p.alt) ? null : Math.round(p.alt)]);
     rec.last = p;
     rec.dirty = true;
@@ -1232,17 +1440,22 @@
     toast(t('trkWebNote'));
   }
   function beginRec(o) {
-    rec = { id: o.id, start: o.start, name: '', pts: [], last: null, native: o.native, from: 0, watch: null, wake: null, dirty: true };
-    setPref('rec', { id: rec.id, start: rec.start, native: rec.native });
+    rec = { id: o.id, start: o.start, name: '', pts: [], last: null, native: o.native, from: 0, watch: null, wake: null, dirty: true, paused: false };
+    nearSeen = {};
+    recPref();
     runRec();
     saveRec();
+    syncNear();
     render();
   }
+  function recPref() { setPref('rec', { id: rec.id, start: rec.start, native: rec.native, paused: !!rec.paused }); }
   // Spustí čítanie bodov (aj po obnovení appky).
   function runRec() {
     document.body.classList.add('recording');
     $('rec-bar').hidden = false;
     clearInterval(recTimer); clearInterval(recSaveTimer);
+    recSaveTimer = setInterval(function () { if (rec && rec.dirty) saveRec(); }, 15000);
+    if (rec.paused) { recTimer = setInterval(updateRecBar, 1000); updateRecBar(); return; }
     if (rec.native) {
       pollTick = 0;
       pollRec();
@@ -1256,8 +1469,29 @@
       keepAwake();
       recTimer = setInterval(updateRecBar, 1000);
     }
-    recSaveTimer = setInterval(function () { if (rec && rec.dirty) saveRec(); }, 15000);
     updateRecBar();
+  }
+  // Pauza: GPS sa vypne (šetrí batériu), body počas pauzy sa nezapisujú. Pokračovanie nadviaže na posledný bod.
+  function pauseRecording() {
+    if (!rec || rec.paused) return;
+    var TR = rec.native ? trackPlugin() : null;
+    pollTick = 0; pollBusy = false;
+    (TR ? pollRec() : Promise.resolve()).then(function () {
+      if (!rec) return;
+      rec.paused = true;
+      if (TR) TR.stop({ clear: false }).catch(function () {});
+      if (rec.watch != null) { navigator.geolocation.clearWatch(rec.watch); rec.watch = null; }
+      if (rec.wake) { rec.wake.release().catch(function () {}); rec.wake = null; }
+      recPref(); saveRec(); runRec(); render();
+      toast(t('trkPaused'));
+    });
+  }
+  function resumeRec() {
+    if (!rec || !rec.paused) return;
+    var TR = rec.native ? trackPlugin() : null;
+    var go = function () { rec.paused = false; recPref(); runRec(); syncNear(); render(); toast(t('trkContinues')); };
+    if (TR) TR.start({ title: t('trkNotifTitle'), text: t('trkNotifText'), fresh: false }).then(go, function () { toast(t('trkStartFailed')); });
+    else go();
   }
   var pollBusy = false, pollTick = 0;
   function pollRec() {
@@ -1278,13 +1512,21 @@
     }).catch(function () {}).then(function () { pollBusy = false; });
   }
   function keepAwake() {
-    if (!rec || rec.native || !('wakeLock' in navigator) || document.hidden) return;
+    if (!rec || rec.native || rec.paused || !('wakeLock' in navigator) || document.hidden) return;
     navigator.wakeLock.request('screen').then(function (w) { if (rec) rec.wake = w; else w.release(); }).catch(function () {});
   }
   function updateRecBar() {
     if (!rec) return;
     var st = UT.trackStats(recTrack());
     $('rec-stats').textContent = fmtDist(st.dist) + ' · ' + fmtClock((Date.now() - rec.start) / 1000);
+    var pb = $('rec-pause'), lbl = rec.paused ? t('trkResume') : t('trkPause');
+    if (pb.dataset.state !== String(rec.paused)) {
+      pb.dataset.state = String(rec.paused);
+      pb.innerHTML = icon(rec.paused ? 'play' : 'pause');
+      pb.setAttribute('aria-label', lbl); pb.title = lbl;
+      $('rec-title').textContent = rec.paused ? t('trkPausedTitle') : t('trkRecording');
+      document.body.classList.toggle('rec-paused', !!rec.paused);
+    }
     if (view === 'tracks' && !dlg.open) renderTracks();
   }
   function saveRec() {
@@ -1301,7 +1543,7 @@
     clearInterval(recTimer); clearInterval(recSaveTimer);
     rec = null;
     setPref('rec', null);
-    document.body.classList.remove('recording');
+    document.body.classList.remove('recording', 'rec-paused');
     $('rec-bar').hidden = true;
   }
   function stopRecording() {
@@ -1335,7 +1577,8 @@
     return UTStore.listTracks().then(function (list) {
       var saved = UT.cleanTracks(list).filter(function (x) { return x.id === p.id; })[0];
       var start = Number(p.start) || (saved ? saved.start : Date.now());
-      rec = { id: p.id, start: start, name: saved ? saved.name : '', pts: [], last: null, native: !!p.native, from: 0, watch: null, wake: null, dirty: true };
+      rec = { id: p.id, start: start, name: saved ? saved.name : '', pts: [], last: null, native: !!p.native, from: 0, watch: null, wake: null, dirty: true, paused: p.paused === true };
+      nearSeen = {};
       var TR = rec.native ? trackPlugin() : null;
       function fromSaved() {
         if (!saved) return;
@@ -1347,15 +1590,77 @@
         // Merania sú ešte v službe: trasa sa z nich poskladá znova. Ak ich služba stratila, ostane uložená časť.
         return TR.status().then(function (st) {
           if (!st.count) fromSaved();
-          if (!st.running) return TR.start({ title: t('trkNotifTitle'), text: t('trkNotifText'), fresh: false }).catch(function () {});
-        }).then(function () { runRec(); toast(t('trkResumed')); });
+          if (!st.running && !rec.paused) return TR.start({ title: t('trkNotifTitle'), text: t('trkNotifText'), fresh: false }).catch(function () {});
+        }).then(function () {
+          // pri pauze sa body zo služby len dočítajú (služba nebeží)
+          if (rec.paused) { rec.paused = false; pollTick = 0; return pollRec().then(function () { rec.paused = true; }); }
+        }).then(function () { runRec(); syncNear(); toast(t('trkResumed')); });
       }
-      if (rec.native) { rec.native = false; setPref('rec', { id: rec.id, start: rec.start, native: false }); }
+      if (rec.native) { rec.native = false; recPref(); }
       fromSaved();
       runRec();
       toast(t('trkResumed'));
     });
   }
+  // ---------- Upozornenie pri známom nálezisku (počas nahrávania trasy) ----------
+  // V Androide stráži vzdialenosť služba (aj so zhasnutou obrazovkou) a ohlási nález upozornením s vibráciou;
+  // v prehliadači to robí appka, kým je otvorená.
+  var nearSeen = {};
+  var NEAR_RADII = [30, 50, 100, 200];
+  function nearOn() { return getPref('nearAlert') !== false; }
+  function nearR() { var r = getPref('nearR'); return NEAR_RADII.indexOf(r) >= 0 ? r : 50; }
+  function checkNear(pos) {
+    if (!rec || rec.native || rec.paused || !nearOn()) return;
+    var hits = UT.nearFinds(pos, state.finds, nearR(), nearSeen);
+    if (!hits.length) return;
+    var h = hits[0];
+    toast(t('nearToast', { name: h.f.title || catName(h.f.cat), dist: fmtDist(h.d) }));
+    try { if (navigator.vibrate) navigator.vibrate([200, 100, 200]); } catch (e) { /* bez vibrácie */ }
+  }
+  // Pošle službe zoznam nálezísk (súradnice a názov); pri vypnutom upozornení prázdny zoznam.
+  function syncNear() {
+    var TR = rec && rec.native ? trackPlugin() : null;
+    if (!TR) return;
+    var pts = nearOn() ? state.finds.filter(hasPos).slice(0, 20000).map(function (f) { return [f.lat, f.lon, String(f.title || catName(f.cat)).slice(0, 60)]; }) : [];
+    Promise.resolve().then(function () { return TR.setNear({ r: nearR(), title: t('nearTitle'), pts: pts }); }).catch(function () {});
+  }
+
+  // ---------- Cesta späť: k začiatku trasy alebo k autu ----------
+  function carPos() {
+    var c = getPref('car');
+    if (!c || typeof c !== 'object') return null;
+    var la = Number(c.lat), lo = Number(c.lon);
+    if (!isFinite(la) || !isFinite(lo) || Math.abs(la) > 90 || Math.abs(lo) > 180) return null;
+    return { lat: la, lon: lo, at: Number(c.at) || 0 };
+  }
+  function openBackDialog() {
+    var car = carPos(), start = rec && rec.pts.length ? rec.pts[0] : null;
+    var h = '<p class="muted">' + esc(t('backInfo')) + '</p><div class="stack">';
+    if (start) h += '<button type="button" class="btn primary" data-act="back-start">' + icon('nav') + ' ' + esc(t('backToStart')) + '</button>';
+    if (car) h += '<button type="button" class="btn' + (start ? '' : ' primary') + '" data-act="back-car">' + icon('car') + ' ' + esc(t('backToCar')) + '</button>' +
+      '<p class="muted small-note">' + esc(t('carSavedAt', { when: new Date(car.at).toLocaleString(htmlLang(), { day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' }) })) + '</p>';
+    h += '<button type="button" class="btn" data-act="car-set">' + icon('car') + ' ' + esc(car ? t('carMove') : t('carSet')) + '</button>';
+    if (car) h += '<button type="button" class="btn danger" data-act="car-clear">' + icon('trash') + ' ' + esc(t('carClear')) + '</button>';
+    if (!start && !car) h += '<p class="muted small-note">' + esc(t('backNone')) + '</p>';
+    openDialog(t('backTitle'), h + '</div>', { kind: 'back' });
+  }
+  function setCarHere() {
+    var fresh = here && Date.now() - here.at < 30000 && here.acc <= 50 ? Promise.resolve(here) : locateOnce(false);
+    toast(t('gpsSearching'));
+    fresh.then(function (p) {
+      if (!p) return;
+      setPref('car', { lat: Math.round(p.lat * 1e7) / 1e7, lon: Math.round(p.lon * 1e7) / 1e7, at: Date.now() });
+      toast(t('carSaved', { acc: fmtDist(p.acc) }));
+      if (dlg.dataset.kind === 'back') openBackDialog();
+      if (view === 'map') drawMap();
+    });
+  }
+  function navBack(which) {
+    var car = carPos();
+    if (which === 'car' && car) openNavigateTo({ lat: car.lat, lon: car.lon, label: t('carLabel'), color: '#1f5fbf', title: t('backToCar') });
+    else if (which === 'start' && rec && rec.pts.length) openNavigateTo({ lat: rec.pts[0][0], lon: rec.pts[0][1], label: t('trkStartPoint'), color: '#1e9e4a', title: t('backToStart') });
+  }
+
   // Xiaomi a iní uspávajú appky aj so službou: raz ponúkne povolenie behu na pozadí.
   function maybeAskPower() {
     var TR = trackPlugin();
@@ -1377,7 +1682,7 @@
     var st = UT.trackStats(tr);
     return '<div class="track-row">' + (live ? '<span class="vis-box" aria-hidden="true"></span>' : '<label class="vis-box" title="' + esc(t('trkVisible')) + '"><input type="checkbox" data-track-vis="' + esc(tr.id) + '"' + (tr.hidden ? '' : ' checked') + ' aria-label="' + esc(t('trkVisible') + ': ' + trackName(tr)) + '"></label>') +
       '<button type="button" class="track' + (live ? ' live' : '') + '" data-track="' + esc(tr.id) + '">' +
-      '<span class="ti">' + icon('route') + '</span><span class="info"><span class="t">' + esc(live ? t('trkRecording') : trackName(tr)) + '</span>' +
+      '<span class="ti">' + icon(live && rec && rec.paused ? 'pause' : 'route') + '</span><span class="info"><span class="t">' + esc(live ? (rec && rec.paused ? t('trkPausedTitle') : t('trkRecording')) : trackName(tr)) + '</span>' +
       '<span class="s">' + esc([fmtDist(st.dist), fmtDur(st.dur), st.up ? '↑ ' + t('unitM', { n: fmtNum(st.up, 0) }) : ''].filter(Boolean).join(' · ')) + '</span>' +
       (live ? '' : '<span class="s">' + esc(new Date(tr.start).toLocaleDateString(htmlLang(), { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' })) + '</span>') + '</span></button></div>';
   }
@@ -1386,6 +1691,9 @@
       (rec ? '<button type="button" class="btn small danger" data-act="rec-stop">' + icon('stop') + ' ' + esc(t('trkStop')) + '</button>'
         : '<button type="button" class="btn small primary" data-act="rec-start">' + icon('route') + ' ' + esc(t('trkRecord')) + '</button>') + '</div>' +
       (!tracks.length && !rec ? '<p class="muted" style="margin-top:8px">' + esc(t('trkEmptyText')) + '</p>' : '') +
+      '<div class="stack inline" style="margin-top:10px">' +
+      (rec ? '<button type="button" class="btn small" data-act="rec-pause">' + icon(rec.paused ? 'play' : 'pause') + ' ' + esc(rec.paused ? t('trkResume') : t('trkPause')) + '</button>' : '') +
+      '<button type="button" class="btn small" data-act="back-dlg">' + icon('car') + ' ' + esc(t('backTitle')) + '</button></div>' +
       (!trackPlugin() ? '<p class="muted small-note" style="margin-top:8px">' + esc(t('trkWebNote')) + '</p>' : '') + '</div>';
     var nVis = tracks.filter(function (x) { return !x.hidden; }).length;
     var all = tracks.length ? '<label class="check-row vis-all"><input type="checkbox" id="trk-all"' + (nVis === tracks.length ? ' checked' : '') + '> ' + esc(t('trkVisibleAll')) +
@@ -1410,12 +1718,174 @@
       '<button type="button" class="btn" data-act="track-gpx" data-id="' + esc(tr.id) + '">' + icon('download') + ' GPX</button></div>' +
       (trackPlugin() ? '<button type="button" class="btn" data-act="track-maps" data-id="' + esc(tr.id) + '">' + icon('external') + ' ' + esc(t('openInMaps')) + '</button>'
         : extMapLink({ lat: tr.pts[0][0], lon: tr.pts[0][1] })) +
+      '<button type="button" class="btn" data-act="track-edit" data-id="' + esc(tr.id) + '">' + icon('scissors') + ' ' + esc(t('trkEdit')) + '</button>' +
       '<button type="button" class="btn danger" data-act="track-del" data-id="' + esc(tr.id) + '">' + icon('trash') + ' ' + esc(t('delete')) + '</button>',
     { kind: 'track', onSubmit: function () {
       tr.name = UT.str(dlgForm.elements.tname.value, 80);
       tr.updated = Date.now();
       return UTStore.putTrack(tr).then(function () { closeDialog(); render(); toast(t('saved')); return null; });
     } });
+    var host = dlgBody.querySelector('.stat-grid');
+    if (host && tr.pts.length > 1) {
+      host.insertAdjacentHTML('afterend', '<div class="profile"><div class="seg">' +
+        '<button type="button" data-prof="alt" aria-pressed="' + (st.hi !== null) + '"' + (st.hi === null ? ' disabled' : '') + '>' + esc(t('profAlt')) + '</button>' +
+        '<button type="button" data-prof="v" aria-pressed="' + (st.hi === null) + '">' + esc(t('profSpeed')) + '</button></div>' +
+        '<canvas class="prof-c" aria-hidden="true"></canvas><div class="prof-read muted small-note">' + esc(t('profHint')) + '</div></div>');
+      initProfile(dlgBody.querySelector('.profile'), tr, st.hi !== null ? 'alt' : 'v');
+    }
+  }
+  // Graf výšky alebo rýchlosti podľa vzdialenosti; prst/myš ukáže hodnotu v bode.
+  function initProfile(box, tr, mode) {
+    var prof = UT.trackProfile(tr, 400), cv = box.querySelector('canvas'), read = box.querySelector('.prof-read');
+    var pad = { l: 40, r: 8, t: 8, b: 20 }, sel = null;
+    function key() { return mode === 'alt' ? 'alt' : 'v'; }
+    function range() {
+      var vals = prof.map(function (p) { return p[key()]; }).filter(function (v) { return v != null; });
+      if (!vals.length) return null;
+      var lo = Math.min.apply(null, vals), hi = Math.max.apply(null, vals);
+      if (mode === 'v') lo = 0;
+      if (hi - lo < (mode === 'alt' ? 20 : 2)) { var m = (hi + lo) / 2, h = mode === 'alt' ? 10 : 1; lo = mode === 'v' ? 0 : m - h; hi = m + h; }
+      return { lo: lo, hi: hi };
+    }
+    function draw() {
+      var k = window.devicePixelRatio || 1, W = cv.clientWidth || 300, H = cv.clientHeight || 140;
+      cv.width = Math.round(W * k); cv.height = Math.round(H * k);
+      var ctx = cv.getContext('2d'); ctx.setTransform(k, 0, 0, k, 0, 0); ctx.clearRect(0, 0, W, H);
+      var rg = range(), total = prof[prof.length - 1].d || 1;
+      if (!rg) return;
+      var x = function (d) { return pad.l + d / total * (W - pad.l - pad.r); }, y = function (v) { return pad.t + (1 - (v - rg.lo) / (rg.hi - rg.lo)) * (H - pad.t - pad.b); };
+      var col = mode === 'alt' ? cssVar('--accent') : TRACK_RED, fg = cssVar('--muted');
+      ctx.strokeStyle = cssVar('--line'); ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.moveTo(pad.l, pad.t); ctx.lineTo(pad.l, H - pad.b); ctx.lineTo(W - pad.r, H - pad.b); ctx.stroke();
+      ctx.beginPath();
+      var started = false;
+      prof.forEach(function (p) { var v = p[key()]; if (v == null) return; if (!started) { ctx.moveTo(x(p.d), y(v)); started = true; } else ctx.lineTo(x(p.d), y(v)); });
+      ctx.strokeStyle = col; ctx.lineWidth = 2; ctx.lineJoin = 'round'; ctx.stroke();
+      ctx.lineTo(x(total), H - pad.b); ctx.lineTo(pad.l, H - pad.b); ctx.closePath();
+      ctx.globalAlpha = 0.18; ctx.fillStyle = col; ctx.fill(); ctx.globalAlpha = 1;
+      ctx.fillStyle = fg; ctx.font = '11px system-ui, sans-serif'; ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
+      var unit = function (v) { return mode === 'alt' ? t('unitM', { n: fmtNum(v, 0) }) : t('unitKmh', { n: fmtNum(v, 0) }); };
+      ctx.fillText(unit(rg.hi), pad.l - 4, pad.t + 4); ctx.fillText(unit(rg.lo), pad.l - 4, H - pad.b - 4);
+      ctx.textAlign = 'left'; ctx.textBaseline = 'top'; ctx.fillText('0', pad.l, H - pad.b + 4);
+      ctx.textAlign = 'right'; ctx.fillText(fmtDist(total), W - pad.r, H - pad.b + 4);
+      if (sel) {
+        var sx = x(sel.d), sv = sel[key()];
+        ctx.strokeStyle = cssVar('--fg'); ctx.setLineDash([3, 3]); ctx.beginPath(); ctx.moveTo(sx, pad.t); ctx.lineTo(sx, H - pad.b); ctx.stroke(); ctx.setLineDash([]);
+        if (sv != null) { ctx.fillStyle = col; ctx.beginPath(); ctx.arc(sx, y(sv), 4, 0, 2 * Math.PI); ctx.fill(); }
+        read.textContent = fmtDist(sel.d) + (sel.alt != null ? ' · ' + t('unitM', { n: fmtNum(sel.alt, 0) }) : '') + ' · ' + t('unitKmh', { n: fmtNum(sel.v, 1) });
+      }
+    }
+    function pick(e) {
+      var r = cv.getBoundingClientRect(), W = r.width, total = prof[prof.length - 1].d || 1;
+      var d = Math.max(0, Math.min(1, (e.clientX - r.left - pad.l) / (W - pad.l - pad.r))) * total, best = prof[0];
+      prof.forEach(function (p) { if (Math.abs(p.d - d) < Math.abs(best.d - d)) best = p; });
+      sel = best; draw();
+    }
+    cv.addEventListener('pointerdown', function (e) { try { cv.setPointerCapture(e.pointerId); } catch (er) { /* nič */ } pick(e); });
+    cv.addEventListener('pointermove', function (e) { if (e.buttons || e.pointerType !== 'mouse') pick(e); });
+    box.querySelector('.seg').addEventListener('click', function (e) {
+      var b = e.target.closest('[data-prof]');
+      if (!b || b.disabled) return;
+      mode = b.dataset.prof;
+      box.querySelectorAll('[data-prof]').forEach(function (x) { x.setAttribute('aria-pressed', String(x === b)); });
+      draw();
+    });
+    requestAnimationFrame(draw);
+  }
+
+  // Úprava trasy: orezanie (ponechať úsek) alebo rozdelenie na dve trasy.
+  function openTrackEdit(id) {
+    var tr = tracks.filter(function (x) { return x.id === id; })[0];
+    if (!tr || tr.pts.length < 3) { toast(t('trkTooShort')); return; }
+    var n = tr.pts.length;
+    openDialog(t('trkEdit'), '<div class="seg"><button type="button" data-tmode="trim" aria-pressed="true">' + esc(t('trkTrim')) + '</button>' +
+      '<button type="button" data-tmode="split" aria-pressed="false">' + esc(t('trkSplit')) + '</button></div>' +
+      '<canvas class="tedit-c" aria-hidden="true"></canvas>' +
+      '<label id="te-a-l">' + esc(t('trkTrimFrom')) + '<input type="range" id="te-a" min="0" max="' + (n - 1) + '" value="0"></label>' +
+      '<label id="te-b-l">' + esc(t('trkTrimTo')) + '<input type="range" id="te-b" min="0" max="' + (n - 1) + '" value="' + (n - 1) + '"></label>' +
+      '<p class="muted" id="te-info"></p><p class="muted small-note" id="te-hint">' + esc(t('trkTrimHint')) + '</p>',
+    { kind: 'tedit', saveText: t('trkApply'), onSubmit: function () { return applyTrackEdit(tr, te); } });
+    var te = { mode: 'trim', a: 0, b: n - 1 };
+    var cv = dlgBody.querySelector('.tedit-c'), A = $('te-a'), B = $('te-b');
+    function upd() {
+      te.a = Number(A.value); te.b = Number(B.value);
+      if (te.mode === 'trim' && te.a > te.b) { if (document.activeElement === A) { te.b = te.a; B.value = te.a; } else { te.a = te.b; A.value = te.b; } }
+      var info;
+      if (te.mode === 'trim') {
+        var part = UT.trackSlice(tr, te.a, te.b), s = UT.trackStats(part);
+        info = t('trkTrimInfo', { dist: fmtDist(s.dist), dur: fmtDur(s.dur), n: part.pts.length });
+      } else {
+        var k = Math.max(1, Math.min(n - 2, te.a)), s1 = UT.trackStats(UT.trackSlice(tr, 0, k)), s2 = UT.trackStats(UT.trackSlice(tr, k, n - 1));
+        info = t('trkSplitInfo', { d1: fmtDist(s1.dist), d2: fmtDist(s2.dist) });
+      }
+      $('te-info').textContent = info;
+      drawTrackEdit(cv, tr, te);
+    }
+    A.addEventListener('input', upd); B.addEventListener('input', upd);
+    dlgBody.querySelector('.seg').addEventListener('click', function (e) {
+      var b = e.target.closest('[data-tmode]');
+      if (!b) return;
+      te.mode = b.dataset.tmode;
+      dlgBody.querySelectorAll('[data-tmode]').forEach(function (x) { x.setAttribute('aria-pressed', String(x === b)); });
+      $('te-b-l').hidden = te.mode === 'split';
+      $('te-a-l').firstChild.textContent = te.mode === 'split' ? t('trkSplitAt') : t('trkTrimFrom');
+      $('te-hint').textContent = te.mode === 'split' ? t('trkSplitHint') : t('trkTrimHint');
+      if (te.mode === 'split') A.value = Math.round((n - 1) / 2);
+      upd();
+    });
+    requestAnimationFrame(upd);
+  }
+  // Náhľad: celá trasa sivo, vybraný úsek (alebo druhá časť po rozdelení) červeno, bod rezu krúžkom.
+  function drawTrackEdit(cv, tr, te) {
+    var k = window.devicePixelRatio || 1, W = cv.clientWidth || 300, H = cv.clientHeight || 200;
+    cv.width = Math.round(W * k); cv.height = Math.round(H * k);
+    var ctx = cv.getContext('2d'); ctx.setTransform(k, 0, 0, k, 0, 0); ctx.clearRect(0, 0, W, H);
+    var P = tr.pts.map(function (p) { return UT.project(p[0], p[1]); });
+    var x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+    P.forEach(function (p) { x0 = Math.min(x0, p.x); x1 = Math.max(x1, p.x); y0 = Math.min(y0, p.y); y1 = Math.max(y1, p.y); });
+    var sc = Math.min((W - 24) / Math.max(x1 - x0, 1e-12), (H - 24) / Math.max(y1 - y0, 1e-12));
+    var ox = (W - (x1 - x0) * sc) / 2, oy = (H - (y1 - y0) * sc) / 2;
+    var S = function (p) { return { x: ox + (p.x - x0) * sc, y: oy + (p.y - y0) * sc }; };
+    function seg(i, j, color, w) {
+      if (j <= i) return;
+      ctx.strokeStyle = color; ctx.lineWidth = w; ctx.lineJoin = 'round'; ctx.lineCap = 'round'; ctx.beginPath();
+      for (var q = i; q <= j; q++) { var s = S(P[q]); if (q === i) ctx.moveTo(s.x, s.y); else ctx.lineTo(s.x, s.y); }
+      ctx.stroke();
+    }
+    var n = P.length;
+    seg(0, n - 1, cssVar('--line'), 4);
+    if (te.mode === 'trim') seg(te.a, te.b, TRACK_RED, 4);
+    else { var kk = Math.max(1, Math.min(n - 2, te.a)); seg(0, kk, cssVar('--accent'), 4); seg(kk, n - 1, TRACK_RED, 4); }
+    var dot = function (i, c) { var s = S(P[i]); ctx.fillStyle = c; ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(s.x, s.y, 6, 0, 2 * Math.PI); ctx.fill(); ctx.stroke(); };
+    if (te.mode === 'trim') { dot(te.a, '#1e9e4a'); dot(te.b, '#1b1b1b'); } else dot(Math.max(1, Math.min(n - 2, te.a)), '#1b1b1b');
+  }
+  function applyTrackEdit(tr, te) {
+    var n = tr.pts.length, now = Date.now();
+    if (te.mode === 'trim') {
+      if (te.a === 0 && te.b === n - 1) { closeDialog(); return null; }
+      if (te.b - te.a < 1) return t('trkTooShort');
+      return confirmBox(t('trkTrimConfirm'), t('trkApply')).then(function (ok) {
+        if (!ok) return null;
+        var part = UT.cleanTrack(UT.trackSlice(tr, te.a, te.b));
+        part.updated = now;
+        return UTStore.putTrack(part).then(function () {
+          tracks = tracks.map(function (x) { return x.id === tr.id ? part : x; }).sort(function (a, b) { return b.start - a.start; });
+          toast(t('saved')); render(); openTrack(part.id); return null;
+        });
+      });
+    }
+    var parts = UT.trackSplit(tr, Math.max(1, Math.min(n - 2, te.a)), UT.newId());
+    if (!parts) return t('trkTooShort');
+    return confirmBox(t('trkSplitConfirm'), t('trkApply')).then(function (ok) {
+      if (!ok) return null;
+      var a = UT.cleanTrack(parts[0]), b = UT.cleanTrack(parts[1]);
+      a.updated = now; b.updated = now;
+      b.name = UT.str((tr.name || trackName(tr)) + ' (2)', 80);
+      return Promise.all([UTStore.putTrack(a), UTStore.putTrack(b)]).then(function () {
+        tracks = tracks.filter(function (x) { return x.id !== tr.id; }).concat([a, b]).sort(function (x, y) { return y.start - x.start; });
+        toast(t('trkSplitDone')); closeDialog(); render(); return null;
+      });
+    });
   }
   // Otvoriť v Mapách: v Androide sa celá trasa odovzdá ako GPX mapovej aplikácii (Mapy.cz, OsmAnd, Locus…);
   // ak taká aplikácia nie je, otvorí sa aspoň začiatok trasy (geo:). Na webe vedie odkaz na začiatok trasy.
@@ -1473,8 +1943,11 @@
     mapV = { cx: (p1.x + p2.x) / 2 + 30 / world, cy: (p1.y + p2.y) / 2 - 5 / world, world: world };
   }
   // Kreslenie trás na mapu: uložené slabšie, vybraná výrazne so začiatkom a koncom, nahrávaná farbou polohy.
+  // Kreslenie trás: červenou, aby boli výrazné aj na zelenom lese a sivých cestách podkladu.
+  // Zobrazené trasy tenšie, vybraná (Na mape z detailu) hrubá so svetlým lemom, nahrávaná farbou polohy.
+  var TRACK_RED = '#e5262b';
   function drawTracks(ctx, W, H) {
-    var me = cssVar('--me'), accent = cssVar('--accent');
+    var me = cssVar('--me'), halo = document.documentElement.dataset.theme === 'light' ? '#ffffff' : '#fff4f0';
     function line(tr, color, width, alpha) {
       if (!tr || tr.pts.length < 2) return;
       ctx.strokeStyle = color; ctx.lineWidth = width; ctx.globalAlpha = alpha; ctx.lineJoin = 'round'; ctx.lineCap = 'round';
@@ -1490,16 +1963,18 @@
       ctx.stroke();
       ctx.globalAlpha = 1;
     }
-    tracks.forEach(function (tr) { if (tr.id !== mapTrack && !tr.hidden) line(tr, accent, 3, 0.45); });
+    tracks.forEach(function (tr) { if (tr.id !== mapTrack && !tr.hidden) { line(tr, halo, 6, 0.35); line(tr, TRACK_RED, 3.5, 0.85); } });
     var sel = mapTrack && tracks.filter(function (x) { return x.id === mapTrack; })[0];
     if (sel && sel.pts.length) {
-      line(sel, accent, 5, 0.95);
+      line(sel, halo, 12, 0.9);
+      line(sel, TRACK_RED, 7, 1);
       var a = toScreen(sel.pts[0][0], sel.pts[0][1]), z = toScreen(sel.pts[sel.pts.length - 1][0], sel.pts[sel.pts.length - 1][1]);
-      ctx.strokeStyle = cssVar('--card'); ctx.lineWidth = 2;
-      ctx.fillStyle = cssVar('--ok') || '#3c9'; ctx.beginPath(); ctx.arc(a.x, a.y, 7, 0, 2 * Math.PI); ctx.fill(); ctx.stroke();
-      ctx.fillStyle = cssVar('--danger'); ctx.fillRect(z.x - 6, z.y - 6, 12, 12); ctx.strokeRect(z.x - 6, z.y - 6, 12, 12);
+      ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 3;
+      // začiatok: zelený krúžok, koniec: tmavý štvorček (oba s bielym lemom)
+      ctx.fillStyle = '#1e9e4a'; ctx.beginPath(); ctx.arc(a.x, a.y, 8, 0, 2 * Math.PI); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#1b1b1b'; ctx.fillRect(z.x - 7, z.y - 7, 14, 14); ctx.strokeRect(z.x - 7, z.y - 7, 14, 14);
     }
-    if (rec) line(recTrack(), me, 5, 0.95);
+    if (rec) { line(recTrack(), halo, 10, 0.8); line(recTrack(), me, 6, 1); }
   }
 
   // ---------- Mapový podklad: stiahnutý výrez okolo polohy ----------
@@ -1523,10 +1998,21 @@
   }
   function fmtMB(bytes) { return t('unitMB', { n: fmtNum(Math.max(0.1, bytes / 1048576), 1) }); }
 
-  function openBaseDialog() {
+  // Stred výrezu: moja poloha, stred mapy (keď je mapa otvorená) alebo zadaný nález.
+  var baseCenters = null;
+  function openBaseDialog(find) {
     if (baseCtl) { toast(t('baseBusy')); return; }
     var km = areaKm();
-    openDialog(t('baseTitle'), '<label>' + esc(t('baseSize')) + '<select name="km">' + UT.AREA_SIZES.map(function (k) {
+    baseCenters = [{ k: 'me', label: t('baseCenterMe') }];
+    if (mapV && mapCanvas && view === 'map') {
+      var mc = UT.unproject(mapV.cx, mapV.cy);
+      baseCenters.push({ k: 'map', label: t('baseCenterMap'), lat: mc.lat, lon: mc.lon });
+    }
+    if (find && hasPos(find)) baseCenters.unshift({ k: 'find', label: t('baseCenterFind', { name: find.title || catName(find.cat) }), lat: find.lat, lon: find.lon });
+    openDialog(t('baseTitle'), '<label>' + esc(t('baseCenter')) + '<select name="center">' + baseCenters.map(function (c, i) {
+      return '<option value="' + i + '">' + esc(c.label) + '</option>';
+    }).join('') + '</select></label>' +
+      '<label>' + esc(t('baseSize')) + '<select name="km">' + UT.AREA_SIZES.map(function (k) {
       return '<option value="' + k + '"' + (k === km ? ' selected' : '') + '>' + esc(t('baseSizeOpt', { km: k })) + '</option>';
     }).join('') + '</select></label>' +
       '<p class="muted small-note">' + esc(t('baseInfo')) + '</p>' +
@@ -1546,8 +2032,10 @@
     if (typeof AbortController === 'undefined' || !window.fetch) return t('errGeneric');
     var ctl = baseCtl = new AbortController();
     $('dlg-save').disabled = true;
-    baseStatus(t('baseLocating'));
-    var fresh = here && Date.now() - here.at < 120000 && here.acc <= 100 ? Promise.resolve(here) : locateOnce(false);
+    var center = baseCenters && baseCenters[Number(dlgForm.elements.center.value)] || { k: 'me' };
+    baseStatus(center.k === 'me' ? t('baseLocating') : t('baseWaiting'));
+    var fresh = center.k !== 'me' ? Promise.resolve({ lat: center.lat, lon: center.lon }) :
+      here && Date.now() - here.at < 120000 && here.acc <= 100 ? Promise.resolve(here) : locateOnce(false);
     return fresh.then(function (pos) {
       if (ctl.signal.aborted) throw new Error('aborted');
       if (!pos) throw new Error('no-pos');
@@ -1690,14 +2178,16 @@
       wa: mix(bg, '#3b8fd9', dark ? 0.45 : 0.4), bu: mix(bg, fg, dark ? 0.2 : 0.2), buLine: mix(bg, fg, 0.34),
       ws: mix(bg, '#3b8fd9', 0.7), wr: mix(bg, '#3b8fd9', 0.8), tk: mix(bg, '#b5895a', 0.85), pa: mix(bg, fg, 0.6),
       r4: mix(bg, fg, 0.38), r3: mix(bg, fg, 0.58), r2: mix(bg, '#f2c14e', 0.85), r1: mix(bg, '#ec8f3b', 0.9), rl: mix(bg, fg, 0.55),
-      text: fg, halo: bg, peak: mix(bg, fg, 0.75)
+      text: fg, halo: bg, peak: mix(bg, fg, 0.75),
+      // turistické značky (farby ako v teréne, aby sa dali spoznať)
+      hr: '#d7263d', hb: '#1e63d6', hg: '#1f9d3a', hy: dark ? '#f2c200' : '#c99a00', ho: '#9b4fd1'
     };
     return baseColors;
   }
   // Najnižší zoom (z = log2(world / 256)), od ktorého sa druh kreslí.
-  var BASE_MINZ = { bu: 14.5, pa: 13, tk: 12.5, r4: 13.5, ws: 12.5, gr: 11.5, sc: 11.5, we: 11.5, ro: 11.5, fa: 11, ur: 11 };
+  var BASE_MINZ = { bu: 14.5, pa: 13, tk: 12.5, r4: 13.5, ws: 12.5, gr: 11.5, sc: 11.5, we: 11.5, ro: 11.5, fa: 11, ur: 11, hr: 11, hb: 11, hg: 11, hy: 11, ho: 11.5 };
   // Šírka čiar v metroch a najmenšia šírka v px.
-  var BASE_W = { r1: [14, 2.5], r2: [10, 2], r3: [7, 1.4], r4: [4, 1], tk: [3, 1.3], pa: [1.8, 1.1], wr: [12, 1.8], ws: [2.5, 1], rl: [3, 1.3] };
+  var BASE_W = { r1: [14, 2.5], r2: [10, 2], r3: [7, 1.4], r4: [4, 1], tk: [3, 1.3], pa: [1.8, 1.1], wr: [12, 1.8], ws: [2.5, 1], rl: [3, 1.3], hr: [3, 2.6], hb: [3, 2.6], hg: [3, 2.6], hy: [3, 2.6], ho: [3, 2.2] };
   function drawBase(ctx, W, H, mpp) {
     if (!areas.length) return false;
     var world = mapV.world, z = Math.log(world / 256) / Math.LN2;
@@ -1717,8 +2207,11 @@
         } else {
           var w = BASE_W[cur] || [2, 1], px = Math.max(w[1], Math.min(w[0] / mpp, 18));
           ctx.strokeStyle = C[cur]; ctx.lineWidth = px; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
-          ctx.setLineDash(cur === 'pa' ? [Math.max(3, px * 2.5), Math.max(2.5, px * 1.8)] : cur === 'tk' ? [Math.max(6, px * 4), Math.max(3, px * 1.6)] : cur === 'rl' ? [Math.max(8, px * 5), Math.max(4, px * 2)] : []);
+          var hike = UT.HIKE_KINDS[cur];
+          ctx.setLineDash(cur === 'pa' ? [Math.max(3, px * 2.5), Math.max(2.5, px * 1.8)] : cur === 'tk' ? [Math.max(6, px * 4), Math.max(3, px * 1.6)] : cur === 'rl' ? [Math.max(8, px * 5), Math.max(4, px * 2)] : hike ? [px * 3.2, px * 1.6] : []);
+          if (hike) ctx.globalAlpha = 0.9;
           ctx.stroke();
+          ctx.globalAlpha = 1;
         }
         ctx.setLineDash([]);
         cur = null;
@@ -1867,18 +2360,18 @@
     }).catch(showError);
   }
   function exportGpx() {
-    var list = visibleOrAll().filter(hasPos), trs = filt.cats || filt.fav || filt.q ? [] : tracks;
+    var list = visibleOrAll().filter(hasPos), trs = anyFilter() ? [] : tracks;
     if (!list.length && !trs.length) { toast(t('gpxNone')); return; }
     saveFile('spitalik-tracker-' + today() + '.gpx', 'application/gpx+xml', UT.toGPX(list, catName, t('appName'), trs)).catch(showError);
   }
   function exportCsv() {
     var rows = visibleOrAll().map(function (f) {
-      return [catName(f.cat), f.title, f.date, f.time, f.lat, f.lon, f.acc, f.alt, f.qty, f.rating || '', f.fav ? '1' : '', f.note, f.photos.length];
+      return [catName(f.cat), f.title, f.date, f.time, f.lat, f.lon, f.acc, f.alt, f.qty, f.rating || '', f.fav ? '1' : '', f.note, f.photos.length, f.visits.length, f.visits.length ? f.visits[0].date : ''];
     });
-    var head = ['csvCat', 'fTitle', 'fDate', 'fTime', 'csvLat', 'csvLon', 'fAccuracy', 'fAltitude', 'fQty', 'fRating', 'fFav', 'fNote', 'fPhotos'].map(function (k) { return t(k); });
+    var head = ['csvCat', 'fTitle', 'fDate', 'fTime', 'csvLat', 'csvLon', 'fAccuracy', 'fAltitude', 'fQty', 'fRating', 'fFav', 'fNote', 'fPhotos', 'visitsTitle', 'csvLastVisit'].map(function (k) { return t(k); });
     saveFile('spitalik-tracker-' + today() + '.csv', 'text/csv', '﻿' + UT.toCSV(head, rows)).catch(showError);
   }
-  function visibleOrAll() { return filt.cats || filt.fav || filt.q ? visibleFinds() : state.finds; }
+  function visibleOrAll() { return anyFilter() ? visibleFinds() : state.finds; }
 
   // Obnova: v prehliadači výber súboru (JSON záloha alebo GPX), v natívnej appke aj zoznam z priečinka.
   function openRestore() {
@@ -2001,7 +2494,7 @@
           tracks = merged.sort(function (a, b) { return b.start - a.start; }); mapTrack = null;
         });
       }).then(function () {
-        closeDialog(); filt = { q: '', cats: null, fav: false, sort: filt.sort }; mapV = null; render();
+        closeDialog(); filt = { q: '', cats: null, fav: false, year: 0, month: 0, sort: filt.sort }; mapV = null; render();
         toast(replace ? t('importReplaced') : t('importMerged'));
       }).catch(showError);
     };
@@ -2011,21 +2504,149 @@
   function wipeAll() {
     confirmBox(t('confirmWipe'), t('wipeBtn')).then(function (ok) {
       if (!ok) return;
+      wipeEverything().then(function () { toast(t('wiped')); }).catch(showError);
+    });
+  }
+  // Zmaže všetky údaje (nálezy, fotky, trasy, výrezy mapy, polohu auta). Vráti Promise.
+  function wipeEverything() {
+    {
       if (rec) {
         var TR = rec.native ? trackPlugin() : null;
         if (TR) TR.stop({ clear: true }).catch(function () {});
         if (rec.watch != null) navigator.geolocation.clearWatch(rec.watch);
         if (rec.wake) rec.wake.release().catch(function () {});
         clearInterval(recTimer); clearInterval(recSaveTimer);
-        rec = null; setPref('rec', null); document.body.classList.remove('recording'); $('rec-bar').hidden = true;
+        rec = null; setPref('rec', null); document.body.classList.remove('recording', 'rec-paused'); $('rec-bar').hidden = true;
       }
       tracks = []; mapTrack = null; areas = [];
+      setPref('car', null); setPref('backupSnooze', null);
       Object.keys(urlCache).forEach(dropUrl);
-      UTStore.clearAll().then(function () {
-        state = UT.emptyState(); filt = { q: '', cats: null, fav: false, sort: 'date' }; mapV = null; mapSel = null;
+      return UTStore.clearAll().then(function () {
+        state = UT.emptyState(); filt = { q: '', cats: null, fav: false, year: 0, month: 0, sort: 'date' }; mapV = null; mapSel = null;
         return save();
-      }).then(function () { closeDialog(); setView('list'); toast(t('wiped')); }).catch(showError);
+      }).then(function () { closeDialog(); setView('list'); });
+    }
+  }
+
+  // ---------- Zámok aplikácie (PIN, v Androide aj odtlačok prsta) ----------
+  // PIN sa neukladá: v predvoľbách je len soľ a odtlačok PBKDF2-SHA256. Zámok bráni pohľadu cudzích, údaje nešifruje.
+  var LOCK_DELAYS = [0, 60, 300, 1800];
+  var lockDlg = $('lock'), locked = false, hiddenAt = 0;
+  function lockCfg() {
+    var l = getPref('lock');
+    if (!l || typeof l !== 'object' || typeof l.s !== 'string' || typeof l.h !== 'string' || !/^[A-Za-z0-9+/=]{16,64}$/.test(l.s) || !/^[A-Za-z0-9+/=]{40,64}$/.test(l.h)) return null;
+    var it = Number(l.it);
+    if (!(it >= 10000 && it <= 2000000)) return null;
+    return { s: l.s, h: l.h, it: it, bio: l.bio === true };
+  }
+  function lockDelay() { var d = getPref('lockDelay'); return LOCK_DELAYS.indexOf(d) >= 0 ? d : 60; }
+  function b64(bytes) { var s = ''; bytes = new Uint8Array(bytes); for (var i = 0; i < bytes.length; i++) s += String.fromCharCode(bytes[i]); return btoa(s); }
+  function unb64(s) { var b = atob(s), a = new Uint8Array(b.length); for (var i = 0; i < b.length; i++) a[i] = b.charCodeAt(i); return a; }
+  function cryptoOk() { return !!(window.crypto && crypto.subtle && crypto.getRandomValues); }
+  function hashPin(pin, salt, it) {
+    return crypto.subtle.importKey('raw', new TextEncoder().encode(pin), 'PBKDF2', false, ['deriveBits']).then(function (key) {
+      return crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt: salt, iterations: it }, key, 256);
+    }).then(b64);
+  }
+  var PIN_RE = /^\d{4,8}$/;
+  function savePin(pin) {
+    var salt = crypto.getRandomValues(new Uint8Array(16)), it = 150000, old = lockCfg();
+    return hashPin(pin, salt, it).then(function (h) { setPref('lock', { s: b64(salt), h: h, it: it, bio: !!(old && old.bio) }); });
+  }
+  function checkPin(pin) {
+    var c = lockCfg();
+    if (!c) return Promise.resolve(true);
+    return hashPin(pin, unb64(c.s), c.it).then(function (h) {
+      var d = h.length ^ c.h.length;
+      for (var i = 0; i < Math.min(h.length, c.h.length); i++) d |= h.charCodeAt(i) ^ c.h.charCodeAt(i);
+      return d === 0;
     });
+  }
+  function lockNow() {
+    if (!lockCfg() || locked) return;
+    locked = true;
+    $('lock-pin').value = ''; $('lock-err').hidden = true;
+    $('lock-bio').hidden = !(lockCfg().bio && trackPlugin());
+    if (!lockDlg.open) lockDlg.showModal();
+    lockWait();
+    if (lockCfg().bio && trackPlugin() && !document.hidden) setTimeout(tryBio, 300);
+  }
+  // Nový dialóg appky sa otvorí nad zámkom: zámok sa vráti navrch.
+  function raiseLock() { if (locked && lockDlg.open) { lockDlg.close(); lockDlg.showModal(); } }
+  function unlock() {
+    locked = false;
+    setPref('lockFails', 0);
+    if (lockDlg.open) lockDlg.close();
+  }
+  // Po 5 chybných pokusoch sa čaká 30 s (aj po reštarte appky).
+  var lockWaiting = false;
+  function lockWait() {
+    var until = Number(getPref('lockUntil')) || 0, left = Math.ceil((until - Date.now()) / 1000);
+    var btn = $('lock-ok');
+    if (left > 0) {
+      lockWaiting = true;
+      btn.disabled = true; $('lock-err').hidden = false; $('lock-err').textContent = t('lockWait', { s: Math.min(left, 30) });
+      setTimeout(lockWait, 1000);
+    } else {
+      btn.disabled = false;
+      if (lockWaiting) { lockWaiting = false; $('lock-err').hidden = true; }
+    }
+  }
+  function submitPin() {
+    var pin = $('lock-pin').value.trim();
+    if ((Number(getPref('lockUntil')) || 0) > Date.now() || !pin) return;
+    checkPin(pin).then(function (ok) {
+      if (ok) { unlock(); return; }
+      var fails = (Number(getPref('lockFails')) || 0) + 1;
+      setPref('lockFails', fails);
+      $('lock-pin').value = '';
+      $('lock-err').hidden = false; $('lock-err').textContent = t('lockBad');
+      if (fails % 5 === 0) { setPref('lockUntil', Date.now() + 30000); lockWait(); }
+    }).catch(showError);
+  }
+  function tryBio() {
+    var TR = trackPlugin();
+    if (!TR || !locked) return;
+    TR.bioAuth({ title: t('lockTitle'), subtitle: t('appName'), cancel: t('lockUsePin') }).then(unlock, function () { $('lock-pin').focus(); });
+  }
+  $('lock-form').addEventListener('submit', function (e) { e.preventDefault(); submitPin(); });
+  $('lock-bio').addEventListener('click', tryBio);
+  $('lock-forgot').addEventListener('click', function () {
+    confirmBox(t('lockForgotConfirm'), t('wipeBtn')).then(function (ok) {
+      if (!ok) return;
+      wipeEverything().then(function () { setPref('lock', null); unlock(); toast(t('wiped')); }).catch(showError);
+    });
+  });
+  lockDlg.addEventListener('cancel', function (e) { e.preventDefault(); });
+  function openPinSetup() {
+    if (!cryptoOk()) { toast(t('errGeneric')); return; }
+    openDialog(lockCfg() ? t('lockChange') : t('lockSet'), '<p class="muted">' + esc(t('lockSetInfo')) + '</p>' +
+      '<label>' + esc(t('lockPin')) + '<input type="password" name="pin1" inputmode="numeric" autocomplete="new-password" maxlength="8"></label>' +
+      '<label>' + esc(t('lockPin2')) + '<input type="password" name="pin2" inputmode="numeric" autocomplete="new-password" maxlength="8"></label>',
+    { kind: 'pin', onSubmit: function () {
+      var a = dlgForm.elements.pin1.value.trim(), b = dlgForm.elements.pin2.value.trim();
+      if (!PIN_RE.test(a)) return t('lockPinBad');
+      if (a !== b) return t('lockPinMismatch');
+      return savePin(a).then(function () { toast(t('lockOn')); openSettings(); return null; });
+    } });
+  }
+  function lockSettingsHtml() {
+    var c = lockCfg();
+    return '<h3 class="sec">' + esc(t('lockSection')) + '</h3>' +
+      '<p class="muted small-note">' + esc(t('lockNote')) + '</p>' +
+      (c ? '<label>' + esc(t('lockDelay')) + '<select id="s-lockdelay">' + LOCK_DELAYS.map(function (d) {
+        return '<option value="' + d + '"' + (d === lockDelay() ? ' selected' : '') + '>' + esc(d ? t('lockAfter', { m: d / 60 }) : t('lockImmediately')) + '</option>';
+      }).join('') + '</select></label>' +
+        (trackPlugin() ? '<label class="check-row" id="s-bio-row" hidden><input type="checkbox" id="s-bio"' + (c.bio ? ' checked' : '') + '> ' + esc(t('lockBio')) + '</label>' : '') +
+        '<div class="two"><button type="button" class="btn" data-act="lock-set">' + icon('lock') + ' ' + esc(t('lockChange')) + '</button>' +
+        '<button type="button" class="btn danger" data-act="lock-off">' + esc(t('lockOff')) + '</button></div>'
+        : '<button type="button" class="btn" data-act="lock-set">' + icon('lock') + ' ' + esc(t('lockSet')) + '</button>');
+  }
+  // Odtlačok sa ponúkne len ak ho telefón má nastavený.
+  function showBioOption() {
+    var row = $('s-bio-row'), TR = trackPlugin();
+    if (!row || !TR) return;
+    TR.bioCheck().then(function (r) { if (r && r.available) row.hidden = false; }).catch(function () {});
   }
 
   // ---------- Nastavenia ----------
@@ -2055,15 +2676,46 @@
       '<button type="button" class="btn" data-act="restore">' + icon('upload') + ' ' + esc(t('importBtnLong')) + '</button>' +
       '<div class="two"><button type="button" class="btn" data-act="export-gpx">' + icon('map') + ' GPX</button><button type="button" class="btn" data-act="export-csv">' + icon('download') + ' CSV</button></div>' +
       '<p class="muted small-note">' + esc(t('exportHint')) + '</p>' +
+      '<label>' + esc(t('backupRemind')) + '<select id="s-backupevery">' + BACKUP_EVERY.map(function (d) {
+        return '<option value="' + d + '"' + (d === backupEvery() ? ' selected' : '') + '>' + esc(d ? t('everyDays', { n: d }) : t('off')) + '</option>';
+      }).join('') + '</select></label>' +
       '<button type="button" class="btn danger" data-act="wipe">' + icon('trash') + ' ' + esc(t('wipeBtn')) + '</button></div>' +
-      (trackPlugin() ? '<h3 class="sec">' + esc(t('tabTracks')) + '</h3><p class="muted small-note">' + esc(t('trkPowerText')) + '</p><button type="button" class="btn" data-act="power-dlg">' + esc(t('trkPowerTitle')) + '</button>' : '') +
+      '<h3 class="sec">' + esc(t('tabTracks')) + '</h3>' +
+      '<label class="check-row"><input type="checkbox" id="s-near"' + (nearOn() ? ' checked' : '') + '> ' + esc(t('nearSetting')) + '</label>' +
+      '<label>' + esc(t('nearRadius')) + '<select id="s-nearr">' + NEAR_RADII.map(function (r) {
+        return '<option value="' + r + '"' + (r === nearR() ? ' selected' : '') + '>' + esc(fmtDist(r)) + '</option>';
+      }).join('') + '</select></label>' +
+      '<p class="muted small-note">' + esc(t('nearHint')) + '</p>' +
+      (trackPlugin() ? '<p class="muted small-note">' + esc(t('trkPowerText')) + '</p><button type="button" class="btn" data-act="power-dlg">' + esc(t('trkPowerTitle')) + '</button>' : '') +
+      lockSettingsHtml() +
       '<h3 class="sec">' + esc(t('privacyTitle')) + '</h3>' +
-      '<div class="legal"><ul><li>' + esc(t('priv1')) + '</li><li>' + esc(t('priv2')) + '</li><li>' + esc(t('priv3')) + '</li><li>' + esc(t('priv4')) + '</li><li>' + esc(t('priv6')) + '</li><li>' + esc(t('priv5')) + '</li></ul>' +
+      '<div class="legal"><ul><li>' + esc(t('priv1')) + '</li><li>' + esc(t('priv2')) + '</li><li>' + esc(t('priv3')) + '</li><li>' + esc(t('priv4')) + '</li><li>' + esc(t('priv6')) + '</li><li>' + esc(t('priv7')) + '</li><li>' + esc(t('priv5')) + '</li></ul>' +
       '<p style="margin-top:6px">' + esc(t('aboutText')) + ' <a href="THIRD-PARTY-NOTICES.txt" target="_blank" rel="noopener">' + esc(t('licenses')) + '</a> · <a href="LICENSE" target="_blank" rel="noopener">' + esc(t('appLicense')) + '</a></p></div>';
     openDialog(t('settings'), html, { kind: 'settings' });
+    showBioOption();
   }
 
   // ---------- Udalosti ----------
+  // V natívnej appke ide odkaz geo: cez plugin: bez mapovej aplikácie sa bod otvorí na OpenStreetMap v prehliadači
+  // (inak by klik potichu nič neurobil). Staršie APK bez openGeo nechá odkaz na systém ako doteraz.
+  document.addEventListener('click', function (e) {
+    var a = e.target.closest ? e.target.closest('a[href^="geo:"]') : null, TR = trackPlugin();
+    if (!a || !TR || a.dataset.raw) return;
+    var m = /^geo:(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)/.exec(a.getAttribute('href'));
+    if (!m) return;
+    e.preventDefault();
+    var lat = Number(m[1]), lon = Number(m[2]);
+    var go = function (href) {
+      var l = document.createElement('a');
+      l.href = href; l.target = '_blank'; l.rel = 'noopener noreferrer'; l.dataset.raw = '1';
+      document.body.appendChild(l); l.click(); l.remove();
+    };
+    TR.openGeo({ lat: lat, lon: lon }).catch(function (err) {
+      var code = String(err && (err.code || err.message) || '');
+      if (/no-app/.test(code)) go(UT.osmUrl(lat, lon));
+      else go(a.getAttribute('href'));
+    });
+  }, true);
   document.addEventListener('click', function (e) {
     var el = e.target.closest ? e.target : null;
     if (!el) return;
@@ -2146,6 +2798,22 @@
     else if (a === 'power-dlg') openPowerDialog();
     else if (a === 'power-ask' || a === 'power-vendor') { var TRp = trackPlugin(); if (TRp) (a === 'power-ask' ? TRp.askBattery() : TRp.vendorSettings()).catch(function () {}).then(closeDialog); }
     else if (a === 'close') closeDialog();
+    else if (a === 'season-show') { var nw = new Date(); filt.month = nw.getMonth() + 1; filt.year = 0; if (here && filt.sort === 'date') filt.sort = 'dist'; render(); }
+    else if (a === 'season-hide') { var nh = new Date(); setPref('seasonHide', nh.getFullYear() + '-' + (nh.getMonth() + 1)); render(); }
+    else if (a === 'backup-snooze') { setPref('backupSnooze', UT.isoDate(new Date(Date.now() + 7 * 86400000))); render(); }
+    else if (a === 'visit-add') openVisit(id);
+    else if (a === 'visit-del') deleteVisit(id, act.dataset.visit);
+    else if (a === 'share-find') openShare(id);
+    else if (a === 'base-here') openBaseDialog(findById(id));
+    else if (a === 'rec-pause') { if (rec && rec.paused) resumeRec(); else pauseRecording(); }
+    else if (a === 'back-dlg') openBackDialog();
+    else if (a === 'back-start') navBack('start');
+    else if (a === 'back-car') navBack('car');
+    else if (a === 'car-set') setCarHere();
+    else if (a === 'car-clear') { setPref('car', null); openBackDialog(); if (view === 'map') drawMap(); }
+    else if (a === 'track-edit') openTrackEdit(id);
+    else if (a === 'lock-set') openPinSetup();
+    else if (a === 'lock-off') { setPref('lock', null); toast(t('lockOffDone')); openSettings(); }
   });
   document.addEventListener('change', function (e) {
     var el = e.target;
@@ -2163,6 +2831,20 @@
     else if (el.id === 's-coord') { state.settings.coordFmt = el.value; save(); }
     else if (el.id === 's-autogps') setPref('autoGps', el.checked);
     else if (el.id === 's-areakm') setPref('areaKm', Number(el.value));
+    else if (el.id === 'f-year') { filt.year = Number(el.value) || 0; render(); }
+    else if (el.id === 'f-month') { filt.month = Number(el.value) || 0; render(); }
+    else if (el.id === 's-backupevery') setPref('backupEvery', Number(el.value));
+    else if (el.id === 's-near') { setPref('nearAlert', el.checked); syncNear(); }
+    else if (el.id === 's-nearr') { setPref('nearR', Number(el.value)); syncNear(); }
+    else if (el.id === 's-lockdelay') setPref('lockDelay', Number(el.value));
+    else if (el.id === 's-bio') {
+      var lc = lockCfg();
+      if (!lc) return;
+      if (!el.checked) { lc.bio = false; setPref('lock', lc); return; }
+      // zapnutie sa potvrdí odtlačkom (overí, že funguje)
+      var TRb = trackPlugin();
+      TRb.bioAuth({ title: t('lockBio'), subtitle: t('appName'), cancel: t('cancel') }).then(function () { lc.bio = true; setPref('lock', lc); toast(t('lockOn')); }, function () { el.checked = false; });
+    }
   });
   document.addEventListener('input', function (e) {
     if (e.target.id === 'q') {
@@ -2178,6 +2860,9 @@
   document.querySelectorAll('#tabs button').forEach(function (b) { b.addEventListener('click', function () { setView(b.dataset.tab); }); });
   $('btn-add').addEventListener('click', function () { openEditor(null); });
   $('rec-stop').addEventListener('click', stopRecording);
+  $('rec-add').addEventListener('click', function () { openEditor(null, { quick: true }); });
+  $('rec-pause').addEventListener('click', function () { if (rec && rec.paused) resumeRec(); else pauseRecording(); });
+  $('rec-back').addEventListener('click', openBackDialog);
   $('btn-settings').addEventListener('click', openSettings);
   $('btn-home').addEventListener('click', function () { setView('list'); });
 
@@ -2194,6 +2879,7 @@
   if (AppP) {
     AppP.addListener('backButton', function () {
       if ($('cdlg').open) $('cdlg').close();
+      else if (locked) AppP.minimizeApp();
       else if (dlg.open) {
         if (dlg.dataset.kind === 'editor' && photoIdx >= 0 && !dlgBody.querySelector('#f-coords')) { showEditor(); return; }
         closeDialog();
@@ -2204,6 +2890,10 @@
   }
   // Pri odchode do pozadia sa sledovanie polohy na mape zastaví (šetrí batériu).
   document.addEventListener('visibilitychange', function () {
+    // zámok: po návrate z pozadia (po nastavenom čase)
+    if (document.hidden) hiddenAt = Date.now();
+    else if (lockCfg() && !locked && hiddenAt && Date.now() - hiddenAt >= lockDelay() * 1000) lockNow();
+    else if (locked && lockCfg() && lockCfg().bio && trackPlugin()) setTimeout(tryBio, 300);
     if (document.hidden && mapGps != null) { stopMapGps(); var b = main.querySelector('[data-map="me"]'); if (b) b.classList.remove('on'); }
     if (rec) {
       if (document.hidden) saveRec();
@@ -2217,6 +2907,7 @@
     applyPalette();
     applyFont();
     applyLang(getPref('lang') || detectLang());
+    lockNow();
     setView('list');
     UTStore.open().then(UTStore.loadState).then(function (raw) {
       state = UT.normalizeState(raw || UT.emptyState());

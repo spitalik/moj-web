@@ -11,7 +11,7 @@
    5. Rozprávanie = zvuk dlhý aspoň 0,5 s, v ktorom je aspoň tretina snímok znelá (hlas 85–400 Hz)
       a výška hlasu sa mení (melódia reči, nie stály tón spotrebiča; skoky o oktávu sa zrovnajú).
       Chrápanie býva tiež znelé (okolo 85–120 Hz): zvuk v tvare chrápania sa preto najprv posudzuje ako chrápanie,
-      rozprávanie do 30 s od chrápania sa neráta a reč nemôže mať takmer všetku energiu pod 500 Hz (podiel < 0,85). Rozprávanie s pauzami do 20 s je jedna epizóda.
+      rozprávanie do 30 s od chrápania sa neráta a reč musí mať energiu rozloženú ako reč: pod 500 Hz aspoň 25 % (nie budík ani melódia) a menej ako 85 % (nie hlboký výdych). Rozprávanie s pauzami do 20 s je jedna epizóda.
       Appka nerozlíši, kto hovorí: aj partner, televízor či rádio sa zarátajú.
    Ostatné zvuky sú hluk. Výsledok je odhad, nie meranie zdravotníckym prístrojom. */
 (function (root) {
@@ -30,6 +30,9 @@
   const TALK_NEAR_SNORE = 30000;   // reč tak blízko chrápania je skôr znelé chrápanie
   // reč má veľa energie aj nad 500 Hz (formanty, sykavky); osamotený výdych chrápania má skoro všetku pod 500 Hz
   const TALK_MAX_LOW = 0.85;
+  // ...a zároveň dosť energie pod 500 Hz (hlas a prvý formant); budík či melódia z telefónu (tón nad 1 kHz)
+  // má pod 500 Hz skoro nič, YIN v ňom len nájde skákajúce podtóny
+  const TALK_MIN_LOW = 0.25;
 
   function Detector(opts) {
     opts = opts || {};
@@ -107,7 +110,9 @@
   // Má zvuk znaky reči? Výšky hlasu sa najprv zrovnajú k mediánu (chyby o oktávu), potom rozptyl v poltónoch.
   function talky(ev, dur) {
     const fs = ev.fs, vn = fs.length;
-    if (dur < TALK_MIN_DUR || vn < TALK_VOICED || vn / ev.n < TALK_SHARE || ev.loudLow / ev.loudN >= TALK_MAX_LOW) return false;
+    if (dur < TALK_MIN_DUR || vn < TALK_VOICED || vn / ev.n < TALK_SHARE ) return false;
+    const low = ev.loudLow / ev.loudN;
+    if (low < TALK_MIN_LOW || low >= TALK_MAX_LOW) return false;
     const med = fs.slice().sort((a, b) => a - b)[vn >> 1];
     let m = 0, m2 = 0;
     fs.forEach(f => {

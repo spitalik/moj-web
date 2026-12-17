@@ -307,7 +307,7 @@ test('mapový podklad: výrez, dopyt, spracovanie dát OSM a podvrhnutá odpove�
   near(UT.distance({ lat: b.s, lon: 19.1 }, { lat: b.n, lon: 19.1 }), 10000, 30, 'výška výrezu');
   near(UT.distance({ lat: 48.7, lon: b.w }, { lat: 48.7, lon: b.e }), 10000, 60, 'šírka výrezu');
   const q = UT.overpassQuery(b, 5);
-  assert.ok(q.indexOf('[bbox:' + [b.s, b.w, b.n, b.e].join(',') + ']') > 0 && /way\[building\]/.test(q) && /out tags geom qt;$/.test(q));
+  assert.ok(q.indexOf('[bbox:' + [b.s, b.w, b.n, b.e].join(',') + ']') > 0 && /way\[building\]/.test(q) && /out tags geom qt;relation\[route~"\^\(hiking\|foot\)\$"\];out tags geom\([-\d.,]+\) qt;$/.test(q));
   assert.ok(!/building/.test(UT.overpassQuery(b, 20)), 'pri 20 km bez budov');
   assert.strictEqual(UT.baseKind({ highway: 'primary_link' }, 'way'), 'r2');
   assert.strictEqual(UT.baseKind({ highway: 'footway' }, 'way'), 'pa');
@@ -351,6 +351,70 @@ test('mapový podklad: výrez, dopyt, spracovanie dát OSM a podvrhnutá odpove�
   assert.ok(UT.bboxInside(UT.bboxAround(48.7, 19.1, 2), b) && !UT.bboxInside(b, UT.bboxAround(48.7, 19.1, 2)));
 });
 
+test('návštevy, sezóna a filter roka / mesiaca', () => {
+  const f = UT.cleanFind({ id: 'a', cat: 'x', date: '2024-09-10', lat: 48, lon: 19, visits: [
+    { id: 'v1', date: '2025-09-01', qty: '3', note: 'pekné' }, { id: 'v1', date: '2025-09-02' }, { id: 'v2', date: '2025-13-01' },
+    { id: '<img>', date: '2025-01-01' }, { id: 'v3', date: '2026-06-05', qty: 'x'.repeat(100), note: 'n'.repeat(900) }, null, 'zlé', { id: 'v4' }] }, ['x']);
+  assert.deepStrictEqual(f.visits.map(v => v.id), ['v3', 'v1']);               // duplicitné, zlý dátum, zlé id preč; od najnovšej
+  assert.strictEqual(f.visits[0].qty.length, 40); assert.strictEqual(f.visits[0].note.length, 500);
+  assert.deepStrictEqual(UT.cleanFind({ id: 'b', cat: 'x', visits: { length: 5 } }, ['x']).visits, []);
+  const g = UT.cleanFind({ id: 'b', cat: 'x', date: '2026-03-01' }, ['x']);
+  assert.deepStrictEqual(UT.filterFinds([f, g], { month: 9 }).map(x => x.id), ['a']);
+  assert.deepStrictEqual(UT.filterFinds([f, g], { year: 2025 }).map(x => x.id), ['a']);   // podľa návštevy
+  assert.deepStrictEqual(UT.filterFinds([f, g], { year: 2026, month: 3 }).map(x => x.id), ['b']);
+  assert.deepStrictEqual(UT.filterFinds([f, g], { q: 'pekne' }).map(x => x.id), ['a']);   // hľadá aj v poznámke návštevy
+  assert.deepStrictEqual(UT.filterFinds([g, f], {}).map(x => x.id), ['a', 'b']);         // posledná aktivita (návšteva 2026-06)
+  assert.strictEqual(UT.seasonFinds([f, g], 9, 2026).length, 1);
+  assert.strictEqual(UT.seasonFinds([f, g], 3, 2026).length, 0);                         // len minulé roky
+  const st = UT.normalizeState({ cats: [], finds: [f] });
+  const back = UT.importJSON(UT.exportJSON(st, {}, []));
+  assert.deepStrictEqual(back.state.finds[0].visits, f.visits);
+});
+
+test('trasy: orezanie, rozdelenie, profil, upozornenie pri nálezisku', () => {
+  const tr = { id: 't', name: 'x', start: 1e12, end: 0, pts: [] };
+  for (let i = 0; i < 50; i++) tr.pts.push([48 + i * 0.0001, 19, i * 10, 5, 300 + i]);
+  const s = UT.trackSlice(tr, 10, 20);
+  assert.strictEqual(s.pts.length, 11); assert.strictEqual(s.pts[0][2], 0); assert.strictEqual(s.start, tr.start + 100000);
+  assert.strictEqual(s.end - s.start, 100000);
+  assert.ok(UT.cleanTrack(s));
+  assert.strictEqual(UT.trackSlice(tr, -5, 999).pts.length, 50);                         // hranice sa orežú
+  const sp = UT.trackSplit(tr, 25, 't2');
+  assert.strictEqual(sp[0].pts.length + sp[1].pts.length, 51); assert.strictEqual(sp[1].id, 't2');
+  assert.deepStrictEqual(sp[0].pts[25].slice(0, 2), sp[1].pts[0].slice(0, 2));
+  assert.strictEqual(UT.trackSplit(tr, 0, 'z'), null); assert.strictEqual(UT.trackSplit(tr, 49, 'z'), null);
+  assert.strictEqual(UT.trackSplit(tr, 5, 'zlé id!'), null);
+  const pr = UT.trackProfile(tr, 20);
+  assert.ok(pr.length <= 20 && pr.length > 10);
+  near(pr[pr.length - 1].d, UT.trackStats(tr).dist, 0.01);
+  near(pr[5].v, 4, 0.2);                                                                // 11,1 m za 10 s = 4 km/h
+  assert.deepStrictEqual(UT.trackProfile({ pts: [] }), []);
+  const f = { id: 'n', lat: 48, lon: 19 }, seen = {};
+  assert.strictEqual(UT.nearFinds({ lat: 48, lon: 19.0003 }, [f, { id: 'np', lat: null, lon: null }], 50, seen).length, 1);
+  assert.strictEqual(UT.nearFinds({ lat: 48, lon: 19.0003 }, [f], 50, seen).length, 0);    // druhýkrát nie
+  UT.nearFinds({ lat: 48, lon: 19.001 }, [f], 50, seen);                                  // 74 m: ešte ostáva ohlásené
+  assert.strictEqual(UT.nearFinds({ lat: 48, lon: 19.0003 }, [f], 50, seen).length, 0);
+  UT.nearFinds({ lat: 48, lon: 19.01 }, [f], 50, seen);                                   // ďaleko: znova sa môže ohlásiť
+  assert.strictEqual(UT.nearFinds({ lat: 48, lon: 19.0003 }, [f], 50, seen).length, 1);
+});
+
+test('mapový podklad: značené turistické trasy (aj podvrhnuté)', () => {
+  assert.strictEqual(UT.hikeKind({ 'osmc:symbol': 'red:white:red_bar' }), 'hr');
+  assert.strictEqual(UT.hikeKind({ colour: 'blue' }), 'hb');
+  assert.strictEqual(UT.hikeKind({ 'osmc:symbol': 'yellow:white:yellow_bar', colour: 'red' }), 'hy');
+  assert.strictEqual(UT.hikeKind({}), 'ho');
+  const j = { elements: [
+    { type: 'relation', tags: { route: 'hiking', 'osmc:symbol': 'green:white:green_bar' }, members: [
+      { type: 'way', geometry: [{ lat: 48, lon: 19 }, { lat: 48.001, lon: 19.001 }, null, { lat: 48.002, lon: 19 }, { lat: 48.003, lon: 19.002 }, { lat: 99, lon: 19 }] },
+      { type: 'way', geometry: 'zlé' }, { type: 'node', lat: 48, lon: 19 }, null, { type: 'way' }] },
+    { type: 'relation', tags: { route: 'bus' }, members: [{ type: 'way', geometry: [{ lat: 48, lon: 19 }, { lat: 48.1, lon: 19.1 }] }] },
+    { type: 'relation', tags: { route: 'foot' }, members: 'zlé' }] };
+  const p = UT.parseOverpass(j);
+  assert.deepStrictEqual(p.feats.map(f => f.k + ':' + f.p.length), ['hg:2']);            // úsek rozdelený v null a v neplatnom bode
+  const area = UT.cleanArea({ id: 'a1', s: 47, w: 18, n: 49, e: 20, feats: p.feats });
+  assert.strictEqual(area.feats.length, 1);
+});
+
 test('odkazy do Máp a slug', () => {
   assert.strictEqual(UT.geoUri(48.1, 17.2), 'geo:48.1,17.2?q=48.1,17.2');
   assert.strictEqual(UT.osmUrl(48.1, 17.2), 'https://www.openstreetmap.org/?mlat=48.1&mlon=17.2#map=17/48.1/17.2');
@@ -377,7 +441,7 @@ test('preklady: každý kľúč z app.js a index.html existuje', () => {
   const keys = new Set();
   for (const m of app.matchAll(/\bt\('([A-Za-z0-9_-]+)'\s*[,)]/g)) keys.add(m[1]);
   (html.match(/data-i18n(?:-aria|-title)?="([^"]+)"/g) || []).forEach(m => keys.add(m.replace(/^[^"]*"|"$/g, '')));
-  ['sortDate', 'sortDist', 'sortName', 'sortRating', 'fontNormal', 'fontLarge', 'fontXLarge', 'csvCat', 'csvLat', 'csvLon'].forEach(k => keys.add(k));
+  ['sortDate', 'sortDist', 'sortName', 'sortRating', 'fontNormal', 'fontLarge', 'fontXLarge', 'csvCat', 'csvLat', 'csvLon', 'csvLastVisit'].forEach(k => keys.add(k));
   for (let i = 0; i < 8; i++) keys.add('dir' + i);
   UT.DEFAULT_CATS.forEach(c => keys.add('cat_' + c.key));
   const missing = [...keys].filter(k => !(k in sk));

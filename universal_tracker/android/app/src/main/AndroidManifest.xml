@@ -77,6 +77,10 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_LOCATION" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <!-- vibrácia pri upozornení na známe nálezisko -->
+    <uses-permission android:name="android.permission.VIBRATE" />
+    <!-- odtlačok prsta pre zámok appky -->
+    <uses-permission android:name="android.permission.USE_BIOMETRIC" />
     <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
     <!-- Odfotenie nálezu cez fotoaparát (výber súboru s capture) -->
     <uses-permission android:name="android.permission.CAMERA" />

@@ -75,7 +75,8 @@ global.AudioContext = function () {
   this.createAnalyser = () => ({ fftSize: 2048, frequencyBinCount: 1024, smoothingTimeConstant: 0,
     // s mic.f0 hlas (pílovitý priebeh s danou výškou), inak stály signál
     getFloatTimeDomainData(a) { if (mic.f0) for (let i = 0; i < a.length; i++) a[i] = mic.amp * 2 * ((i * mic.f0 / 48000) % 1 - 0.5); else a.fill(mic.amp); },
-    getFloatFrequencyData(a) { a.fill(-120); a[mic.low ? 9 : 60] = -20; } });
+    // mic.mix: reč (polovica energie pod 500 Hz, polovica vyššie), inak jeden tón nízko (chrápanie) alebo vysoko
+    getFloatFrequencyData(a) { a.fill(-120); if (mic.mix) a[9] = -20; a[mic.low ? 9 : 60] = -20; } });
 };
 global.window.AudioContext = global.AudioContext;
 // skutočný Blob z Node
@@ -1636,13 +1637,13 @@ async function asyncTests() {
       const sec = i / 10, w = sec % 2.5;
       const talking = ((sec >= 120 && sec < 130) || (sec >= 600 && sec < 607.5)) && w < 2;
       const hum = sec >= 800 && sec < 804;
-      mic.amp = talking || hum ? 0.03 : 0.001; mic.low = hum;
+      mic.amp = talking || hum ? 0.03 : 0.001; mic.low = hum; mic.mix = talking;
       mic.f0 = talking ? 120 + 35 * Math.sin(sec * 3) : hum ? 100 : 0;
       tickAll();
       if (i % 50 === 0) await flush();
       if (i === 1400) assert.strictEqual(String(els['#n-talk'].textContent), '1', 'nočná obrazovka neukazuje rozprávanie: ' + els['#n-talk'].textContent);
     }
-    mic.f0 = 0; mic.amp = 0.001; mic.low = false;
+    mic.f0 = 0; mic.amp = 0.001; mic.low = false; mic.mix = false;
     click({ act: 'askStopNight' }); click({ act: 'modalOk' });
     for (let i = 0; i < 5; i++) await flush();
     click({ act: 'close' });
@@ -1704,12 +1705,13 @@ async function asyncTests() {
   await at('natívny Android: mikrofón počúva služba (nie WebView), snímky po dávkach, ukážky a celá noc z AAC, obnova po páde WebView', async () => {
     // HyperOS ukončí proces WebView, ktorý pri zhasnutej obrazovke minie > 2 % procesora – mikrofón preto číta služba
     const S = window.SleepSound, N = 2048, td = new Float32Array(N), fd = new Float32Array(N / 2);
-    const snap = (amp, low) => { const hz = low ? 150 : 2500; for (let i = 0; i < N; i++) td[i] = amp * 1.41 * Math.sin(2 * Math.PI * hz * i / 48000); S.spectrumDb(td, fd); return [S.levelDb(td), S.lowRatio(fd, 48000, N)]; };
+    // low: tón 150 Hz (chrápanie), 'mix': 150 Hz + 2,5 kHz (reč), inak 2,5 kHz
+    const snap = (amp, low) => { for (let i = 0; i < N; i++) { const a = Math.sin(2 * Math.PI * 150 * i / 48000), b = Math.sin(2 * Math.PI * 2500 * i / 48000); td[i] = amp * 1.41 * (low === 'mix' ? (a + b) / 1.41 : low ? a : b); } S.spectrumDb(td, fd); return [S.levelDb(td), S.lowRatio(fd, 48000, N)]; };
     const QUIET = snap(0.001, false), SNORE = snap(0.02, true);
     const ticks = { t: [], db: [], low: [], f0: [] };
     const hear = (sec, snoring) => { for (let i = 0; i < sec * 10; i++) { fakeNow += 100; const v = snoring && (i / 10) % 4 < 1.2 ? SNORE : QUIET; ticks.t.push(fakeNow); ticks.db.push(v[0]); ticks.low.push(v[1]); ticks.f0.push(0); } };
     // reč: výšku hlasu počíta služba (f0 v Hz), slová po 2 s s krátkymi pauzami
-    const SPEAK = snap(0.02, false);
+    const SPEAK = snap(0.02, 'mix');
     const speak = sec => { for (let i = 0; i < sec * 10; i++) { fakeNow += 100; const on = (i / 10) % 2.5 < 2, v = on ? SPEAK : QUIET; ticks.t.push(fakeNow); ticks.db.push(v[0]); ticks.low.push(v[1]); ticks.f0.push(on ? 120 + 30 * Math.sin(i / 3) : 0); } };
     // vyzdvihovanie snímok ide cez setTimeout (1–10 s): spúšťame ho ručne
     const realST = global.setTimeout, polls = [];

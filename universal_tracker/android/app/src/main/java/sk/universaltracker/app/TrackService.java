@@ -43,6 +43,89 @@ public class TrackService extends Service implements LocationListener {
     static volatile long startedAt = 0;
     static volatile String error = null;
 
+    // ---------- Upozornenie pri známom nálezisku ----------
+    static final String NEAR_CHANNEL = "near";
+    static final class NearPoint {
+        final double lat, lon; final String name; boolean announced;
+        NearPoint(double lat, double lon, String name) { this.lat = lat; this.lon = lon; this.name = name; }
+    }
+    private static final Object NEAR_LOCK = new Object();
+    private static List<NearPoint> near = new ArrayList<>();
+    private static double nearR = 50;
+    private static String nearTitle = "";
+    private static int nearNotif = 100;
+
+    static File nearFile(Context c) { return new File(c.getFilesDir(), "track-near.json"); }
+
+    /** Zoznam sa uloží aj do súboru: po obnove služby systémom (bez appky) upozornenia fungujú ďalej. */
+    static void setNear(Context c, List<NearPoint> list, double r, String title) {
+        try {
+            org.json.JSONArray a = new org.json.JSONArray();
+            for (NearPoint p : list) a.put(new org.json.JSONArray().put(p.lat).put(p.lon).put(p.name));
+            org.json.JSONObject o = new org.json.JSONObject().put("r", r).put("title", title).put("pts", a);
+            try (FileWriter w = new FileWriter(nearFile(c), false)) { w.write(o.toString()); }
+        } catch (Exception e) { /* len v pamäti */ }
+        setNear(list, r, title);
+    }
+
+    private void loadNear() {
+        synchronized (NEAR_LOCK) { if (!near.isEmpty()) return; }
+        File f = nearFile(this);
+        if (!f.exists()) return;
+        try (BufferedReader r = new BufferedReader(new FileReader(f))) {
+            StringBuilder sb = new StringBuilder(); String line;
+            while ((line = r.readLine()) != null) sb.append(line);
+            org.json.JSONObject o = new org.json.JSONObject(sb.toString());
+            org.json.JSONArray a = o.optJSONArray("pts");
+            List<NearPoint> list = new ArrayList<>();
+            for (int i = 0; a != null && i < a.length() && i < 20000; i++) {
+                org.json.JSONArray q = a.optJSONArray(i);
+                if (q == null) continue;
+                double la = q.optDouble(0, Double.NaN), lo = q.optDouble(1, Double.NaN);
+                if (Double.isNaN(la) || Double.isNaN(lo) || Math.abs(la) > 90 || Math.abs(lo) > 180) continue;
+                list.add(new NearPoint(la, lo, q.optString(2, "")));
+            }
+            setNear(list, Math.max(10, Math.min(1000, o.optDouble("r", 50))), o.optString("title", ""));
+        } catch (Exception e) { /* bez upozornení */ }
+    }
+
+    static void setNear(List<NearPoint> list, double r, String title) {
+        synchronized (NEAR_LOCK) {
+            // už ohlásené náleziská ostanú ohlásené (zoznam sa posiela znova pri každej zmene nálezov)
+            for (NearPoint p : list) for (NearPoint o : near) if (o.announced && o.lat == p.lat && o.lon == p.lon) { p.announced = true; break; }
+            near = list; nearR = r; nearTitle = title;
+        }
+    }
+
+    private void checkNear(Location l) {
+        if (l.hasAccuracy() && l.getAccuracy() > 60) return;
+        NearPoint hit = null; float best = Float.MAX_VALUE;
+        float[] d = new float[1];
+        synchronized (NEAR_LOCK) {
+            for (NearPoint p : near) {
+                Location.distanceBetween(l.getLatitude(), l.getLongitude(), p.lat, p.lon, d);
+                if (d[0] <= nearR) { if (!p.announced) { p.announced = true; if (d[0] < best) { best = d[0]; hit = p; } } }
+                else if (d[0] > 3 * nearR) p.announced = false;
+            }
+        }
+        if (hit == null) return;
+        NotificationManager nm = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
+        if (nm == null) return;
+        if (Build.VERSION.SDK_INT >= 26 && nm.getNotificationChannel(NEAR_CHANNEL) == null) {
+            NotificationChannel ch = new NotificationChannel(NEAR_CHANNEL, nearTitle.isEmpty() ? "Near" : nearTitle, NotificationManager.IMPORTANCE_HIGH);
+            ch.enableVibration(true);
+            ch.setVibrationPattern(new long[] { 0, 300, 150, 300 });
+            nm.createNotificationChannel(ch);
+        }
+        Intent open = new Intent(this, MainActivity.class).setFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_CLEAR_TOP);
+        PendingIntent pi = PendingIntent.getActivity(this, 1, open, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
+        Notification.Builder b = Build.VERSION.SDK_INT >= 26 ? new Notification.Builder(this, NEAR_CHANNEL) : new Notification.Builder(this);
+        b.setContentTitle(nearTitle).setContentText(hit.name + " · " + Math.round(best) + " m").setSmallIcon(android.R.drawable.ic_dialog_map)
+            .setContentIntent(pi).setAutoCancel(true);
+        if (Build.VERSION.SDK_INT < 26) b.setVibrate(new long[] { 0, 300, 150, 300 }).setPriority(Notification.PRIORITY_HIGH);
+        try { nm.notify(nearNotif++ % 1000 + 100, b.build()); } catch (Exception e) { /* bez upozornenia */ }
+    }
+
     private PowerManager.WakeLock wakeLock;
     private LocationManager lm;
     private FileWriter out;
@@ -76,6 +159,7 @@ public class TrackService extends Service implements LocationListener {
             startedAt = sp.getLong("startedAt", System.currentTimeMillis());
         }
         if (points.isEmpty()) restoreFromFile();
+        loadNear();
 
         startForegroundNow(title, text);
         if (!running) {
@@ -142,6 +226,7 @@ public class TrackService extends Service implements LocationListener {
         double acc = l.hasAccuracy() ? l.getAccuracy() : 999;
         double[] p = { l.getLatitude(), l.getLongitude(), (double) l.getTime(), acc, alt };
         synchronized (LOCK) { points.add(p); }
+        checkNear(l);
         if (out != null) {
             try {
                 out.write(p[0] + "," + p[1] + "," + (long) p[2] + "," + Math.round(acc) + "," + (Double.isNaN(alt) ? "" : String.valueOf(Math.round(alt))) + "\n");
@@ -169,6 +254,8 @@ public class TrackService extends Service implements LocationListener {
         if (clear) {
             synchronized (LOCK) { points.clear(); }
             dataFile(c).delete();
+            nearFile(c).delete();
+            setNear(new ArrayList<>(), 50, "");
             startedAt = 0;
         }
     }

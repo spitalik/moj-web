@@ -89,12 +89,41 @@
       note: str(f.note, 4000),
       photos: Array.isArray(f.photos) ? f.photos.filter(function (p, i, a) { return typeof p === 'string' && ID_RE.test(p) && a.indexOf(p) === i; }).slice(0, MAX_PHOTOS) : [],
       fav: f.fav === true,
+      visits: cleanVisits(f.visits),
       created: num(f.created, 0, 4102444800000) || 0,
       updated: num(f.updated, 0, 4102444800000) || 0
     };
     if (out.acc !== null) out.acc = Math.round(out.acc);
     if (out.alt !== null) out.alt = Math.round(out.alt);
     return out;
+  }
+
+  // Návštevy náleziska: [{ id, date, qty, note }] zoradené od najnovšej (najviac MAX_VISITS).
+  var MAX_VISITS = 300;
+  function cleanVisits(list) {
+    if (!Array.isArray(list)) return [];
+    var out = [], seen = Object.create(null);
+    for (var i = 0; i < list.length && out.length < MAX_VISITS; i++) {
+      var v = list[i];
+      if (!v || typeof v !== 'object' || !ID_RE.test(v.id) || v.id in seen || !parseISO(v.date)) continue;
+      seen[v.id] = 1;
+      out.push({ id: v.id, date: v.date, qty: str(v.qty, 40), note: str(v.note, 500) });
+    }
+    out.sort(function (a, b) { return a.date < b.date ? 1 : a.date > b.date ? -1 : 0; });
+    return out;
+  }
+  // Všetky dátumy nálezu (pôvodný a návštevy) – pre sezónny prehľad.
+  function findDates(f) {
+    var d = f.date ? [f.date] : [];
+    (f.visits || []).forEach(function (v) { d.push(v.date); });
+    return d;
+  }
+  // Nálezy, ktoré mali v danom mesiaci (1–12) nález alebo návštevu v inom roku ako rok `year`.
+  function seasonFinds(finds, month, year) {
+    var mm = (month < 10 ? '0' : '') + month;
+    return finds.filter(function (f) {
+      return findDates(f).some(function (d) { return d.slice(5, 7) === mm && Number(d.slice(0, 4)) !== year; });
+    });
   }
 
   function emptyState() {
@@ -259,8 +288,13 @@
     var list = finds.filter(function (f) {
       if (opts.cats && opts.cats.indexOf(f.cat) < 0) return false;
       if (opts.fav && !f.fav) return false;
+      // rok / mesiac: stačí nález alebo ktorákoľvek návšteva v tom období
+      if (opts.year || opts.month) {
+        var yy = opts.year ? String(opts.year) : '', mm = opts.month ? (opts.month < 10 ? '0' : '') + opts.month : '';
+        if (!findDates(f).some(function (d) { return (!yy || d.slice(0, 4) === yy) && (!mm || d.slice(5, 7) === mm); })) return false;
+      }
       if (q) {
-        var hay = fold([f.title, f.note, f.qty, catName ? catName(f.cat) : ''].join(' '));
+        var hay = fold([f.title, f.note, f.qty, catName ? catName(f.cat) : ''].concat((f.visits || []).map(function (v) { return v.qty + ' ' + v.note; })).join(' '));
         if (q.split(/\s+/).some(function (w) { return hay.indexOf(w) < 0; })) return false;
       }
       return true;
@@ -278,8 +312,14 @@
     });
     return list;
   }
+  // Posledná aktivita: novšia z dátumu nálezu a poslednej návštevy.
+  function lastDate(f) {
+    var d = (f.date || '') + (f.time || '');
+    if (f.visits && f.visits.length && f.visits[0].date > (f.date || '')) d = f.visits[0].date + '99:99';
+    return d;
+  }
   function cmpDate(a, b) {
-    var x = (a.date || '') + (a.time || ''), y = (b.date || '') + (b.time || '');
+    var x = lastDate(a), y = lastDate(b);
     return x < y ? 1 : x > y ? -1 : (b.created - a.created);
   }
 
@@ -422,6 +462,62 @@
     var dur = pts.length ? pts[pts.length - 1][2] : 0;
     return { dist: dist, dur: Math.max(dur, Math.round((tr.end - tr.start) / 1000) || 0), moving: moving, up: Math.round(up), down: Math.round(down), hi: hi, lo: lo, n: pts.length };
   }
+  // Časť trasy od bodu i po bod j (vrátane): čas sa prepočíta od nového začiatku. Vráti novú trasu (rovnaké id).
+  function trackSlice(tr, i, j) {
+    var n = tr.pts.length;
+    i = Math.max(0, Math.min(n - 1, Math.round(i))); j = Math.max(i, Math.min(n - 1, Math.round(j)));
+    var t0 = n ? tr.pts[i][2] : 0;
+    var pts = tr.pts.slice(i, j + 1).map(function (p) { return [p[0], p[1], p[2] - t0, p[3], p[4]]; });
+    var start = tr.start + t0 * 1000;
+    return { id: tr.id, name: tr.name, start: start, end: start + (pts.length ? pts[pts.length - 1][2] * 1000 : 0), pts: pts, updated: tr.updated, hidden: tr.hidden === true };
+  }
+  // Rozdelí trasu v bode k na dve (bod k je koncom prvej aj začiatkom druhej). null, ak by časť mala menej ako 2 body.
+  function trackSplit(tr, k, id2) {
+    var n = tr.pts.length;
+    k = Math.round(k);
+    if (k < 1 || k > n - 2 || !ID_RE.test(id2)) return null;
+    var a = trackSlice(tr, 0, k), b = trackSlice(tr, k, n - 1);
+    b.id = id2;
+    return [a, b];
+  }
+  // Profil trasy na graf: [{ d: vzdialenosť od začiatku (m), alt: výška alebo null, v: rýchlosť km/h (vyhladená) }],
+  // najviac maxN bodov (rovnomerne podľa vzdialenosti).
+  function trackProfile(tr, maxN) {
+    var pts = tr.pts, out = [], d = 0;
+    maxN = maxN || 300;
+    if (!pts.length) return out;
+    var cum = [0];
+    for (var i = 1; i < pts.length; i++) {
+      d += distance({ lat: pts[i - 1][0], lon: pts[i - 1][1] }, { lat: pts[i][0], lon: pts[i][1] });
+      cum.push(d);
+    }
+    // rýchlosť z okna ±60 s (GPS rýchlosť medzi susednými bodmi príliš skáče)
+    var lo = 0, hi = 0, total = d;
+    var step = total / Math.max(1, maxN - 1), next = 0;
+    for (var k = 0; k < pts.length; k++) {
+      if (cum[k] < next && k < pts.length - 1) continue;
+      next = cum[k] + step;
+      while (lo < k && pts[k][2] - pts[lo][2] > 60) lo++;
+      while (hi < pts.length - 1 && pts[hi + 1][2] - pts[k][2] <= 60) hi++;
+      if (hi < k) hi = k;
+      var dt = pts[hi][2] - pts[lo][2], v = dt > 0 ? (cum[hi] - cum[lo]) / dt * 3.6 : 0;
+      // dlhá prestávka v okne: rýchlosť 0
+      out.push({ d: cum[k], alt: pts[k][4], v: dt > 0 && dt <= 600 ? round(v, 1) : 0 });
+    }
+    return out;
+  }
+  // Upozornenie pri známom nálezisku: vráti nálezy do vzdialenosti r od polohy, ktoré ešte neboli ohlásené
+  // (announced: objekt id → true). Nález sa znova ohlási až po vzdialení na 3 × r (stav sa upraví v announced).
+  function nearFinds(pos, finds, r, announced) {
+    var out = [];
+    finds.forEach(function (f) {
+      if (f.lat == null || f.lon == null) return;
+      var d = distance(pos, f);
+      if (d <= r) { if (!announced[f.id]) { announced[f.id] = true; out.push({ f: f, d: d }); } }
+      else if (d > 3 * r && announced[f.id]) delete announced[f.id];
+    });
+    return out.sort(function (a, b) { return a.d - b.d; });
+  }
   function trackBounds(tr) {
     return bounds(tr.pts.map(function (p) { return { lat: p[0], lon: p[1] }; }));
   }
@@ -444,7 +540,18 @@
   // Poradie kreslenia (spodné vrstvy prvé). Plochy: fa pole, ur zástavba, gr tráva/park, sc kroviny/sad, we mokraď,
   // ro skaly/piesok, fo les, wa voda, bu budova. Čiary: ws potok, wr rieka, tk poľná cesta, pa chodník, r4 účelová,
   // r3 miestna, r2 hlavná, r1 diaľnica, rl železnica. Body: pk vrchol, pl sídlo.
-  var BASE_ORDER = ['fa', 'ur', 'gr', 'sc', 'we', 'ro', 'fo', 'wa', 'bu', 'ws', 'wr', 'tk', 'pa', 'r4', 'r3', 'r2', 'r1', 'rl', 'pk', 'pl'];
+  // Značené turistické trasy (relácie route=hiking/foot): hr červená, hb modrá, hg zelená, hy žltá, ho iná.
+  var BASE_ORDER = ['fa', 'ur', 'gr', 'sc', 'we', 'ro', 'fo', 'wa', 'bu', 'ws', 'wr', 'tk', 'pa', 'r4', 'r3', 'r2', 'r1', 'rl', 'ho', 'hy', 'hg', 'hb', 'hr', 'pk', 'pl'];
+  var HIKE_KINDS = { hr: 1, hb: 1, hg: 1, hy: 1, ho: 1 };
+  // Farba značky z osmc:symbol (prvé slovo, napr. „red:white:red_bar“) alebo z colour.
+  function hikeKind(tg) {
+    var s = String(tg['osmc:symbol'] || '').split(':')[0].trim().toLowerCase() || String(tg.colour || '').trim().toLowerCase();
+    if (s === 'red' || s === '#ff0000') return 'hr';
+    if (s === 'blue' || s === '#0000ff') return 'hb';
+    if (s === 'green' || s === '#008000' || s === '#00ff00') return 'hg';
+    if (s === 'yellow' || s === '#ffff00') return 'hy';
+    return 'ho';
+  }
   var BASE_AREA = { fa: 1, ur: 1, gr: 1, sc: 1, we: 1, ro: 1, fo: 1, wa: 1, bu: 1 };
   var PLACE_RANK = { city: 1, town: 2, village: 3, suburb: 3, hamlet: 4, neighbourhood: 5, quarter: 4, locality: 5, isolated_dwelling: 5 };
 
@@ -469,7 +576,9 @@
       (big ? '' : 'way[building][building!=no];') +
       'node[place~"^(city|town|village|suburb|hamlet|neighbourhood|quarter|locality|isolated_dwelling)$"];' +
       'node[natural=peak];' +
-      ');out tags geom qt;';
+      ');out tags geom qt;' +
+      // turistické trasy: geometria len vnútri výrezu (diaľkové trasy by inak mali stovky km)
+      'relation[route~"^(hiking|foot)$"];out tags geom(' + [b.s, b.w, b.n, b.e].join(',') + ') qt;';
   }
   // Druh prvku podľa značiek OSM (null = nekreslí sa).
   function baseKind(tg, type) {
@@ -479,6 +588,7 @@
       if (tg.natural === 'peak') return 'pk';
       return null;
     }
+    if (type === 'relation' && (tg.route === 'hiking' || tg.route === 'foot')) return hikeKind(tg);
     if ((v = tg.highway)) {
       v = String(v).replace(/_link$/, '');
       if (v === 'motorway' || v === 'trunk') return 'r1';
@@ -572,6 +682,19 @@
           if (pm && pm.length >= 4) segs.push(pm);
         });
         parts = stitch(segs);
+      } else if (e.type === 'relation' && HIKE_KINDS[k] && Array.isArray(e.members)) {
+        // úseky trasy sa kreslia samostatne (nemusia na seba nadväzovať)
+        e.members.slice(0, 5000).forEach(function (m) {
+          if (!m || m.type !== 'way' || !Array.isArray(m.geometry)) return;
+          // body mimo výrezu prídu ako null: úsek sa v nich rozdelí
+          var run = [];
+          m.geometry.concat([null]).forEach(function (q) {
+            var pq = q ? projGeom([q]) : null;
+            if (pq) { run.push(pq[0], pq[1]); return; }
+            if (run.length >= 4) parts.push(run);
+            run = [];
+          });
+        });
       }
       if (!parts.length) continue;
       var f = { k: k, n: '', r: 0, p: parts.map(function (a) { pts += a.length / 2; return new Float64Array(a); }), b: null };
@@ -780,6 +903,7 @@
     parseCoords: parseCoords, fmtCoords: fmtCoords, distance: distance, bearing: bearing, compassIndex: compassIndex,
     project: project, unproject: unproject, niceStep: niceStep, bounds: bounds, geoUri: geoUri, osmUrl: osmUrl,
     filterFinds: filterFinds, fold: fold, exifGps: exifGps, toGPX: toGPX, parseGPX: parseGPX, toCSV: toCSV,
+    cleanVisits: cleanVisits, findDates: findDates, seasonFinds: seasonFinds, trackSlice: trackSlice, trackSplit: trackSplit, trackProfile: trackProfile, nearFinds: nearFinds, hikeKind: hikeKind, HIKE_KINDS: HIKE_KINDS,
     trackAccept: trackAccept, cleanTrack: cleanTrack, cleanTracks: cleanTracks, trackStats: trackStats, trackBounds: trackBounds, mergeTracks: mergeTracks, parseGPXTracks: parseGPXTracks,
     bboxAround: bboxAround, overpassQuery: overpassQuery, baseKind: baseKind, parseOverpass: parseOverpass, cleanArea: cleanArea, bboxInside: bboxInside,
     OVERPASS: OVERPASS, AREA_SIZES: AREA_SIZES, BASE_AREA: BASE_AREA,

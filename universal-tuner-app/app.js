@@ -703,9 +703,12 @@
       '</span></span><span class="chev">›</span></button>';
     const iv = canvasView(), cur = curView(), vs = viewsFor();
     // prepínač zobrazenia pre tento nástroj
-    h += '<div class="seg view-seg" role="group" aria-label="' + esc(T("viewLabel")) + '" style="--n:' + vs.length + '">' +
+    h += '<div class="view-row"><div class="seg view-seg" role="group" aria-label="' + esc(T("viewLabel")) + '" style="--n:' + vs.length + '">' +
       vs.map(v => '<button data-view="' + v + '" type="button" aria-pressed="' + (cur === v) + '">' + T({ instrument: "viewInstrument", gauge: "viewGauge", strobe: "viewStrobe" }[v]) + "</button>").join("") + "</div>";
-    h += "</div>";
+    // kapodaster priamo pri nástroji: tlačidlo otvorí výber pražca
+    if (CAPO_INST.includes(SET.inst) && tu) h += '<button class="capo-btn" data-act="capoPick" type="button" aria-pressed="' + (capoOf() > 0) + '" aria-label="' +
+      esc(capoOf() ? T("capoN", { n: capoOf() }) : T("capoOff")) + " – " + esc(T("capoLabel")) + '">' + T("capoShort") + " " + (capoOf() || "–") + "</button>";
+    h += "</div></div>";
     h += '<div class="card gauge' + (iv ? " instview" : "") + (cur === "strobe" ? " strobe" : "") + '" id="t-gauge" data-state="' + (L ? "listen" : "idle") + '">' + (iv ? '<div class="iv-top">' : gaugeSvg()) +
       '<div class="note" id="t-note">–</div>' + (iv ? "<div>" : "") +
       '<div class="readout"><span id="t-cents"></span><span id="t-hz"></span></div>' +
@@ -1180,6 +1183,19 @@
     if (!w) return "";
     return '<div class="card"><h3>' + T("strDueTitle") + '</h3><p class="small muted">' + T("strDueText", { inst: esc(curInst().name), w }) + "</p>" +
       '<div class="row"><button class="btn" data-act="strNew" type="button" style="flex:1">' + T("strDone") + '</button><button class="btn ghost" data-act="strSnooze" type="button">' + T("strLater") + "</button></div></div>";
+  }
+
+  // Výber kapodastra z obrazovky Ladiť (malé okno s pražcami 1–7)
+  function openCapoPick() {
+    if (!CAPO_INST.includes(SET.inst)) return;
+    const m = $("#modal");
+    m.innerHTML = '<div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="modal-title"><h3 id="modal-title">' + T("capoLabel") + "</h3>" +
+      '<div class="seg capo-seg" style="--n:' + (CAPO_MAX + 1) + '">' +
+      Array.from({ length: CAPO_MAX + 1 }, (_, k) => '<button data-capo="' + k + '" type="button" aria-pressed="' + (capoOf() === k) + '" aria-label="' + esc(k ? T("capoN", { n: k }) : T("capoOff")) + '">' + (k || "–") + "</button>").join("") +
+      '</div><p class="small muted">' + T("capoHint") + '</p><div class="row"><button class="btn ghost" data-act="modalCancel" type="button">' + T("close") + "</button></div></div>";
+    m.hidden = false;
+    modalOk = null;
+    const f = m.querySelector('[aria-pressed="true"]'); if (f) f.focus();
   }
 
   // ---------- Moje nástroje (profily) ----------
@@ -1701,6 +1717,7 @@
       const v = Number(ds.capo);
       if (!CAPO_INST.includes(SET.inst) || !(Number.isInteger(v) && v >= 0 && v <= CAPO_MAX)) return;
       if (v) SET.capo[SET.inst] = v; else delete SET.capo[SET.inst];
+      if (!$("#modal").hidden) closeModal();
       saveSet(); resetTuned(); restartListening(); render(); return;
     }
     if (ds.harm !== undefined) {
@@ -1745,6 +1762,7 @@
         break;
       case "inton": openInton(); break;
       case "sing": openSing(); break;
+      case "capoPick": openCapoPick(); break;
       case "ionAgain": if (UI.ion && UI.ion.idx !== null) intonPick(UI.ion.idx); break;
       case "copyCustom": copyCustom(ds.ci, ds.ct); break;
       case "newProf": openProfileEditor(); break;

@@ -13,7 +13,8 @@ used under its own license, reproduced in full below.
   Bricolage Grotesque (font)                  SIL Open Font License 1.1
   Instrument Sans (font)                      SIL Open Font License 1.1
   Android app only (added by Capacitor):      Apache License 2.0
-    AndroidX libraries, Apache Cordova
+    AndroidX libraries (incl. androidx.biometric
+    for the fingerprint lock), Apache Cordova
     framework, Kotlin standard library,
     kotlinx.coroutines, JetBrains annotations,
     Guava ListenableFuture, JSpecify

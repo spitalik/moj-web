@@ -272,6 +272,36 @@ body.recording .toast { bottom: calc(210px + env(safe-area-inset-bottom, 0px)); 
 .map-ctrl .btn.rec { color: var(--danger); border-color: var(--danger); }
 @media (min-width: 900px) { .fab { right: calc(50% - 340px); } main.map-view ~ .fab { right: 18px; } }
 main.map-view ~ .fab { bottom: calc(150px + env(safe-area-inset-bottom, 0px)); width: 50px; height: 50px; right: 13px; }
+.rec-bar .btn.icon { width: 38px; min-height: 38px; flex: none; }
+body.rec-paused .rec-dot { background: var(--warn); animation: none; }
+/* Tipy v zozname (sezóna, záloha) */
+.tip { display: flex; gap: 12px; align-items: flex-start; padding: 12px 14px; }
+.tip > .ico { width: 26px; height: 26px; color: var(--accent); margin-top: 2px; }
+.tip.warn > .ico { color: var(--warn); }
+.tip-body { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.period select { font-size: 14px; padding: 7px 8px; }
+/* Návštevy */
+.visits { display: flex; flex-direction: column; gap: 6px; border-top: 1px solid var(--line); padding-top: 10px; }
+.visit-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.visit-list li { display: flex; align-items: center; gap: 8px; background: var(--card-2); border-radius: 12px; padding: 6px 6px 6px 12px; }
+.visit-list .v-main { flex: 1; min-width: 0; word-break: break-word; }
+.visit-list .v-main .muted { display: block; }
+/* Prepínač (výška/rýchlosť, orezať/rozdeliť) a grafy */
+.seg { display: flex; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
+.seg button { flex: 1; border: 0; background: var(--card); color: var(--muted); padding: 7px 8px; font-weight: 600; font-size: 13px; }
+.seg button[aria-pressed="true"] { background: var(--card-2); color: var(--fg); box-shadow: inset 0 -2px 0 var(--accent); }
+.seg button:disabled { opacity: .45; }
+.profile { display: flex; flex-direction: column; gap: 6px; }
+.prof-c { width: 100%; height: 150px; display: block; touch-action: none; background: var(--card-2); border-radius: 12px; }
+.tedit-c { width: 100%; height: 220px; display: block; background: var(--card-2); border-radius: 12px; }
+input[type="range"] { padding: 0; background: none; border: 0; accent-color: var(--accent); height: 32px; }
+/* Zámok */
+dialog.lock { width: 100vw; height: 100dvh; max-width: none; max-height: none; margin: 0; border: 0; border-radius: 0; background: var(--bg); }
+dialog.lock::backdrop { background: var(--bg); }
+dialog.lock form { max-width: 340px; margin: 0 auto; min-height: 100%; justify-content: center; align-items: stretch; text-align: center; padding: 24px; }
+dialog.lock .lock-ico { width: 54px; height: 54px; color: var(--accent); align-self: center; stroke-width: 1.5; }
+dialog.lock input { text-align: center; font-size: 26px; letter-spacing: 8px; }
+.link-btn { background: none; border: 0; color: var(--muted); text-decoration: underline; padding: 8px; font-size: 13px; }
 </style>
 </head>
 <body>
@@ -321,9 +351,24 @@ main.map-view ~ .fab { bottom: calc(150px + env(safe-area-inset-bottom, 0px)); w
 
 <div class="rec-bar" id="rec-bar" hidden>
   <span class="rec-dot" aria-hidden="true"></span>
-  <span class="rec-info"><strong data-i18n="trkRecording">Recording track</strong><span id="rec-stats"></span></span>
+  <span class="rec-info"><strong id="rec-title" data-i18n="trkRecording">Recording track</strong><span id="rec-stats"></span></span>
+  <button type="button" class="btn small icon" id="rec-add" data-i18n-aria="trkQuickFind" data-i18n-title="trkQuickFind"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><path d="M12 6.5v6M9 9.5h6"/></svg></button>
+  <button type="button" class="btn small icon" id="rec-pause" data-i18n-aria="trkPause" data-i18n-title="trkPause"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14M16 5v14"/></svg></button>
+  <button type="button" class="btn small icon" id="rec-back" data-i18n-aria="backTitle" data-i18n-title="backTitle"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg></button>
   <button type="button" class="btn small" id="rec-stop" data-i18n="trkStop">Stop</button>
 </div>
+
+<dialog id="lock" class="lock" aria-labelledby="lock-title">
+  <form id="lock-form" novalidate>
+    <svg class="ico lock-ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>
+    <h2 id="lock-title" data-i18n="lockTitle">App locked</h2>
+    <input type="password" id="lock-pin" inputmode="numeric" autocomplete="current-password" maxlength="8" data-i18n-aria="lockPin">
+    <p class="form-error" id="lock-err" hidden></p>
+    <button type="submit" class="btn primary block" id="lock-ok" data-i18n="lockUnlock">Unlock</button>
+    <button type="button" class="btn block" id="lock-bio" hidden><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 11v4c0 2-.5 4-2 6"/><path d="M8 13v-2a4 4 0 0 1 8 0v3c0 2.5-.5 4.5-1.5 6"/><path d="M5 15v-4a7 7 0 0 1 14 0v2"/></svg> <span data-i18n="lockUseBio">Fingerprint</span></button>
+    <button type="button" class="link-btn" id="lock-forgot" data-i18n="lockForgot">Forgot PIN?</button>
+  </form>
+</dialog>
 
 <div class="toast" id="toast" role="status" hidden></div>
 

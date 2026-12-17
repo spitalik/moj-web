@@ -661,6 +661,17 @@ t('kapodaster: posunie cieľové tóny gitary, neplatné hodnoty sa zahodia', as
   assert.deepStrictEqual(settings().capo, { guitar: 2 }, 'neplatný pražec');
   click({ tab: 'tune' });
   assert.ok(view().includes('kapodaster 2'), 'súhrn ukazuje kapodaster');
+  // kapodaster priamo pri nástroji na Ladiť
+  assert.ok(view().includes('data-act="capoPick"') && view().includes('Kapo 2'));
+  click({ act: 'capoPick' });
+  assert.ok(!modal().hidden && modal().innerHTML.includes('data-capo="5" type="button" aria-pressed="false"') && modal().innerHTML.includes('data-capo="2" type="button" aria-pressed="true"'));
+  click({ capo: '5' });
+  assert.ok(modal().hidden, 'výber sa zavrie');
+  assert.deepStrictEqual(settings().capo, { guitar: 5 });
+  assert.ok(view().includes('Kapo 5'));
+  click({ act: 'capoPick' }); click({ act: 'modalCancel' });
+  assert.ok(modal().hidden);
+  click({ act: 'capoPick' }); click({ capo: '2' });
   assert.ok(!view().includes('data-act="inton"'), 'intonácia sa s kapodastrom nekontroluje');
   click({ act: 'listen' }); await flush();
   play(42, 0, 1500);                                  // F♯2 = najhrubšia struna s kapodastrom na 2. pražci
@@ -671,6 +682,11 @@ t('kapodaster: posunie cieľové tóny gitary, neplatné hodnoty sa zahodia', as
   assert.deepStrictEqual(settings().capo, {});
   click({ open: 'bass' }); click({ inst: 'bass', tuning: 'std4' }); click({ tab: 'inst' });
   assert.ok(!view().includes('data-capo='), 'basa nemá kapodaster');
+  click({ tab: 'tune' });
+  assert.ok(!view().includes('data-act="capoPick"'), 'basa nemá tlačidlo Kapo');
+  click({ act: 'capoPick' });
+  assert.ok(modal().hidden);
+  click({ tab: 'inst' });
   click({ capo: '3' });
   assert.deepStrictEqual(settings().capo, {});
 });
@@ -694,7 +710,7 @@ t('flažolety: basa ladí na 12. pražci o oktávu vyššie', async () => {
 t('moje nástroje: uloženie, prepnutie jedným ťuknutím, odstránenie, podvrhnuté profily', () => {
   click({ open: 'guitar' }); click({ inst: 'guitar', tuning: 'dropd' }); click({ tab: 'inst' }); click({ capo: '3' });
   click({ tab: 'inst' });
-  assert.ok(view().includes('Moje nástroje') && view().includes('Uložiť aktuálny nástroj'));
+  assert.ok(view().includes('Moje nástroje') && view().includes('Pridať vybraný nástroj'));
   click({ act: 'newProf' });
   listeners.input({ target: { id: 'prof-name', value: 'Moja <b>akustika</b>' } });
   click({ act: 'saveProf' });
@@ -702,7 +718,7 @@ t('moje nástroje: uloženie, prepnutie jedným ťuknutím, odstránenie, podvrh
   assert.strictEqual(p.length, 1);
   assert.strictEqual(p[0].name, 'Moja bakustika/b');
   assert.ok(p[0].inst === 'guitar' && p[0].tuning === 'dropd' && p[0].capo === 3);
-  assert.ok(!view().includes('Uložiť aktuálny nástroj'), 'rovnaký profil sa neukladá dvakrát');
+  assert.ok(!view().includes('Pridať vybraný nástroj'), 'rovnaký profil sa neukladá dvakrát');
   click({ open: 'violin' }); click({ inst: 'violin', tuning: 'std' });
   assert.strictEqual(settings().inst, 'violin');
   click({ tab: 'inst' });

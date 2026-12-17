@@ -170,7 +170,12 @@ ul.plain { margin: 0; padding-left: 18px; display: flex; flex-direction: column;
 .strings.grid .str { padding: 9px 2px; }
 
 /* Kresba nástroja s kmitajúcou strunou (namiesto ručičky) */
-.view-seg { align-self: center; width: 100%; max-width: 260px; }
+.view-row { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; }
+.view-seg { align-self: center; width: 100%; max-width: 260px; flex: 1 1 auto; }
+/* kapodaster pri zobrazenom nástroji */
+.capo-btn { flex: 0 0 auto; padding: 7px 11px; border-radius: 999px; border: 1px solid var(--line); background: var(--dusk-2); color: var(--fg); font: 600 13px var(--f-body); white-space: nowrap; }
+.capo-btn[aria-pressed="true"] { background: var(--lamp); border-color: var(--lamp); color: var(--lamp-ink); }
+.scroll:has(.instview) .capo-btn { padding: 5px 10px; }
 .view-seg button { padding: 7px 6px; font-size: 13px; }
 .gauge.instview .note { margin-top: 0; }
 .inst-canvas { display: block; width: 100%; max-width: 320px; height: 290px; margin-top: 6px; touch-action: manipulation; cursor: pointer; }

@@ -217,6 +217,16 @@ t('rozprávanie: znelé chrápanie (85–120 Hz so skokmi o oktávu, ako v skuto
   assert.strictEqual(lone.sum.noise, 1);
 });
 
+t('rozprávanie: budík (tón okolo 1,2 kHz, YIN v ňom nájde skákajúce podtóny) nie je reč', () => {
+  // skutočné ráno 17. 12.: 13 s hlasno, pod 500 Hz 0–8 % energie, „výška hlasu“ 131–393 Hz
+  const f0 = t => [196, 0, 166, 393, 0, 131, 392, 167, 0, 332][Math.floor(t / 100) % 10];
+  const { sum, d } = night(10 * 60000, [{ at: 300000, dur: 13000, db: -18, low: 0.03, f0 }]);
+  assert.strictEqual(sum.talk, 0, 'budík označený ako reč');
+  assert.strictEqual(sum.noise, 1);
+  assert.strictEqual(sum.loudest.kind, 'noise');
+  assert.strictEqual(d.kindAt(300000), 'noise');
+});
+
 t('výška hlasu (YIN): samohláska, šum, hukot a pípanie pri 16 aj 48 kHz', () => {
   let seed = 3; const rnd = () => (seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648 - 0.5;
   const reson = (x, sr, f, bw) => {

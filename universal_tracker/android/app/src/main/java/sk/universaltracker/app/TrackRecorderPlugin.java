@@ -9,7 +9,11 @@ import android.net.Uri;
 import android.os.Build;
 import android.os.PowerManager;
 import android.provider.Settings;
+import android.util.Base64;
 import androidx.activity.result.ActivityResult;
+import androidx.biometric.BiometricManager;
+import androidx.biometric.BiometricPrompt;
+import androidx.fragment.app.FragmentActivity;
 import androidx.core.content.ContextCompat;
 import androidx.core.content.FileProvider;
 import java.io.File;
@@ -25,6 +29,10 @@ import com.getcapacitor.annotation.CapacitorPlugin;
 import com.getcapacitor.annotation.Permission;
 import com.getcapacitor.annotation.PermissionCallback;
 import org.json.JSONArray;
+import com.getcapacitor.JSArray;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.concurrent.Executor;
 
 /**
  * Most medzi appkou (JavaScript) a službou TrackService.
@@ -36,8 +44,14 @@ import org.json.JSONArray;
  *   TrackRecorder.power()        – { ignoring, vendor }: či je appka vyňatá zo šetrenia batérie
  *   TrackRecorder.askBattery()   – systémové okno „Povoliť beh na pozadí“
  *   TrackRecorder.vendorSettings() – nastavenia batérie výrobcu (Xiaomi, Huawei, Oppo, Vivo, Samsung…), inak info o appke
+ *   TrackRecorder.openGeo({ lat, lon }) – otvorí bod v mapovej aplikácii (geo:); bez nej chyba "no-app"
  *   TrackRecorder.openGpx({ name, data }) – odovzdá trasu ako súbor GPX mapovej aplikácii (Mapy.cz, OsmAnd, Locus…);
  *                                súbor je v cache appky a číta ho len vybraná aplikácia. Bez vhodnej aplikácie chyba "no-app".
+ *   TrackRecorder.setNear({ r, title, pts: [[lat, lon, názov]] }) – náleziská, pri ktorých služba počas nahrávania
+ *                                upozorní (vibrácia + upozornenie), keď je poloha bližšie ako r metrov
+ *   TrackRecorder.share({ text, image, name }) – odovzdá text (a fotku JPEG v base64) aplikácii, ktorú používateľ vyberie
+ *   TrackRecorder.bioCheck()     – { available }: či telefón má nastavený odtlačok prsta (alebo inú biometriu)
+ *   TrackRecorder.bioAuth({ title, subtitle, cancel }) – systémové overenie odtlačkom; chyba pri zrušení / neúspechu
  */
 @CapacitorPlugin(
     name = "TrackRecorder",
@@ -136,6 +150,23 @@ public class TrackRecorderPlugin extends Plugin {
         call.resolve(r);
     }
 
+    // Otvorí bod v mapovej aplikácii (geo:). Bez nej chyba "no-app" a appka otvorí OpenStreetMap v prehliadači.
+    @PluginMethod
+    public void openGeo(PluginCall call) {
+        Double lat = call.getDouble("lat"), lon = call.getDouble("lon");
+        if (lat == null || lon == null || lat.isNaN() || lon.isNaN() || Math.abs(lat) > 90 || Math.abs(lon) > 180) { call.reject("bad", "bad"); return; }
+        // Double.toString píše vždy desatinnú bodku (nezávisle od jazyka telefónu)
+        String p = Double.toString(lat) + "," + Double.toString(lon);
+        try {
+            getActivity().startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse("geo:" + p + "?q=" + p)));
+            call.resolve();
+        } catch (ActivityNotFoundException e) {
+            call.reject("no-app", "no-app");
+        } catch (Exception e) {
+            call.reject("io", "io");
+        }
+    }
+
     @PluginMethod
     public void openGpx(PluginCall call) {
         String data = call.getString("data", "");
@@ -165,6 +196,91 @@ public class TrackRecorderPlugin extends Plugin {
         } catch (Exception e) {
             call.reject("io", "io");
         }
+    }
+
+    // ---------- Upozornenie pri známom nálezisku ----------
+    @PluginMethod
+    public void setNear(PluginCall call) {
+        double r = Math.max(10, Math.min(1000, call.getDouble("r", 50.0)));
+        String title = call.getString("title", "");
+        JSArray arr = call.getArray("pts", new JSArray());
+        List<TrackService.NearPoint> list = new ArrayList<>();
+        for (int i = 0; i < arr.length() && list.size() < 20000; i++) {
+            JSONArray q = arr.optJSONArray(i);
+            if (q == null || q.length() < 2) continue;
+            double la = q.optDouble(0, Double.NaN), lo = q.optDouble(1, Double.NaN);
+            if (Double.isNaN(la) || Double.isNaN(lo) || Math.abs(la) > 90 || Math.abs(lo) > 180) continue;
+            String name = q.optString(2, "");
+            if (name.length() > 60) name = name.substring(0, 60);
+            list.add(new TrackService.NearPoint(la, lo, name));
+        }
+        TrackService.setNear(getContext(), list, r, title == null ? "" : title.length() > 80 ? title.substring(0, 80) : title);
+        call.resolve();
+    }
+
+    // ---------- Zdieľanie nálezu (text a voliteľne fotka) ----------
+    @PluginMethod
+    public void share(PluginCall call) {
+        String text = call.getString("text", "");
+        String image = call.getString("image", "");
+        String name = call.getString("name", "find").replaceAll("[^A-Za-z0-9_-]", "");
+        if (name.isEmpty() || name.length() > 40) name = "find";
+        if (text == null || text.length() > 10000 || (image != null && image.length() > 30 * 1024 * 1024)) { call.reject("bad", "bad"); return; }
+        try {
+            Intent send = new Intent(Intent.ACTION_SEND).putExtra(Intent.EXTRA_TEXT, text);
+            File dir = new File(getContext().getCacheDir(), "share");
+            if (dir.exists()) { File[] old = dir.listFiles(); if (old != null) for (File f : old) f.delete(); }
+            if (image != null && !image.isEmpty()) {
+                byte[] bytes = Base64.decode(image, Base64.DEFAULT);
+                // len obrázok JPEG / PNG / WebP (podľa prvých bajtov)
+                String mime = bytes.length > 12 && (bytes[0] & 0xff) == 0xff && (bytes[1] & 0xff) == 0xd8 ? "image/jpeg"
+                    : bytes.length > 8 && (bytes[0] & 0xff) == 0x89 && bytes[1] == 'P' ? "image/png"
+                    : bytes.length > 12 && bytes[0] == 'R' && bytes[8] == 'W' ? "image/webp" : null;
+                if (mime == null) { call.reject("bad", "bad"); return; }
+                if (!dir.exists() && !dir.mkdirs()) { call.reject("io", "io"); return; }
+                File file = new File(dir, name + (mime.equals("image/png") ? ".png" : mime.equals("image/webp") ? ".webp" : ".jpg"));
+                try (FileOutputStream o = new FileOutputStream(file)) { o.write(bytes); }
+                Uri uri = FileProvider.getUriForFile(getContext(), getContext().getPackageName() + ".fileprovider", file);
+                send.setType(mime).putExtra(Intent.EXTRA_STREAM, uri).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            } else send.setType("text/plain");
+            Intent chooser = Intent.createChooser(send, null).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            getActivity().startActivity(chooser);
+            call.resolve();
+        } catch (IllegalArgumentException e) {
+            call.reject("bad", "bad");
+        } catch (Exception e) {
+            call.reject("io", "io");
+        }
+    }
+
+    // ---------- Odtlačok prsta pre zámok appky ----------
+    private static final int BIO = BiometricManager.Authenticators.BIOMETRIC_WEAK;
+
+    @PluginMethod
+    public void bioCheck(PluginCall call) {
+        JSObject r = new JSObject();
+        r.put("available", BiometricManager.from(getContext()).canAuthenticate(BIO) == BiometricManager.BIOMETRIC_SUCCESS);
+        call.resolve(r);
+    }
+
+    @PluginMethod
+    public void bioAuth(PluginCall call) {
+        if (BiometricManager.from(getContext()).canAuthenticate(BIO) != BiometricManager.BIOMETRIC_SUCCESS) { call.reject("unavailable", "unavailable"); return; }
+        final FragmentActivity act = getActivity();
+        final String title = call.getString("title", "Unlock");
+        final String subtitle = call.getString("subtitle", "");
+        final String cancel = call.getString("cancel", "Cancel");
+        act.runOnUiThread(() -> {
+            Executor ex = ContextCompat.getMainExecutor(act);
+            BiometricPrompt prompt = new BiometricPrompt(act, ex, new BiometricPrompt.AuthenticationCallback() {
+                @Override public void onAuthenticationSucceeded(BiometricPrompt.AuthenticationResult result) { call.resolve(); }
+                @Override public void onAuthenticationError(int code, CharSequence msg) { call.reject("cancel", "cancel"); }
+                // jednotlivý neúspešný pokus: dialóg ostáva otvorený, systém ho ukončí sám
+            });
+            BiometricPrompt.PromptInfo info = new BiometricPrompt.PromptInfo.Builder()
+                .setTitle(title).setSubtitle(subtitle).setNegativeButtonText(cancel).setAllowedAuthenticators(BIO).build();
+            try { prompt.authenticate(info); } catch (Exception e) { call.reject("cancel", "cancel"); }
+        });
     }
 
     // ---------- Šetrenie batérie (Xiaomi a iní výrobcovia uspávajú appky aj so službou na popredí) ----------
