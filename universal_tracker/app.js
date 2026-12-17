@@ -982,8 +982,11 @@
     var c = catById(f.cat);
     openNavigateTo({ lat: f.lat, lon: f.lon, label: f.title || catName(c), color: c.color, findId: f.id, title: t('navTitle') });
   }
-  // Navigácia k ľubovoľnému cieľu { lat, lon, label, color, title, findId? } (nález, začiatok trasy, auto).
-  function openNavigateTo(f) {
+  // Navigácia k ľubovoľnému cieľu { lat, lon, label, color, title, findId? } (nález, začiatok trasy, auto):
+  // otvorí mapu s mojou polohou, čiarou k cieľu a lištou so vzdialenosťou a smerom.
+  function openNavigateTo(f) { startMapNav(f); }
+  // Kompas (okno) k cieľu – z lišty navigácie na mape.
+  function openCompass(f) {
     openDialog(f.title, '<div class="compass">' +
       '<div class="muted">' + esc(f.label) + '</div>' +
       '<div class="dial"><div class="rose" id="nv-rose"><svg viewBox="0 0 220 220" aria-hidden="true"><text x="110" y="22" text-anchor="middle" font-weight="800" font-size="16" fill="var(--danger)">N</text>' +
@@ -991,8 +994,7 @@
       '<div class="needle" id="nv-needle"><svg viewBox="0 0 220 220" aria-hidden="true"><path d="M110 30 L132 140 L110 124 L88 140 Z" fill="' + esc(f.color) + '" stroke="var(--fg)" stroke-width="2" stroke-linejoin="round"/><circle cx="110" cy="110" r="6" fill="var(--fg)"/></svg></div></div>' +
       '<div class="dist" id="nv-dist">…</div><div class="sub" id="nv-sub">' + esc(t('gpsSearching')) + '</div>' +
       '<div class="sub" id="nv-hint"></div>' +
-      '<div class="btn-row" style="width:100%">' + extMapLink(f) + (f.findId ? '<button type="button" class="btn" data-act="open" data-id="' + esc(f.findId) + '">' + icon('back') + ' ' + esc(t('back')) + '</button>'
-        : '<button type="button" class="btn" data-act="close">' + icon('close') + ' ' + esc(t('close')) + '</button>') + '</div></div>',
+      '<div class="btn-row" style="width:100%">' + extMapLink(f) + '<button type="button" class="btn" data-act="close">' + icon('map') + ' ' + esc(t('navToMap')) + '</button></div></div>',
     { kind: 'nav', onClose: stopNavigate });
     navState = { f: f, heading: null, watch: null, pos: null };
     if (geoOk) {
@@ -1062,6 +1064,7 @@
   var mapSel = null;         // id vybraného nálezu
   var mapGps = null;         // id sledovania polohy na mape
   var mapCanvas = null, mapPts = [];
+  var mapNav = null;         // navigácia na mape { f: cieľ, follow: mapa sleduje mňa a cieľ }
   var MIN_WORLD = 256, MAX_WORLD = 256 * Math.pow(2, 22);
 
   function renderMap() {
@@ -1075,11 +1078,13 @@
       '<button type="button" class="btn" data-map="fit" aria-label="' + esc(t('mapFit')) + '" title="' + esc(t('mapFit')) + '">' + icon('fit') + '</button>' +
       ((NATIVE || geoOk) ? '<button type="button" class="btn' + (rec ? ' rec' : '') + '" data-map="rec" aria-label="' + esc(rec ? t('trkStop') : t('trkRecord')) + '" title="' + esc(rec ? t('trkStop') : t('trkRecord')) + '">' + icon(rec ? 'stop' : 'route') + '</button>' : '') +
       (geoOk ? '<button type="button" class="btn' + (mapGps != null ? ' on' : '') + '" data-map="me" aria-label="' + esc(t('mapMe')) + '" title="' + esc(t('mapMe')) + '">' + icon('locate') + '</button>' : '') +
-      '</div><div class="map-note" id="map-note"></div><div class="map-pop" id="map-pop" hidden></div></div>';
+      '</div><div class="map-note" id="map-note"></div><div class="map-pop" id="map-pop" hidden></div>' + navBarHtml() + '</div>';
     mapCanvas = $('map-c');
     var wrap = $('map-wrap');
+    wrap.classList.toggle('navigating', !!mapNav);
     bindMap(wrap);
     if (!mapV) fitMap(true);
+    if (mapNav) { if (geoOk && mapGps == null) startMapGps(false); if (mapNav.follow) fitNav(); }
     var meBtn = wrap.querySelector('[data-map="me"]');
     if (meBtn) meBtn.classList.toggle('on', mapGps != null);
     sizeMap();
@@ -1157,6 +1162,7 @@
     ctx.fillStyle = fg; ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
     ctx.fillText(fmtDist(sc), bx + px / 2, by - 3);
     drawTracks(ctx, W, H);
+    drawNavTarget(ctx);
     // Moja poloha a presnosť
     var car = carPos();
     if (car) {
@@ -1225,7 +1231,7 @@
     if (!pop) return;
     var f = mapSel && findById(mapSel);
     // Tlačidlo Pridať by zakrylo kartu vybraného nálezu.
-    $('btn-add').hidden = !!(f && hasPos(f));
+    $('btn-add').hidden = !!(f && hasPos(f)) || !!mapNav;
     if (!f || !hasPos(f)) { pop.hidden = true; pop.innerHTML = ''; return; }
     pop.hidden = false;
     pop.innerHTML = findRow(f) + '<div class="acts"><button type="button" class="btn small primary" data-act="navigate" data-id="' + esc(f.id) + '">' + icon('nav') + ' ' + esc(t('navigate')) + '</button>' +
@@ -1283,6 +1289,7 @@
         if (Math.abs(p.x - g.x) + Math.abs(p.y - g.y) > 6) moved = true;
         if (moved) { mapV.cx = g.cx - (p.x - g.x) / mapV.world; mapV.cy = g.cy - (p.y - g.y) / mapV.world; }
       }
+      if (moved && mapNav) mapNav.follow = false;
       clampMap();
       drawMap();
     });
@@ -1295,14 +1302,18 @@
     }
     c.addEventListener('pointerup', up);
     c.addEventListener('pointercancel', function (e) { delete pts[e.pointerId]; begin(); });
-    c.addEventListener('wheel', function (e) { e.preventDefault(); var p = rel(e); zoomMap(e.deltaY < 0 ? 1.25 : 0.8, p.x, p.y); }, { passive: false });
-    c.addEventListener('dblclick', function (e) { var p = rel(e); zoomMap(2, p.x, p.y); });
+    c.addEventListener('wheel', function (e) { e.preventDefault(); var p = rel(e); if (mapNav) mapNav.follow = false; zoomMap(e.deltaY < 0 ? 1.25 : 0.8, p.x, p.y); }, { passive: false });
+    c.addEventListener('dblclick', function (e) { var p = rel(e); if (mapNav) mapNav.follow = false; zoomMap(2, p.x, p.y); });
     wrap.addEventListener('click', function (e) {
       var b = e.target.closest('[data-map]');
       if (!b) return;
       var a = b.dataset.map;
+      if ((a === 'in' || a === 'out') && mapNav) mapNav.follow = false;
       if (a === 'in') zoomMap(2);
       else if (a === 'out') zoomMap(0.5);
+      else if (mapNav && (a === 'fit' || a === 'me')) { mapNav.follow = true; if (mapGps == null) { startMapGps(false); var mb = wrap.querySelector('[data-map="me"]'); if (mb) mb.classList.add('on'); } fitNav(); drawMap(); updateNavBar(); }
+      else if (a === 'nav-end') stopMapNav();
+      else if (a === 'nav-compass') { if (mapNav) openCompass(mapNav.f); }
       else if (a === 'fit') { fitMap(); drawMap(); }
       else if (a === 'me') { if (mapGps != null) { stopMapGps(); b.classList.remove('on'); drawMap(); } else { startMapGps(false); b.classList.add('on'); } }
       else if (a === 'close') { mapSel = null; renderPop(); drawMap(); }
@@ -1332,7 +1343,7 @@
     var so = screen.orientation && typeof screen.orientation.angle === 'number' ? screen.orientation.angle : 0;
     mapHeading = (h + so + 360) % 360; mapHeadingAt = Date.now();
     // prekreslenie najviac 8× za sekundu
-    if (view === 'map' && Date.now() - mapHeadingDraw > 120) { mapHeadingDraw = Date.now(); drawMap(); }
+    if (view === 'map' && Date.now() - mapHeadingDraw > 120) { mapHeadingDraw = Date.now(); drawMap(); updateNavBar(); }
   }
   function startMapGps(fitAfter) {
     if (!geoOk || mapGps != null) return;
@@ -1342,7 +1353,11 @@
     mapGps = navigator.geolocation.watchPosition(function (p) {
       var c = p.coords;
       here = { lat: c.latitude, lon: c.longitude, acc: c.accuracy, at: Date.now(), hdg: c.heading != null && isFinite(c.heading) && c.speed > 0.7 ? c.heading : null };
-      if (first && mapV) {
+      if (mapNav) {
+        first = false;
+        if (mapNav.follow && mapV) fitNav();
+        updateNavBar();
+      } else if (first && mapV) {
         first = false;
         var pp = UT.project(here.lat, here.lon);
         if (fitAfter && !state.finds.some(hasPos)) { mapV.world = 256 * Math.pow(2, 16); }
@@ -1361,6 +1376,78 @@
     window.removeEventListener('deviceorientationabsolute', onMapOrient);
     window.removeEventListener('deviceorientation', onMapOrient);
     mapHeading = null;
+  }
+  // ---------- Navigácia na mape ----------
+  function startMapNav(f) {
+    closeDialog();
+    mapNav = { f: f, follow: true };
+    mapSel = null;
+    if (!geoOk) toast(t('gpsUnavailable'));
+    if (view === 'map') renderMap(); else setView('map');
+    if (mapGps == null && geoOk) startMapGps(false);
+    var b = main.querySelector('[data-map="me"]'); if (b) b.classList.add('on');
+    fitNav(); drawMap(); updateNavBar();
+  }
+  function stopMapNav() {
+    mapNav = null;
+    var bar = $('map-nav'); if (bar) bar.remove();
+    var w = $('map-wrap'); if (w) w.classList.remove('navigating');
+    if (view === 'map') renderPop(); else $('btn-add').hidden = false;
+    drawMap();
+  }
+  // Pohľad tak, aby bol vidno mňa aj cieľ (bez polohy len cieľ zblízka).
+  function fitNav() {
+    if (!mapNav || !mapCanvas) return;
+    var f = mapNav.f, fresh = here && Date.now() - here.at < 120000;
+    if (!fresh) { var p = UT.project(f.lat, f.lon); mapV = { cx: p.x, cy: p.y, world: 256 * Math.pow(2, 16) }; return; }
+    var b = UT.bounds([here, f]);
+    // tesne pri cieli nepribližovať viac ako na ~ulicu
+    var pad = 0.0004;
+    fitTo({ minLat: b.minLat - pad, maxLat: b.maxLat + pad, minLon: b.minLon - pad, maxLon: b.maxLon + pad });
+    // lišta navigácie zaberá spodok: obsah trochu vyššie
+    mapV.cy += 40 / mapV.world;
+  }
+  function navBarHtml() {
+    if (!mapNav) return '';
+    var f = mapNav.f;
+    return '<div class="map-nav" id="map-nav" style="--cc:' + esc(f.color) + '">' +
+      '<svg class="nav-arrow" id="mn-arrow" viewBox="0 0 24 24" aria-hidden="true">' + ICON_PATHS.arrow + '</svg>' +
+      '<div class="nav-info"><span class="nav-t">' + esc(f.label) + '</span><b id="mn-dist">…</b><span id="mn-sub">' + esc(geoOk ? t('gpsSearching') : t('gpsUnavailable')) + '</span></div>' +
+      '<div class="nav-acts"><button type="button" class="btn small" data-map="nav-compass">' + icon('nav') + ' ' + esc(t('navCompass')) + '</button>' +
+      '<button type="button" class="btn small" data-map="nav-end">' + icon('close') + ' ' + esc(t('navEnd')) + '</button></div></div>';
+  }
+  function updateNavBar() {
+    var n = mapNav, dEl = $('mn-dist');
+    if (!n || !dEl) return;
+    var fresh = here && Date.now() - here.at < 120000;
+    if (!fresh) return;
+    var d = UT.distance(here, n.f), b = UT.bearing(here, n.f), hd = headingNow();
+    dEl.textContent = fmtDist(d);
+    $('mn-sub').textContent = d <= Math.max(8, here.acc) ? t('navArrived', { acc: fmtDist(here.acc) })
+      : t('navSub', { dir: t('dir' + UT.compassIndex(b)), deg: Math.round(b), acc: fmtDist(here.acc) });
+    // šípka: so známym smerom telefónu/pohybu ukazuje, kam sa otočiť; inak smer od severu (sever = hore, ako mapa)
+    $('mn-arrow').style.transform = 'rotate(' + Math.round(hd != null ? b - hd : b) + 'deg)';
+  }
+  function drawNavTarget(ctx) {
+    if (!mapNav) return;
+    var f = mapNav.f, tp = toScreen(f.lat, f.lon);
+    if (here && Date.now() - here.at < 120000) {
+      var m = toScreen(here.lat, here.lon);
+      ctx.save();
+      ctx.setLineDash([10, 7]); ctx.lineCap = 'round';
+      ctx.strokeStyle = '#ffffff'; ctx.globalAlpha = 0.8; ctx.lineWidth = 7;
+      ctx.beginPath(); ctx.moveTo(m.x, m.y); ctx.lineTo(tp.x, tp.y); ctx.stroke();
+      ctx.strokeStyle = f.color; ctx.globalAlpha = 1; ctx.lineWidth = 4;
+      ctx.beginPath(); ctx.moveTo(m.x, m.y); ctx.lineTo(tp.x, tp.y); ctx.stroke();
+      ctx.restore();
+    }
+    // cieľ: krúžok s terčom
+    ctx.lineWidth = 3; ctx.strokeStyle = '#ffffff'; ctx.fillStyle = f.color;
+    ctx.beginPath(); ctx.arc(tp.x, tp.y, 16, 0, 2 * Math.PI); ctx.globalAlpha = 0.25; ctx.fill(); ctx.globalAlpha = 1; ctx.stroke();
+    ctx.strokeStyle = f.color; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.arc(tp.x, tp.y, 16, 0, 2 * Math.PI); ctx.stroke();
+    ctx.fillStyle = f.color; ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.arc(tp.x, tp.y, 6, 0, 2 * Math.PI); ctx.fill(); ctx.stroke();
   }
   function showOnMap(id) {
     var f = findById(id);
@@ -1406,7 +1493,16 @@
       var p = getPref('rec');
       tracks = UT.cleanTracks(list).filter(function (x) { return !(p && x.id === p.id); });
       tracks.sort(function (a, b) { return b.start - a.start; });
+      // Raz po aktualizácii: na mape ostane len posledná trasa (dovtedy sa zobrazovali všetky).
+      if (!getPref('visLast')) { setPref('visLast', true); if (tracks.length) onlyVisible(tracks[0].id); }
     });
+  }
+  // Na mape len trasa id, ostatné sa skryjú (zmena sa uloží); ďalšie si používateľ označí sám.
+  var freshTrack = null;       // práve uložená trasa (zvýraznená v zozname)
+  function onlyVisible(id) {
+    var now = Date.now(), changed = tracks.filter(function (x) { return x.hidden !== (x.id !== id); });
+    changed.forEach(function (x) { x.hidden = x.id !== id; x.updated = now; });
+    Promise.all(changed.map(UTStore.putTrack)).catch(showError);
   }
 
   // Nový bod z GPS (zo služby aj z prehliadača): prejde filtrom a pridá sa do trasy.
@@ -1560,12 +1656,19 @@
           render();
           return;
         }
+        // Trasa sa uloží hneď a ukáže sa navrchu zoznamu trás; na mape ostane len ona (ostatné až po označení).
         var clean = UT.cleanTrack(tr);
+        clean.hidden = false;
         return UTStore.putTrack(clean).then(function () {
-          tracks.unshift(clean);
+          tracks = [clean].concat(tracks.filter(function (x) { return x.id !== clean.id; })).sort(function (a, b) { return b.start - a.start; });
+          onlyVisible(clean.id);
+          mapTrack = null;
+          freshTrack = clean.id;
           toast(t('trkSaved', { dist: fmtDist(UT.trackStats(clean).dist) }));
-          render();
-          openTrack(id);
+          closeDialog();
+          setView('tracks');
+          var row = main.querySelector('.track-row.fresh');
+          if (row && row.scrollIntoView) row.scrollIntoView({ block: 'nearest' });
         });
       });
     }).catch(showError);
@@ -1680,7 +1783,7 @@
 
   function trackRow(tr, live) {
     var st = UT.trackStats(tr);
-    return '<div class="track-row">' + (live ? '<span class="vis-box" aria-hidden="true"></span>' : '<label class="vis-box" title="' + esc(t('trkVisible')) + '"><input type="checkbox" data-track-vis="' + esc(tr.id) + '"' + (tr.hidden ? '' : ' checked') + ' aria-label="' + esc(t('trkVisible') + ': ' + trackName(tr)) + '"></label>') +
+    return '<div class="track-row' + (!live && tr.id === freshTrack ? ' fresh' : '') + '">' + (live ? '<span class="vis-box" aria-hidden="true"></span>' : '<label class="vis-box" title="' + esc(t('trkVisible')) + '"><input type="checkbox" data-track-vis="' + esc(tr.id) + '"' + (tr.hidden ? '' : ' checked') + ' aria-label="' + esc(t('trkVisible') + ': ' + trackName(tr)) + '"></label>') +
       '<button type="button" class="track' + (live ? ' live' : '') + '" data-track="' + esc(tr.id) + '">' +
       '<span class="ti">' + icon(live && rec && rec.paused ? 'pause' : 'route') + '</span><span class="info"><span class="t">' + esc(live ? (rec && rec.paused ? t('trkPausedTitle') : t('trkRecording')) : trackName(tr)) + '</span>' +
       '<span class="s">' + esc([fmtDist(st.dist), fmtDur(st.dur), st.up ? '↑ ' + t('unitM', { n: fmtNum(st.up, 0) }) : ''].filter(Boolean).join(' · ')) + '</span>' +
@@ -2454,7 +2557,7 @@
     var now = Date.now(), add = [];
     list.forEach(function (g) {
       if (tracks.some(function (x) { return x.start === g.start && x.pts.length === g.pts.length; })) return;
-      var c = UT.cleanTrack({ id: UT.newId(), name: g.name, start: g.start, pts: g.pts, updated: now });
+      var c = UT.cleanTrack({ id: UT.newId(), name: g.name, start: g.start, pts: g.pts, updated: now, hidden: true });
       if (c && c.pts.length > 1) add.push(c);
     });
     Promise.all(add.map(UTStore.putTrack)).then(function () {
@@ -2695,6 +2798,79 @@
     showBioOption();
   }
 
+  // ---------- Menu po dlhom podržaní prsta na zázname (nález alebo trasa) ----------
+  function menuBtn(act, id, ic, label, cls) {
+    return '<button type="button" class="menu-item' + (cls ? ' ' + cls : '') + '" data-act="' + act + '" data-id="' + esc(id) + '">' + icon(ic) + '<span>' + esc(label) + '</span></button>';
+  }
+  function openFindMenu(id) {
+    var f = findById(id);
+    if (!f) return;
+    var pos = hasPos(f);
+    openDialog(f.title || catName(f.cat), '<div class="menu-list">' +
+      menuBtn('open', id, 'pin', t('menuOpen')) +
+      (pos ? menuBtn('navigate', id, 'nav', t('navigate')) + menuBtn('show-on-map', id, 'map', t('showOnMap')) : '') +
+      menuBtn('edit', id, 'edit', t('edit')) +
+      menuBtn('share-find', id, 'share', t('shareFind')) +
+      (pos ? menuBtn('copy-coords', id, 'copy', t('copyCoords')) : '') +
+      menuBtn('delete', id, 'trash', t('delete'), 'danger') + '</div>', { kind: 'menu' });
+  }
+  function openTrackMenu(id) {
+    var tr = tracks.filter(function (x) { return x.id === id; })[0];
+    if (!tr) return;
+    openDialog(trackName(tr), '<div class="menu-list">' +
+      menuBtn('track-open', id, 'route', t('menuOpen')) +
+      menuBtn('track-map', id, 'map', t('showOnMap')) +
+      (tr.hidden ? menuBtn('track-show', id, 'check', t('trkShowOn')) : menuBtn('track-hide', id, 'close', t('trkHide'))) +
+      menuBtn('track-maps', id, 'external', t('openInMaps')) +
+      menuBtn('track-gpx', id, 'download', 'GPX') +
+      menuBtn('track-edit', id, 'scissors', t('trkEdit')) +
+      menuBtn('track-del', id, 'trash', t('delete'), 'danger') + '</div>', { kind: 'menu' });
+  }
+  // Dlhé podržanie (550 ms bez posunu prsta) otvorí menu; klik, ktorý po ňom prehliadač pošle, sa zahodí.
+  // Pravé tlačidlo myši (contextmenu) urobí to isté.
+  (function () {
+    var timer = null, start = null, swallowUntil = 0;
+    function target(el) {
+      if (!el || !el.closest || !el.closest('main')) return null;
+      var f = el.closest('[data-open]');
+      if (f) return { kind: 'find', id: f.dataset.open };
+      var tr = el.closest('[data-track]');
+      if (tr && !tr.classList.contains('live')) return { kind: 'track', id: tr.dataset.track };
+      return null;
+    }
+    function fire(tg) {
+      swallowUntil = Date.now() + 900;
+      try { if (navigator.vibrate) navigator.vibrate(25); } catch (e) { /* bez vibrácie */ }
+      if (tg.kind === 'find') openFindMenu(tg.id); else openTrackMenu(tg.id);
+    }
+    function cancel() { clearTimeout(timer); timer = null; start = null; }
+    document.addEventListener('pointerdown', function (e) {
+      cancel();
+      if (e.button) return;
+      var tg = target(e.target);
+      if (!tg) return;
+      start = { x: e.clientX, y: e.clientY };
+      timer = setTimeout(function () { timer = null; start = null; fire(tg); }, 550);
+    }, true);
+    document.addEventListener('pointermove', function (e) {
+      if (start && Math.abs(e.clientX - start.x) + Math.abs(e.clientY - start.y) > 10) cancel();
+    }, true);
+    document.addEventListener('pointerup', cancel, true);
+    document.addEventListener('pointercancel', cancel, true);
+    window.addEventListener('scroll', cancel, true);
+    document.addEventListener('contextmenu', function (e) {
+      var tg = target(e.target);
+      if (!tg) return;
+      e.preventDefault();
+      // na dotykovom displeji už menu otvoril časovač
+      if (Date.now() < swallowUntil) return;
+      cancel(); fire(tg);
+    }, true);
+    document.addEventListener('click', function (e) {
+      if (Date.now() < swallowUntil && target(e.target)) { e.preventDefault(); e.stopPropagation(); swallowUntil = 0; }
+    }, true);
+  })();
+
   // ---------- Udalosti ----------
   // V natívnej appke ide odkaz geo: cez plugin: bez mapovej aplikácie sa bod otvorí na OpenStreetMap v prehliadači
   // (inak by klik potichu nič neurobil). Staršie APK bez openGeo nechá odkaz na systém ako doteraz.
@@ -2767,6 +2943,8 @@
     var act = el.closest('[data-act]');
     if (!act) return;
     var a = act.dataset.act, id = act.dataset.id;
+    // z menu podržania: akcie bez vlastného okna menu najprv zavrú
+    if (dlg.open && dlg.dataset.kind === 'menu' && /^(copy-coords|track-gpx|track-maps|delete|track-del)$/.test(a)) closeDialog();
     if (a === 'add') openEditor(null);
     else if (a === 'open') openFind(id);
     else if (a === 'edit') openEditor(id);
@@ -2794,6 +2972,8 @@
     else if (a === 'track-map') trackOnMap(id);
     else if (a === 'track-gpx') { var tg = tracks.filter(function (x) { return x.id === id; })[0]; if (tg) saveFile('spitalik-track-' + UT.isoDate(new Date(tg.start)) + '-' + (UT.slug(tg.name) || 'track') + '.gpx', 'application/gpx+xml', UT.toGPX([], catName, t('appName'), [tg])).catch(showError); }
     else if (a === 'track-del') deleteTrack(id);
+    else if (a === 'track-open') { closeDialog(); openTrack(id); }
+    else if (a === 'track-show' || a === 'track-hide') { closeDialog(); setTrackVisible([id], a === 'track-show'); }
     else if (a === 'track-maps') trackInMaps(id);
     else if (a === 'power-dlg') openPowerDialog();
     else if (a === 'power-ask' || a === 'power-vendor') { var TRp = trackPlugin(); if (TRp) (a === 'power-ask' ? TRp.askBattery() : TRp.vendorSettings()).catch(function () {}).then(closeDialog); }
@@ -2895,6 +3075,8 @@
     else if (lockCfg() && !locked && hiddenAt && Date.now() - hiddenAt >= lockDelay() * 1000) lockNow();
     else if (locked && lockCfg() && lockCfg().bio && trackPlugin()) setTimeout(tryBio, 300);
     if (document.hidden && mapGps != null) { stopMapGps(); var b = main.querySelector('[data-map="me"]'); if (b) b.classList.remove('on'); }
+    // navigácia na mape: po návrate do appky sa poloha znova sleduje
+    else if (!document.hidden && mapNav && view === 'map' && geoOk && mapGps == null) { startMapGps(false); var bn = main.querySelector('[data-map="me"]'); if (bn) bn.classList.add('on'); }
     if (rec) {
       if (document.hidden) saveRec();
       else if (rec.native) { pollTick = 0; pollRec(); }

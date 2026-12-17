@@ -376,6 +376,12 @@ UTI18N.add('en', {
   csvLastVisit: "Last visit",
   baseInfo: "A square around the chosen place (your position, the map centre or a find) is downloaded: roads, paths, marked hiking trails, buildings, water, forests, villages and peaks from OpenStreetMap. It is saved on the phone and works without signal. In a city a 5 km area can take tens of MB; at 20 km buildings and minor roads are left out.",
   priv4: "The map background is downloaded only when you tap Download area map: the Overpass API server (OpenStreetMap) receives the boundaries of the area around the chosen place and your IP address. The downloaded area stays on the device. The Open in Maps button hands the coordinates to a maps app (or OpenStreetMap) only when you tap it.",
+  menuOpen: "Open",
+  trkShowOn: "Add to map",
+  trkHide: "Hide from map",
+  navToMap: "Back to map",
+  navCompass: "Compass",
+  navEnd: "End",
   aboutText: 'Spitalik Universal Tracker · MIT license.',
   licenses: 'Third-party licenses',
   appLicense: 'App license'

@@ -376,6 +376,12 @@ UTI18N.add('tr', {
   csvLastVisit: "Son ziyaret",
   baseInfo: "Seçilen yerin (konumun, harita merkezi veya bir buluntu) çevresindeki kare indirilir: OpenStreetMap’ten yollar, patikalar, işaretli yürüyüş rotaları, binalar, su, ormanlar, yerleşimler ve zirveler. Telefona kaydedilir ve sinyal olmadan da çalışır. Şehirde 5 km’lik alan onlarca MB olabilir; 20 km’de binalar ve küçük yollar atlanır.",
   priv4: "Harita altlığı yalnızca Çevre haritasını indir’e dokunduğunda indirilir: Overpass API sunucusu (OpenStreetMap) seçilen yerin çevresindeki alanın sınırlarını ve IP adresini alır. İndirilen alan cihazda kalır. Haritalar’da aç düğmesi koordinatları bir harita uygulamasına (veya OpenStreetMap’e) yalnızca dokunduğunda iletir.",
+  menuOpen: "Aç",
+  trkShowOn: "Haritaya ekle",
+  trkHide: "Haritada gizle",
+  navToMap: "Haritaya dön",
+  navCompass: "Pusula",
+  navEnd: "Bitir",
   aboutText: 'Spitalik Universal Tracker · MIT lisansı.',
   licenses: 'Üçüncü taraf lisansları',
   appLicense: 'Uygulama lisansı'

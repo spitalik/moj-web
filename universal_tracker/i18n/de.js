@@ -376,6 +376,12 @@ UTI18N.add('de', {
   csvLastVisit: "Letzter Besuch",
   baseInfo: "Geladen wird ein Quadrat um den gewählten Ort (deine Position, die Kartenmitte oder ein Fund): Straßen, Wege, markierte Wanderwege, Gebäude, Gewässer, Wälder, Orte und Gipfel aus OpenStreetMap. Es wird auf dem Telefon gespeichert und funktioniert auch ohne Empfang. In einer Stadt kann ein 5-km-Ausschnitt Dutzende MB haben; bei 20 km werden Gebäude und kleine Wege weggelassen.",
   priv4: "Der Kartenhintergrund wird nur geladen, wenn du auf Umgebungskarte herunterladen tippst: Der Server Overpass API (OpenStreetMap) erhält die Grenzen des Ausschnitts um den gewählten Ort und deine IP-Adresse. Der geladene Ausschnitt bleibt auf dem Gerät. Die Schaltfläche In Karten öffnen übergibt die Koordinaten erst auf deinen Tipp an eine Karten-App (oder OpenStreetMap).",
+  menuOpen: "Öffnen",
+  trkShowOn: "Zur Karte hinzufügen",
+  trkHide: "Auf Karte ausblenden",
+  navToMap: "Zurück zur Karte",
+  navCompass: "Kompass",
+  navEnd: "Beenden",
   aboutText: 'Spitalik Universal Tracker · MIT-Lizenz.',
   licenses: 'Lizenzen von Drittanbietern',
   appLicense: 'App-Lizenz'

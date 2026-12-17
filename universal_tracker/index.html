@@ -258,6 +258,24 @@ body.recording .toast { bottom: calc(210px + env(safe-area-inset-bottom, 0px)); 
 .vis-all { margin: 0 0 10px 10px; gap: 14px; }
 .track { display: flex; gap: 12px; align-items: center; padding: 12px; border-radius: 16px; background: var(--card); border: 1px solid var(--line); box-shadow: var(--shadow), inset 4px 0 0 var(--me); text-align: left; width: 100%; color: var(--fg); }
 .track:hover { background: var(--card-2); }
+/* dlhé podržanie otvára menu: bez výberu textu a systémovej bubliny */
+.find, .track { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+.track-row.fresh .track { border-color: var(--accent); animation: fresh 2.4s ease-out 1; }
+@keyframes fresh { 0% { background: color-mix(in srgb, var(--accent) 35%, var(--card)); } 100% { background: var(--card); } }
+.menu-list { display: flex; flex-direction: column; gap: 2px; }
+.menu-item { display: flex; align-items: center; gap: 14px; width: 100%; min-height: 50px; padding: 10px 12px; border: 0; border-radius: 12px; background: transparent; color: var(--fg); font: inherit; font-size: 16px; text-align: left; }
+.menu-item:hover, .menu-item:focus-visible { background: var(--card-2); }
+.menu-item .ico { width: 22px; height: 22px; flex: none; color: var(--muted); }
+.menu-item.danger, .menu-item.danger .ico { color: var(--danger); }
+/* navigácia na mape: lišta dole so šípkou, vzdialenosťou a smerom */
+.map-nav { position: absolute; left: 10px; right: 10px; bottom: 60px; z-index: 4; display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-radius: 16px; background: var(--card); border: 1px solid var(--line); box-shadow: 0 10px 30px rgba(0,0,0,.35), inset 4px 0 0 var(--cc, var(--accent)); }
+.map-nav .nav-arrow { flex: none; width: 52px; height: 52px; padding: 8px; border-radius: 50%; background: color-mix(in srgb, var(--cc, var(--accent)) 22%, transparent); color: var(--cc, var(--accent)); fill: currentColor; stroke: currentColor; stroke-width: 1.5; stroke-linejoin: round; transition: transform .25s ease-out; }
+.map-nav .nav-info { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.25; }
+.map-nav .nav-t { font-size: 13px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.map-nav b { font-size: 22px; font-variant-numeric: tabular-nums; }
+.map-nav #mn-sub { font-size: 12.5px; color: var(--muted); }
+.map-nav .nav-acts { flex: none; display: flex; flex-direction: column; gap: 6px; }
+.map-wrap.navigating .map-pop { bottom: 170px; }
 .track .ti { flex: none; width: 44px; height: 44px; border-radius: 12px; display: grid; place-items: center; background: color-mix(in srgb, var(--me) 18%, transparent); color: var(--me); }
 .track .ti .ico { width: 24px; height: 24px; }
 .track .info { flex: 1; min-width: 0; }

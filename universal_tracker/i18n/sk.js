@@ -376,6 +376,12 @@ UTI18N.add('sk', {
   csvLastVisit: "Posledná návšteva",
   baseInfo: "Stiahne sa štvorec okolo zvoleného miesta (tvoja poloha, stred mapy alebo nález): cesty, chodníky, značené turistické trasy, domy, voda, lesy, obce a vrcholy z OpenStreetMap. Uloží sa do telefónu a funguje aj bez signálu. V meste má výrez 5 km aj desiatky MB; pri 20 km sa domy a drobné cesty vynechajú.",
   priv4: "Mapový podklad sa sťahuje len po ťuknutí na Stiahnuť mapu okolia: server Overpass API (OpenStreetMap) dostane hranice výrezu okolo zvoleného miesta a IP adresu. Stiahnutý výrez ostáva v zariadení. Tlačidlo Otvoriť v Mapách odovzdá súradnice aplikácii Mapy (alebo OpenStreetMap) až na tvoj klik.",
+  menuOpen: "Otvoriť",
+  trkShowOn: "Pridať na mapu",
+  trkHide: "Skryť z mapy",
+  navToMap: "Späť na mapu",
+  navCompass: "Kompas",
+  navEnd: "Ukončiť",
   aboutText: 'Spitalik Universal Tracker · licencia MIT.',
   licenses: 'Licencie tretích strán',
   appLicense: 'Licencia appky'

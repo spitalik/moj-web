@@ -376,6 +376,12 @@ UTI18N.add('pt', {
   csvLastVisit: "Última visita",
   baseInfo: "É descarregado um quadrado à volta do local escolhido (a tua posição, o centro do mapa ou um achado): estradas, caminhos, trilhos marcados, edifícios, água, florestas, localidades e cumes do OpenStreetMap. Fica guardado no telemóvel e funciona sem rede. Numa cidade, uma zona de 5 km pode ter dezenas de MB; com 20 km omitem-se edifícios e caminhos menores.",
   priv4: "O mapa de fundo só é descarregado quando tocas em Descarregar mapa da zona: o servidor Overpass API (OpenStreetMap) recebe os limites da zona à volta do local escolhido e o teu endereço IP. A zona descarregada fica no dispositivo. O botão Abrir em Mapas passa as coordenadas a uma app de mapas (ou ao OpenStreetMap) só quando lhe tocas.",
+  menuOpen: "Abrir",
+  trkShowOn: "Adicionar ao mapa",
+  trkHide: "Ocultar do mapa",
+  navToMap: "Voltar ao mapa",
+  navCompass: "Bússola",
+  navEnd: "Terminar",
   aboutText: 'Spitalik Universal Tracker · licença MIT.',
   licenses: 'Licenças de terceiros',
   appLicense: 'Licença da app'

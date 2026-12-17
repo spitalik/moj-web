@@ -376,6 +376,12 @@ UTI18N.add('ko', {
   csvLastVisit: "마지막 방문",
   baseInfo: "선택한 장소(내 위치, 지도 중심 또는 발견)를 중심으로 한 정사각형을 내려받습니다: OpenStreetMap의 도로, 오솔길, 표시된 등산로, 건물, 물, 숲, 마을, 봉우리. 휴대폰에 저장되며 신호가 없어도 작동합니다. 도시에서는 5 km 영역도 수십 MB가 될 수 있으며, 20 km에서는 건물과 작은 길이 제외됩니다.",
   priv4: "지도 배경은 주변 지도 다운로드를 탭할 때만 내려받습니다. Overpass API 서버(OpenStreetMap)는 선택한 장소 주변 영역의 경계와 IP 주소를 받습니다. 내려받은 영역은 기기에 남습니다. 지도 앱에서 열기 버튼은 탭할 때만 좌표를 지도 앱(또는 OpenStreetMap)에 넘깁니다.",
+  menuOpen: "열기",
+  trkShowOn: "지도에 추가",
+  trkHide: "지도에서 숨기기",
+  navToMap: "지도로 돌아가기",
+  navCompass: "나침반",
+  navEnd: "종료",
   aboutText: 'Spitalik Universal Tracker · MIT 라이선스.',
   licenses: '타사 라이선스',
   appLicense: '앱 라이선스'

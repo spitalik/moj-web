@@ -376,6 +376,12 @@ UTI18N.add('zh', {
   csvLastVisit: "最近访问",
   baseInfo: "将下载所选地点（你的位置、地图中心或某个发现）周围的正方形区域：来自 OpenStreetMap 的道路、小路、标记的徒步路线、建筑、水域、森林、村镇和山峰。它保存在手机上，无信号也能使用。在城市中，5 公里的区域可能有几十 MB；20 公里时会省略建筑和小路。",
   priv4: "只有在你点按“下载周边地图”时才会下载地图底图：Overpass API 服务器（OpenStreetMap）会收到所选地点周围区域的边界和你的 IP 地址。下载的区域保留在设备上。“在地图应用中打开”按钮只有在你点按时才会把坐标交给地图应用（或 OpenStreetMap）。",
+  menuOpen: "打开",
+  trkShowOn: "添加到地图",
+  trkHide: "从地图隐藏",
+  navToMap: "返回地图",
+  navCompass: "指南针",
+  navEnd: "结束",
   aboutText: 'Spitalik Universal Tracker · MIT 许可证。',
   licenses: '第三方许可证',
   appLicense: '应用许可证'

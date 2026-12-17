@@ -1,6 +1,6 @@
 /* Service worker Spitalik Universal Tracker: offline režim a inštalovateľnosť.
    Verziu CACHE nastavuje node tools/bump_cache.js podľa obsahu appky (test zlyhá, ak je stará). */
-const CACHE = 'universal-tracker-f4d71c6f';
+const CACHE = 'universal-tracker-315477d5';
 const ASSETS = [
   './',
   './index.html',

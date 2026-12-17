@@ -376,6 +376,12 @@ UTI18N.add('ja', {
   csvLastVisit: "最終訪問",
   baseInfo: "選んだ場所（現在地、地図の中心、または発見）を中心とした正方形をダウンロードします：OpenStreetMapの道路、小道、標識付きハイキングコース、建物、水域、森、集落、山頂。スマホに保存され、電波がなくても使えます。都市部では5 kmでも数十MBになることがあり、20 kmでは建物と細い道を省きます。",
   priv4: "地図の背景は「周辺の地図をダウンロード」をタップしたときだけダウンロードされます。Overpass APIサーバー（OpenStreetMap）は、選んだ場所の周辺範囲の境界とIPアドレスを受け取ります。ダウンロードした範囲は端末に残ります。「地図アプリで開く」ボタンは、タップしたときにだけ座標を地図アプリ（またはOpenStreetMap）に渡します。",
+  menuOpen: "開く",
+  trkShowOn: "地図に追加",
+  trkHide: "地図から隠す",
+  navToMap: "地図に戻る",
+  navCompass: "コンパス",
+  navEnd: "終了",
   aboutText: 'Spitalik Universal Tracker · MITライセンス。',
   licenses: 'サードパーティのライセンス',
   appLicense: 'アプリのライセンス'
