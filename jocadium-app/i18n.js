@@ -17249,10 +17249,27 @@ const TRANSLATIONS = {
 };
 
 const LANG_KEY = "gamepad_lang";
-let _langFallback = "en";
+// Prvé spustenie (bez uloženého jazyka): prvý podporovaný jazyk telefónu z navigator.languages
+// (záloha navigator.language; "de-AT" → de, "zh-Hant-TW" → zh), inak angličtina. Uložená voľba má vždy prednosť.
+function detectLang(prefs){
+  try {
+    const nav = typeof navigator !== "undefined" ? navigator : {};
+    if (!prefs) prefs = nav.languages && nav.languages.length ? nav.languages : [nav.language || ""];
+    const codes = ["en","sk","es","pt","de","fr","it","ru","tr","ja","ko","zh"].filter(c => TRANSLATIONS[c]);
+    for (const raw of prefs) {
+      const p = String(raw || "").toLowerCase();
+      const hit = codes.find(c => p === c || p.startsWith(c + "-"));
+      if (hit) return hit;
+    }
+  } catch(e){ /* bez navigátora = angličtina */ }
+  return "en";
+}
+let _langFallback = null;
 function getLang(){
-  try { return localStorage.getItem(LANG_KEY) || "en"; }
-  catch(e){ return _langFallback; }
+  let saved = null;
+  try { saved = localStorage.getItem(LANG_KEY); } catch(e){ saved = _langFallback; }
+  if (saved && TRANSLATIONS[saved]) return saved;
+  return _langFallback && TRANSLATIONS[_langFallback] ? _langFallback : (_langFallback = detectLang());
 }
 function setLang(code){
   _langFallback = code;

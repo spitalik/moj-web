@@ -444,6 +444,57 @@ test('odkazy do Máp a slug', () => {
   assert.strictEqual(UT.slug('Hríby – Malé Karpaty!'), 'hriby-male-karpaty');
 });
 
+test('terén: dlaždice výrezu, výška, tieňovanie, vrstevnice, podvrhnutý model', () => {
+  const b = UT.bboxAround(48.7, 19.1, 20);
+  const plan = UT.demTiles(b);
+  assert.strictEqual(plan.z, 12);
+  assert.ok(plan.tiles.length >= 4 && plan.tiles.length <= UT.DEM_MAX_TILES, 'počet dlaždíc ' + plan.tiles.length);
+  assert.ok(plan.tiles.every(t => t.url.indexOf(UT.DEM_URL + '12/') === 0 && /\/\d+\/\d+\.png$/.test(t.url)));
+  near(plan.w * 25.6, 20000, 3000);
+  near(UT.terrarium(128, 0, 0), 0, 0.001);
+  near(UT.terrarium(130, 88, 128), 600.5, 0.001);
+  // umelý kopec: kužeľ výšky 500 m v strede výrezu
+  const size = 256 * 4096, rgba = plan.tiles.map(t => {
+    const px = new Uint8Array(256 * 256 * 4);
+    for (let y = 0; y < 256; y++) for (let x = 0; x < 256; x++) {
+      const gx = t.x * 256 + x - plan.x0 - plan.w / 2, gy = t.y * 256 + y - plan.y0 - plan.h / 2;
+      const v = Math.max(0, 500 - Math.hypot(gx, gy) * 2) + 32768, o = (y * 256 + x) * 4;
+      px[o] = Math.floor(v / 256); px[o + 1] = Math.floor(v) % 256; px[o + 2] = Math.round((v % 1) * 256); px[o + 3] = 255;
+    }
+    return px;
+  });
+  const dem = UT.demFromTiles(plan, rgba);
+  assert.strictEqual(dem.data.length, plan.w * plan.h);
+  near(dem.max, 500, 3); near(dem.min, 0, 0.5);
+  near(UT.demAt(dem, 48.7, 19.1), 500, 10);
+  assert.strictEqual(UT.demAt(dem, 50, 19.1), null);
+  // tieňovanie: severozápadný svah svetlejší ako juhovýchodný
+  const hs = UT.hillshade(dem), cx = Math.round(plan.w / 2), cy = Math.round(plan.h / 2);
+  assert.ok(hs[(cy - 60) * plan.w + cx - 60] > hs[(cy + 60) * plan.w + cx + 60] + 30, 'svetlo zo SZ');
+  // vrstevnice po 50 m: kruhy s polomerom (500 - L) / 2 px, hlavná (250 m) zvlášť
+  let segs = 0, idx = 0;
+  for (let y = 0; y < plan.h; y += 32) for (let x = 0; x < plan.w; x += 32) {
+    const r = UT.contourBlock(dem, x, y, 32, 50);
+    assert.strictEqual(r.seg.length % 4, 0);
+    for (let i = 0; i < r.seg.length; i += 2) {
+      const d = Math.hypot(r.seg[i] - plan.w / 2, r.seg[i + 1] - plan.h / 2);
+      assert.ok(Math.abs(d / 25 - Math.round(d / 25)) * 25 < 1.5 && Math.round(d / 25) !== 5, 'bod na vrstevnici ' + d);
+    }
+    for (let i = 0; i < r.idx.length; i += 2) {
+      near(Math.hypot(r.idx[i] - plan.w / 2, r.idx[i + 1] - plan.h / 2), 125, 1.5);
+    }
+    segs += r.seg.length; idx += r.idx.length;
+  }
+  assert.ok(segs > 1000, 'vrstevnice ' + segs);
+  assert.ok(idx > 100, 'hlavná vrstevnica 250 m');
+  // uložený model a podvrhnuté hodnoty
+  const area = { id: 'a1', s: b.s, w: b.w, n: b.n, e: b.e, km: 20, created: 1, pts: 1, bytes: 1, feats: [], dem };
+  assert.ok(UT.cleanArea(area).dem, 'platný model ostane');
+  [null, 'x', { ...dem, z: 30 }, { ...dem, w: -1 }, { ...dem, data: [1, 2] }, { ...dem, data: new Float32Array(3) }, { ...dem, x0: 1.5 }, JSON.parse(JSON.stringify({ ...dem, data: Array.from(dem.data) }))]
+    .forEach((d, i) => assert.ok(!UT.cleanArea({ ...area, dem: d }).dem, 'podvrh ' + i));
+  assert.throws(() => UT.demFromTiles(plan, rgba.slice(1)));
+});
+
 // ---------- Preklady ----------
 test('preklady: 12 jazykov, rovnaké kľúče a zástupné znaky', () => {
   const sk = UTI18N.dicts.sk;
@@ -455,6 +506,28 @@ test('preklady: 12 jazykov, rovnaké kľúče a zástupné znaky', () => {
     assert.deepStrictEqual([miss, extra], [[], []], c);
     Object.keys(sk).forEach(k => { if (k[0] !== '_') assert.strictEqual(ph(d[k]), ph(sk[k]), c + '.' + k); });
   });
+});
+
+test('jazyk telefónu pri prvom spustení: prvý podporovaný, inak angličtina; uložená voľba vyhrá', () => {
+  const I = UTI18N;
+  assert.strictEqual(I.detect(['de-AT', 'en-US']), 'de', 'de-AT → de');
+  assert.strictEqual(I.detect(['cs-CZ', 'zh-Hant-TW', 'sk']), 'zh', 'zh-Hant-TW → zh');
+  assert.strictEqual(I.detect(['SK-sk']), 'sk', 'veľké písmená');
+  assert.strictEqual(I.detect(['cs-CZ', 'hu', '']), 'en', 'nepodporovaný jazyk → angličtina');
+  assert.strictEqual(I.detect(['english', 'enx']), 'en', 'len kód jazyka, nie začiatok slova → angličtina');
+  const had = Object.getOwnPropertyDescriptor(global, 'navigator');
+  Object.defineProperty(global, 'navigator', { value: { languages: [], language: 'it-IT' }, writable: true, configurable: true });
+  try {
+    assert.strictEqual(I.detect(), 'it', 'bez navigator.languages rozhoduje navigator.language');
+    navigator.languages = ['pt-BR', 'it'];
+    assert.strictEqual(I.detect(), 'pt', 'navigator.languages má prednosť');
+  } finally {
+    if (had) Object.defineProperty(global, 'navigator', had); else delete global.navigator;
+  }
+  // app.js: detekcia len keď nie je uložený jazyk
+  const app = fs.readFileSync(path.join(APP, 'app.js'), 'utf8');
+  assert.ok(/applyLang\(getPref\('lang'\) \|\| detectLang\(\)\)/.test(app), 'uložený jazyk musí mať prednosť pred detekciou');
+  assert.ok(/function detectLang\(\) \{ return I18N\.detect\(\); \}/.test(app), 'detectLang má použiť I18N.detect()');
 });
 
 test('preklady: každý kľúč z app.js a index.html existuje', () => {
@@ -477,13 +550,13 @@ test('index.html: CSP bez cudzích serverov, žiadny inline skript ani on…=', 
   const csp = /<meta http-equiv="Content-Security-Policy" content="([^"]+)"/.exec(html);
   assert.ok(csp, 'chýba CSP');
   ["default-src 'self'", "script-src 'self'", "connect-src 'self'", "object-src 'none'", "base-uri 'none'", "form-action 'none'"].forEach(p => assert.ok(csp[1].indexOf(p) >= 0, p));
-  // Jediné cudzie servery: Overpass API (mapový podklad sa sťahuje len na klik) a len v connect-src.
+  // Jediné cudzie servery: Overpass API a výškové dlaždice (mapa okolia a terén sa sťahujú len na klik) a len v connect-src.
   const foreign = csp[1].split(';').map(s => s.trim()).filter(d => /https?:\/\//.test(d));
   assert.strictEqual(foreign.length, 1, 'cudzí server mimo connect-src');
   assert.ok(/^connect-src /.test(foreign[0]));
   const hosts = foreign[0].split(/\s+/).filter(x => /^https?:/.test(x));
   const UTL = require(path.join(APP, 'logic.js'));
-  assert.deepStrictEqual(hosts.sort(), UTL.OVERPASS.map(u => new URL(u).origin).sort(), 'connect-src = servery Overpass');
+  assert.deepStrictEqual(hosts.sort(), UTL.OVERPASS.concat([UTL.DEM_URL]).map(u => new URL(u).origin).sort(), 'connect-src = servery Overpass + terén');
   (html.match(/<script\b[^>]*>/g) || []).forEach(tag => assert.ok(/\bsrc="[^":]+"/.test(tag), 'inline skript: ' + tag));
   assert.ok(!/\son[a-z]+\s*=/i.test(html.replace(/<style[\s\S]*?<\/style>/, '')), 'atribút on…=');
   // nič mimo priečinka appky

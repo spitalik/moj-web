@@ -30,7 +30,7 @@
   const TOLS = [3, 5, 10, 15, 20];
   const GATE = { low: -42, medium: -52, high: -62 };   // od akej hlasitosti (dBFS) appka tón hľadá
   // notation "sk" = stredoeurópske názvy (H a B), "en" = anglické (B a B♭)
-  const defaults = () => ({ theme: "dark", lang: I18.DEFAULT, inst: "guitar", tuning: "std", a4: 440, notation: "sk", accidental: "sharp",
+  const defaults = () => ({ theme: "dark", lang: I18.detect(), inst: "guitar", tuning: "std", a4: 440, notation: "sk", accidental: "sharp",
     tol: 10, gate: "medium", transpose: "c", custom: [], installDismissed: false,
     stringMode: "auto", views: {}, temper: "equal", temperKey: 0, bpm: 100, beats: 4,
     capo: {}, harm: {}, sub: 1, accent: "2111", click: "beep", trOn: false, trStep: 5, trBars: 4, trTarget: 140, drone: 0,

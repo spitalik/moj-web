@@ -1844,7 +1844,7 @@ async function asyncTests() {
     assert.strictEqual(data().sounds['2026-01-01'].segs.length, 0, 'staré časti celej noci sa po odchode z nastavení nezmazali');
   });
 
-  await at('jazyky: úplné slovníky, po inštalácii angličtina, výber jazyka v nastaveniach', async () => {
+  await at('jazyky: úplné slovníky, po inštalácii jazyk telefónu (inak angličtina), výber jazyka v nastaveniach', async () => {
     // všetky slovníky majú všetky kľúče, rovnaké premenné, rovnako dlhé zoznamy a tvar „other“ v množnom čísle
     const sk = SDI18N.dict('sk');
     const ph = x => [...new Set(JSON.stringify(x).match(/\{\w+\}/g) || [])].sort().join();
@@ -1860,10 +1860,37 @@ async function asyncTests() {
         else assert.strictEqual(ph(d[k]), ph(sk[k]), code + ': premenné v ' + k);
       });
     });
-    // čistá inštalácia: angličtina
+    // jazyk telefónu: prvý podporovaný z preferovaných jazykov (xx alebo xx-…), inak angličtina
+    assert.strictEqual(SDI18N.detect(['de-AT', 'en-US']), 'de', 'de-AT → de');
+    assert.strictEqual(SDI18N.detect(['cs-CZ', 'zh-Hant-TW', 'sk']), 'zh', 'zh-Hant-TW → zh');
+    assert.strictEqual(SDI18N.detect(['SK-sk']), 'sk', 'veľké písmená');
+    assert.strictEqual(SDI18N.detect(['cs-CZ', 'hu', '']), 'en', 'nepodporovaný jazyk → angličtina');
+    assert.strictEqual(SDI18N.detect(['english']), 'en', 'len kód jazyka, nie začiatok slova');
+    assert.strictEqual(SDI18N.detect(['enx', 'pl']), 'en', 'nepodporovaný jazyk → angličtina');
+    navigator.languages = []; navigator.language = 'it-IT';
+    assert.strictEqual(SDI18N.detect(), 'it', 'bez navigator.languages rozhoduje navigator.language');
+    navigator.languages = ['pt-BR', 'it']; 
+    assert.strictEqual(SDI18N.detect(), 'pt', 'navigator.languages má prednosť');
+    delete navigator.languages; delete navigator.language;
+    // čistá inštalácia na nemeckom telefóne: appka začne po nemecky
     forceSk = false;
     Object.keys(store).forEach(k => delete store[k]);
     delete window.Capacitor;
+    navigator.languages = ['de-AT', 'en-US'];
+    SDI18N.setLang(SDI18N.DEFAULT);
+    new Function(script)();
+    await settle();
+    assert.strictEqual(SDI18N.lang(), 'de', 'jazyk telefónu sa nepoužil');
+    assert.ok(view().includes(SDI18N.dict('de').how1), 'úvod nie je po nemecky');
+    // uložená voľba používateľa má prednosť pred jazykom telefónu
+    store['sleepDetective.settings.v1'] = JSON.stringify({ lang: 'fr' });
+    SDI18N.setLang(SDI18N.DEFAULT);
+    new Function(script)();
+    await settle();
+    assert.strictEqual(SDI18N.lang(), 'fr', 'jazyk telefónu prepísal uloženú voľbu');
+    delete navigator.languages;
+    // čistá inštalácia, jazyk telefónu appka nepozná: angličtina
+    Object.keys(store).forEach(k => delete store[k]);
     SDI18N.setLang(SDI18N.DEFAULT);   // ako pri skutočnom štarte: core.js začína v predvolenom jazyku
     new Function(script)();
     await settle();

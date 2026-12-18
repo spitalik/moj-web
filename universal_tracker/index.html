@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self' blob: data: https://overpass-api.de https://overpass.kumi.systems https://overpass.private.coffee; manifest-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self' blob: data: https://overpass-api.de https://overpass.kumi.systems https://overpass.private.coffee https://elevation-tiles-prod.s3.amazonaws.com; manifest-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-src 'none'">
 <title>Spitalik Universal Tracker</title>
 <meta name="description" content="Your finds – mushrooms, bonsai, herbs and more – with photos and exact GPS position. Data stays on the device.">
 <meta name="theme-color" content="#10170f" id="theme-color">
@@ -291,6 +291,17 @@ body.recording .toast { bottom: calc(210px + env(safe-area-inset-bottom, 0px)); 
 .stat-grid div { background: var(--card-2); border-radius: 12px; padding: 8px 10px; }
 .stat-grid b { display: block; font-size: 18px; font-variant-numeric: tabular-nums; }
 .stat-grid span { font-size: 12px; color: var(--muted); font-weight: 600; }
+.style-pick { display: flex; flex-direction: column; gap: 8px; }
+.style-opt { flex-direction: row; align-items: center; gap: 12px; padding: 8px; border: 1px solid var(--line); border-radius: 12px; color: var(--fg); font-weight: 400; cursor: pointer; }
+.style-opt:has(input:checked) { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent) inset; }
+.style-opt input { width: 20px; height: 20px; padding: 0; flex: none; }
+.style-opt .st-txt { display: flex; flex-direction: column; gap: 2px; font-size: 14px; }
+.style-opt .st-txt .muted { font-size: 12.5px; }
+.sw { flex: none; width: 46px; height: 46px; border-radius: 10px; border: 1px solid var(--line); }
+.sw-std { background: linear-gradient(160deg, transparent 46%, #f2c14e 46% 52%, transparent 52%), linear-gradient(20deg, #cde3c0 0 40%, #b9d6ef 40% 55%, #ece8dc 55%); }
+.sw-hike { background: repeating-linear-gradient(115deg, transparent 0 7px, #b8402a 7px 9px, transparent 9px 18px), linear-gradient(20deg, #8fc48a 0 60%, #cfe3c4 60%); }
+.sw-simple { background: linear-gradient(160deg, transparent 46%, #9a9a9a 46% 51%, transparent 51%), linear-gradient(20deg, #f4f4f1 0 45%, #cfe1f2 45% 58%, #f4f4f1 58%); }
+.sw-night { background: linear-gradient(160deg, transparent 46%, #b08a3c 46% 52%, transparent 52%), linear-gradient(20deg, #1c2a24 0 40%, #1c3346 40% 55%, #10161b 55%); }
 .map-ctrl .btn.rec { color: var(--danger); border-color: var(--danger); }
 @media (min-width: 900px) { .fab { right: calc(50% - 340px); } main.map-view ~ .fab { right: 18px; } }
 main.map-view ~ .fab { bottom: calc(150px + env(safe-area-inset-bottom, 0px)); width: 50px; height: 50px; right: 13px; }

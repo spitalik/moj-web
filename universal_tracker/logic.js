@@ -783,10 +783,150 @@
       return f && typeof f === 'object' && BASE_ORDER.indexOf(f.k) >= 0 && Array.isArray(f.p) && f.p.length &&
         f.p.every(function (q) { return q instanceof Float64Array && q.length >= 2 && q.length % 2 === 0; }) && Array.isArray(f.b) && f.b.length === 4;
     }).map(function (f) { return { k: f.k, n: str(f.n, 60), r: Number(f.r) || 0, p: f.p, b: f.b }; });
-    return { id: a.id, s: s, w: w, n: n, e: e, km: num(a.km, 0, 100) || 0, created: num(a.created, 0, 4102444800000) || 0, pts: num(a.pts, 0, 1e8) || 0, bytes: num(a.bytes, 0, 1e10) || 0, feats: feats };
+    var out = { id: a.id, s: s, w: w, n: n, e: e, km: num(a.km, 0, 100) || 0, created: num(a.created, 0, 4102444800000) || 0, pts: num(a.pts, 0, 1e8) || 0, bytes: num(a.bytes, 0, 1e10) || 0, feats: feats };
+    var dem = a.dem && cleanDem(a.dem);
+    if (dem) out.dem = dem;
+    return out;
   }
   // Leží výrez b celý vnútri výrezu a?
   function bboxInside(b, a) { return b.s >= a.s && b.n <= a.n && b.w >= a.w && b.e <= a.e; }
+
+  // ---------- Terén (výškový model k výrezu mapy) ----------
+  // Dlaždice Terrarium (Mapzen/Tilezen Terrain Tiles na AWS Open Data; v Európe EU-DEM © Copernicus, inde SRTM a ďalšie).
+  // Sťahujú sa len spolu s mapou okolia na klik. Zoom 12 ≈ 25 m na pixel, čo zodpovedá presnosti EU-DEM.
+  var DEM_URL = 'https://elevation-tiles-prod.s3.amazonaws.com/terrarium/';
+  var DEM_Z = 12, DEM_MAX_TILES = 49;
+  // Dlaždice, ktoré pokrývajú výrez b, a rozsah pixelov výrezu (globálne pixely pri zoome z).
+  function demTiles(b, z) {
+    z = z || DEM_Z;
+    var size = 256 * Math.pow(2, z), p1 = project(b.n, b.w), p2 = project(b.s, b.e);
+    var x0 = Math.floor(p1.x * size), y0 = Math.floor(p1.y * size), x1 = Math.ceil(p2.x * size), y1 = Math.ceil(p2.y * size);
+    var tiles = [];
+    for (var ty = Math.floor(y0 / 256); ty <= Math.floor((y1 - 1) / 256); ty++)
+      for (var tx = Math.floor(x0 / 256); tx <= Math.floor((x1 - 1) / 256); tx++) tiles.push({ x: tx, y: ty, url: DEM_URL + z + '/' + tx + '/' + ty + '.png' });
+    return { z: z, x0: x0, y0: y0, w: x1 - x0, h: y1 - y0, tiles: tiles };
+  }
+  // Výška z farby Terrarium (m).
+  function terrarium(r, g, b) { return r * 256 + g + b / 256 - 32768; }
+  // Zloží výškový model výrezu z RGBA pixelov dlaždíc (rgba[i] patrí k plan.tiles[i], 256×256).
+  function demFromTiles(plan, rgba) {
+    var w = plan.w, h = plan.h, data = new Float32Array(w * h);
+    plan.tiles.forEach(function (tl, i) {
+      var px = rgba[i];
+      if (!px || px.length !== 256 * 256 * 4) throw new Error('dem-tile');
+      var gx = tl.x * 256, gy = tl.y * 256;
+      var ax = Math.max(plan.x0, gx), bx = Math.min(plan.x0 + w, gx + 256), ay = Math.max(plan.y0, gy), by = Math.min(plan.y0 + h, gy + 256);
+      for (var y = ay; y < by; y++) {
+        for (var x = ax; x < bx; x++) {
+          var o = ((y - gy) * 256 + (x - gx)) * 4, v = terrarium(px[o], px[o + 1], px[o + 2]);
+          // nezmyselné hodnoty (chyba dát) ako hladina mora
+          data[(y - plan.y0) * w + (x - plan.x0)] = v > -500 && v < 9000 ? v : 0;
+        }
+      }
+    });
+    var lo = Infinity, hi = -Infinity;
+    for (var k = 0; k < data.length; k++) { if (data[k] < lo) lo = data[k]; if (data[k] > hi) hi = data[k]; }
+    return { z: plan.z, x0: plan.x0, y0: plan.y0, w: w, h: h, min: Math.round(lo), max: Math.round(hi), data: data };
+  }
+  // Kontrola uloženého výškového modelu, inak null.
+  function cleanDem(d) {
+    if (!d || typeof d !== 'object') return null;
+    var z = d.z, w = d.w, h = d.h, size;
+    if (!Number.isInteger(z) || z < 8 || z > 15 || !Number.isInteger(w) || !Number.isInteger(h) || w < 2 || h < 2 || w > 4096 || h > 4096) return null;
+    size = 256 * Math.pow(2, z);
+    if (!Number.isInteger(d.x0) || !Number.isInteger(d.y0) || d.x0 < 0 || d.y0 < 0 || d.x0 + w > size || d.y0 + h > size) return null;
+    if (!(d.data instanceof Float32Array) || d.data.length !== w * h) return null;
+    return { z: z, x0: d.x0, y0: d.y0, w: w, h: h, min: num(d.min, -500, 9000) || 0, max: num(d.max, -500, 9000) || 0, data: d.data };
+  }
+  // Výška v bode (bilineárne), alebo null mimo modelu.
+  function demAt(d, lat, lon) {
+    var size = 256 * Math.pow(2, d.z), p = project(lat, lon);
+    var x = p.x * size - d.x0 - 0.5, y = p.y * size - d.y0 - 0.5;
+    if (x < 0 || y < 0 || x > d.w - 1 || y > d.h - 1) return null;
+    var i = Math.min(d.w - 2, Math.floor(x)), j = Math.min(d.h - 2, Math.floor(y)), fx = x - i, fy = y - j, D = d.data, o = j * d.w + i;
+    return (D[o] * (1 - fx) + D[o + 1] * fx) * (1 - fy) + (D[o + d.w] * (1 - fx) + D[o + d.w + 1] * fx) * fy;
+  }
+  // Tieňovanie reliéfu: 0 (tieň) – 255 (svah k svetlu), 180 ≈ rovina. Svetlo zo severozápadu, 45° nad obzorom.
+  function hillshade(d) {
+    var w = d.w, h = d.h, D = d.data, out = new Uint8Array(w * h);
+    // veľkosť pixela v metroch (v strede modelu)
+    var size = 256 * Math.pow(2, d.z), c = unproject((d.x0 + w / 2) / size, (d.y0 + h / 2) / size);
+    var mpp = Math.cos(c.lat * Math.PI / 180) * 2 * Math.PI * 6371008.8 / size;
+    var az = 315 * Math.PI / 180, alt = 45 * Math.PI / 180, ex = 1.6;   // ex: zvýraznenie (EU-DEM je hladký)
+    // smer k svetlu (východ, sever, hore)
+    var lx = Math.sin(az) * Math.cos(alt), ly = Math.cos(az) * Math.cos(alt), lz = Math.sin(alt);
+    for (var y = 0; y < h; y++) {
+      var ym = y > 0 ? y - 1 : 0, yp = y < h - 1 ? y + 1 : h - 1;
+      for (var x = 0; x < w; x++) {
+        var xm = x > 0 ? x - 1 : 0, xp = x < w - 1 ? x + 1 : w - 1;
+        var dzdx = (D[y * w + xp] - D[y * w + xm]) / ((xp - xm) * mpp) * ex;
+        // y obrázka ide na juh: sklon na sever je opačný
+        var dzdn = -(D[yp * w + x] - D[ym * w + x]) / ((yp - ym) * mpp) * ex;
+        // normála plochy (-dz/dx, -dz/dn, 1) skalárne so smerom k svetlu
+        var v = (-dzdx * lx - dzdn * ly + lz) / Math.sqrt(dzdx * dzdx + dzdn * dzdn + 1);
+        out[y * w + x] = Math.max(0, Math.min(255, Math.round(v * 255)));
+      }
+    }
+    return out;
+  }
+  // Vrstevnice (marching squares) v bloku buniek [cx, cy, cx+n, cy+n) s rozostupom step (m).
+  // Vráti { seg: Float32Array úsečiek x1,y1,x2,y2 v pixeloch modelu (stred pixela = +0.5), idx: rovnako pre hlavné vrstevnice (každá 5.) }.
+  // Hodnoty sa pred výpočtom jemne vyhladia (3×3), aby čiary neboli zubaté.
+  function demSmooth(d) {
+    if (d._sm) return d._sm;
+    var w = d.w, h = d.h, D = d.data, o = new Float32Array(w * h);
+    for (var y = 0; y < h; y++) for (var x = 0; x < w; x++) {
+      var s = 0, n = 0;
+      for (var j = Math.max(0, y - 1); j <= Math.min(h - 1, y + 1); j++) for (var i = Math.max(0, x - 1); i <= Math.min(w - 1, x + 1); i++) { var k = (i === x && j === y) ? 4 : (i === x || j === y) ? 2 : 1; s += D[j * w + i] * k; n += k; }
+      o[y * w + x] = s / n;
+    }
+    Object.defineProperty(d, '_sm', { value: o, enumerable: false, configurable: true });
+    return o;
+  }
+  function contourBlock(d, cx, cy, n, step) {
+    var w = d.w, h = d.h, D = demSmooth(d), seg = [], idx = [];
+    var ex = Math.min(w - 1, cx + n), ey = Math.min(h - 1, cy + n);
+    var x, y, a, b, c, e, L, P;
+    function edge(k) {
+      var t;
+      if (k === 0) { t = (L - a) / (b - a); P.push(x + t, y); }
+      else if (k === 1) { t = (L - b) / (c - b); P.push(x + 1, y + t); }
+      else if (k === 2) { t = (L - e) / (c - e); P.push(x + t, y + 1); }
+      else { t = (L - a) / (e - a); P.push(x, y + t); }
+    }
+    for (y = cy; y < ey; y++) {
+      for (x = cx; x < ex; x++) {
+        a = D[y * w + x]; b = D[y * w + x + 1]; c = D[(y + 1) * w + x + 1]; e = D[(y + 1) * w + x];
+        var lo = Math.min(a, b, c, e), hi = Math.max(a, b, c, e);
+        for (L = Math.ceil(lo / step) * step; L <= hi; L += step) {
+          if (L === lo && L === hi) continue;
+          // body na hranách: 0 hore (a–b), 1 vpravo (b–c), 2 dole (e–c), 3 vľavo (a–e); vrchol presne na úrovni sa berie ako „nad“
+          var pa = a >= L, pb = b >= L, pc = c >= L, pe = e >= L;
+          var cs = (pa ? 8 : 0) | (pb ? 4 : 0) | (pc ? 2 : 0) | (pe ? 1 : 0);
+          if (cs === 0 || cs === 15) continue;
+          var pairs;
+          if (cs === 5 || cs === 10) {
+            // sedlo: rozhodne priemer stredu
+            var mid = (a + b + c + e) / 4 >= L;
+            pairs = (cs === 5) === mid ? [[0, 1], [2, 3]] : [[0, 3], [1, 2]];
+          } else {
+            var ed = [];
+            if (pa !== pb) ed.push(0);
+            if (pb !== pc) ed.push(1);
+            if (pe !== pc) ed.push(2);
+            if (pa !== pe) ed.push(3);
+            pairs = [[ed[0], ed[1]]];
+          }
+          var dst = Math.round(L / step) % 5 === 0 ? idx : seg;
+          for (var q = 0; q < pairs.length; q++) {
+            P = []; edge(pairs[q][0]); edge(pairs[q][1]);
+            dst.push(P[0] + 0.5, P[1] + 0.5, P[2] + 0.5, P[3] + 0.5);
+          }
+        }
+      }
+    }
+    return { seg: new Float32Array(seg), idx: new Float32Array(idx) };
+  }
 
   // ---------- GPX (výmena s mapovými aplikáciami) ----------
   function xmlEsc(s) {
@@ -970,6 +1110,7 @@
     trackAccept: trackAccept, cleanTrack: cleanTrack, cleanTracks: cleanTracks, trackStats: trackStats, trackBounds: trackBounds, mergeTracks: mergeTracks, parseGPXTracks: parseGPXTracks,
     bboxAround: bboxAround, overpassQuery: overpassQuery, baseKind: baseKind, parseOverpass: parseOverpass, cleanArea: cleanArea, bboxInside: bboxInside,
     OVERPASS: OVERPASS, AREA_SIZES: AREA_SIZES, BASE_AREA: BASE_AREA,
+    DEM_URL: DEM_URL, DEM_Z: DEM_Z, DEM_MAX_TILES: DEM_MAX_TILES, demTiles: demTiles, terrarium: terrarium, demFromTiles: demFromTiles, cleanDem: cleanDem, demAt: demAt, hillshade: hillshade, contourBlock: contourBlock,
     exportJSON: exportJSON, importJSON: importJSON, isBackup: isBackup, mergeState: mergeState, b64Mime: b64Mime, slug: slug
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;

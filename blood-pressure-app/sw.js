@@ -1,6 +1,6 @@
 /* Service worker Blood Pressure: offline režim a inštalovateľnosť.
    Pri zmene súborov zvýš verziu CACHE, inak si používatelia načítajú starú verziu. */
-const CACHE = 'blood-pressure-v5';
+const CACHE = 'blood-pressure-v6';
 const ASSETS = [
   './',
   './index.html',

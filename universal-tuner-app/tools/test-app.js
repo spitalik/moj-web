@@ -823,7 +823,7 @@ t('spev: graf výšky hlasu, mikrofón sa po zavretí vypne', async () => {
   click({ tab: 'inst' }); click({ open: 'violin' }); click({ inst: 'violin', tuning: 'std' }); click({ tab: 'tune' });
 });
 
-t('jazyky: úplné slovníky, po inštalácii angličtina, výber jazyka v nastaveniach', () => {
+t('jazyky: úplné slovníky, po inštalácii jazyk telefónu (inak angličtina), výber jazyka v nastaveniach', () => {
   const I = global.UTI18N, sk = I.dict('sk');
   const ph = x => [...new Set(JSON.stringify(x).match(/\{\w+\}/g) || [])].sort().join();
   assert.strictEqual(I.languages().length, 12, 'má byť 12 jazykov');
@@ -838,8 +838,31 @@ t('jazyky: úplné slovníky, po inštalácii angličtina, výber jazyka v nasta
     });
     assert.ok(/^[a-z0-9-]+$/.test(d.backupFile), code + ': názov súboru zálohy');
   });
-  // čistá inštalácia: angličtina a anglické názvy tónov
+  // jazyk telefónu: prvý podporovaný z preferovaných jazykov (xx alebo xx-…), inak angličtina
+  assert.strictEqual(I.detect(['de-AT', 'en-US']), 'de', 'de-AT → de');
+  assert.strictEqual(I.detect(['cs-CZ', 'zh-Hant-TW', 'sk']), 'zh', 'zh-Hant-TW → zh');
+  assert.strictEqual(I.detect(['SK-sk']), 'sk', 'veľké písmená');
+  assert.strictEqual(I.detect(['cs-CZ', 'hu', '']), 'en', 'nepodporovaný jazyk → angličtina');
+  assert.strictEqual(I.detect(['english']), 'en', 'len kód jazyka, nie začiatok slova');
+  assert.strictEqual(I.detect(['enx', 'pl']), 'en', 'nepodporovaný jazyk → angličtina');
+  navigator.languages = []; navigator.language = 'it-IT';
+  assert.strictEqual(I.detect(), 'it', 'bez navigator.languages rozhoduje navigator.language');
+  navigator.languages = ['pt-BR', 'it']; 
+  assert.strictEqual(I.detect(), 'pt', 'navigator.languages má prednosť');
+  delete navigator.languages; delete navigator.language;
+  // čistá inštalácia na nemeckom telefóne: po nemecky a s H; uložená voľba má prednosť
   forceSk = false;
+  Object.keys(store).forEach(k => delete store[k]);
+  navigator.languages = ['de-AT', 'en-US'];
+  winListeners.storage({ key: null });
+  assert.strictEqual(I.lang(), 'de', 'jazyk telefónu sa nepoužil');
+  click({ tab: 'tune' });
+  assert.ok(view().includes('H3'), 'v nemčine má byť H');
+  store['universalTuner.settings.v1'] = JSON.stringify({ lang: 'fr', theme: 'dark' });
+  winListeners.storage({ key: null });
+  assert.strictEqual(I.lang(), 'fr', 'jazyk telefónu prepísal uloženú voľbu');
+  delete navigator.languages;
+  // čistá inštalácia, jazyk telefónu appka nepozná: angličtina a anglické názvy tónov
   Object.keys(store).forEach(k => delete store[k]);
   winListeners.storage({ key: null });
   click({ tab: 'tune' });

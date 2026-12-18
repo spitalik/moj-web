@@ -489,6 +489,16 @@ if (global.I18N) {
   }
 }
 
+// Jazyk pri prvom spustení: jazyk telefónu (prvý podporovaný, „xx“ alebo „xx-…“), inak angličtina
+if (global.I18N && I18N.detect) {
+  const cases = [[['de-AT', 'en-US'], 'de'], [['cs-CZ', 'zh-Hant-TW', 'sk'], 'zh'], [['SK-sk'], 'sk'],
+    [['cs-CZ', 'hu', ''], 'en'], [['english', 'enx'], 'en']];
+  for (const [prefs, want] of cases) {
+    const got = I18N.detect(prefs);
+    if (got !== want) err('jazyk telefónu', `${JSON.stringify(prefs)} → ${got}, čakalo sa ${want}`);
+  }
+}
+
 // index pre lenivé načítanie ročníkov (js/index-lekcii.js, js/content-i18n/<jazyk>/zaklad.js)
 {
   const stale = INDEX_TOOL.check();

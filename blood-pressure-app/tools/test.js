@@ -282,7 +282,7 @@ async function asyncTests() {
     assert.strictEqual(data().readings.length, 1);
   });
 
-  t('jazyky: úplné slovníky, po inštalácii angličtina, výber jazyka v nastaveniach', () => {
+  t('jazyky: úplné slovníky, po inštalácii jazyk telefónu (inak angličtina), výber jazyka v nastaveniach', () => {
     const I = global.BPI18N, sk = I.dict('sk');
     const ph = x => [...new Set(JSON.stringify(x).match(/\{\w+\}/g) || [])].sort().join();
     assert.strictEqual(I.languages().length, 12, 'má byť 12 jazykov');
@@ -297,8 +297,33 @@ async function asyncTests() {
         else assert.strictEqual(ph(d[k]), ph(sk[k]), code + ': premenné v ' + k);
       });
     });
+    // jazyk telefónu: prvý podporovaný z preferovaných jazykov (xx alebo xx-…), inak angličtina
+    assert.strictEqual(I.detect(['de-AT', 'en-US']), 'de', 'de-AT → de');
+    assert.strictEqual(I.detect(['cs-CZ', 'zh-Hant-TW', 'sk']), 'zh', 'zh-Hant-TW → zh');
+    assert.strictEqual(I.detect(['SK-sk']), 'sk', 'veľké písmená');
+    assert.strictEqual(I.detect(['cs-CZ', 'hu', '']), 'en', 'nepodporovaný jazyk → angličtina');
+    assert.strictEqual(I.detect(['english']), 'en', 'len kód jazyka, nie začiatok slova');
+    assert.strictEqual(I.detect(['enx', 'pl']), 'en', 'nepodporovaný jazyk → angličtina');
+    navigator.languages = []; navigator.language = 'it-IT';
+    assert.strictEqual(I.detect(), 'it', 'bez navigator.languages rozhoduje navigator.language');
+    navigator.languages = ['pt-BR', 'it']; 
+    assert.strictEqual(I.detect(), 'pt', 'navigator.languages má prednosť');
+    delete navigator.languages; delete navigator.language;
     const en = I.dict('en'), de = I.dict('de');
-    // čistá inštalácia: angličtina, dátumy po anglicky
+    // čistá inštalácia na nemeckom telefóne: po nemecky; uložená voľba má prednosť
+    forceSk = false;
+    const saved0 = Object.assign({}, store);
+    Object.keys(store).forEach(k => delete store[k]);
+    navigator.languages = ['de-AT', 'en-US'];
+    winListeners.storage({ key: null });
+    assert.strictEqual(I.lang(), 'de', 'jazyk telefónu sa nepoužil');
+    store['bloodPressure.settings.v1'] = JSON.stringify({ lang: 'fr' });
+    winListeners.storage({ key: null });
+    assert.strictEqual(I.lang(), 'fr', 'jazyk telefónu prepísal uloženú voľbu');
+    delete navigator.languages;
+    Object.keys(store).forEach(k => delete store[k]);
+    Object.assign(store, saved0);
+    // čistá inštalácia, jazyk telefónu appka nepozná: angličtina, dátumy po anglicky
     forceSk = false;
     const saved = Object.assign({}, store);
     Object.keys(store).forEach(k => delete store[k]);

@@ -20,12 +20,32 @@
     dicts[code] = dict;
   }
 
+  // Prvé spustenie (bez uloženého jazyka): prvý podporovaný jazyk telefónu z navigator.languages
+  // (záloha navigator.language; „de-AT“ → de, „zh-Hant-TW“ → zh), inak angličtina. Uložená voľba má vždy prednosť.
+  function detect(prefs) {
+    const nav = typeof navigator !== 'undefined' ? navigator : {};
+    if (!prefs) prefs = nav.languages && nav.languages.length ? nav.languages : [nav.language || ''];
+    for (const raw of prefs) {
+      const p = String(raw || '').toLowerCase();
+      const hit = order.find((c) => p === c || p.startsWith(c + '-'));
+      if (hit) return hit;
+    }
+    return dicts.en ? 'en' : DEFAULT;
+  }
+
+  // Bez uloženého jazyka: kto appku už používal (je uložený pokrok z verzie, ktorá bola vždy po slovensky),
+  // ostane v slovenčine; nová inštalácia dostane jazyk telefónu. Výsledok sa uloží, aby sa jazyk neskôr nemenil sám.
+  const OLD_DATA_KEY = LANG_KEY.replace(/\.lang$/, '.progress.v1');
   function getLang() {
     try {
       const v = localStorage.getItem(LANG_KEY);
       if (v && dicts[v]) return v;
-    } catch (e) { /* bez úložiska platí predvolený jazyk */ }
-    return DEFAULT;
+      if (!order.length) return detect();   // slovníky ešte nie sú načítané
+      const pick = localStorage.getItem(OLD_DATA_KEY) != null ? DEFAULT : detect();
+      localStorage.setItem(LANG_KEY, pick);
+      return pick;
+    } catch (e) { /* bez úložiska rozhodne jazyk telefónu */ }
+    return detect();
   }
 
   function setLang(code) {
@@ -59,7 +79,7 @@
   }
 
   window.I18N = {
-    add, t, getLang, setLang, named,
+    add, t, getLang, setLang, named, detect,
     languages: () => order.slice(),
     info: (code) => ({ flag: dicts[code]._flag, name: dicts[code]._name, htmlLang: dicts[code]._htmlLang || code }),
     dict: (code) => dicts[code],

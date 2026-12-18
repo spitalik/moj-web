@@ -1,4 +1,4 @@
-const CACHE = 'jocadium-v36';
+const CACHE = 'jocadium-v37';
 
 const ASSETS = [
   './',

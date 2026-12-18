@@ -63,7 +63,7 @@
     weeks: []       // uzavreté 7-dňové merania: { start, end, sys, dia, pulse, n }
   });
   let D = emptyData();
-  const defaultSet = () => ({ theme: "dark", lang: I18.DEFAULT, name: "", goalSys: 135, goalDia: 85, arm: "L", installDismissed: false,
+  const defaultSet = () => ({ theme: "dark", lang: I18.detect(), name: "", goalSys: 135, goalDia: 85, arm: "L", installDismissed: false,
     lastBackup: null, backupSnooze: null });   // dátum poslednej stiahnutej zálohy a odloženia pripomienky
   let SET = defaultSet();
   const UI = { tab: "today", period: 30, histN: 40, f: null, lastId: null, repDays: 30 };
@@ -126,7 +126,7 @@
       }
     } catch (e) { /* predvolené nastavenia */ }
     if (!goalOk(SET.goalSys, SET.goalDia)) { SET.goalSys = 135; SET.goalDia = 85; }
-    if (!I18.has(SET.lang)) SET.lang = I18.DEFAULT;
+    if (!I18.has(SET.lang)) SET.lang = I18.detect();
     I18.setLang(SET.lang);
   }
   // Nastavenia z úložiska alebo zo zálohy: len známe kľúče so správnym typom.
