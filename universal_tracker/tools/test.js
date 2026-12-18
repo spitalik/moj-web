@@ -495,6 +495,30 @@ test('terén: dlaždice výrezu, výška, tieňovanie, vrstevnice, podvrhnutý m
   assert.throws(() => UT.demFromTiles(plan, rgba.slice(1)));
 });
 
+test('zdieľané miesto: odkazy máp, geo:, text so súradnicami, skrátené odkazy', () => {
+  const P = (x) => UT.sharedPlace(x);
+  const at = (r, name) => { assert.ok(r && !r.short, 'nenašlo'); near(r.lat, 48.7366, 0.0002); near(r.lon, 19.146, 0.0002); if (name != null) assert.strictEqual(r.name, name); };
+  at(P('48.7366, 19.1460'), '');
+  at(P('https://www.google.com/maps/place/Bansk%C3%A1+Bystrica/@48.7366,19.146,14z/data=!3m1'));
+  at(P('https://www.google.com/maps/search/48.736600,+19.146000?entry=tts'));
+  at(P('https://maps.google.com/?q=48.7366,19.146'));
+  at(P('https://www.google.com/maps/dir/?api=1&destination=48.7366%2C19.146'));
+  at(P('https://www.openstreetmap.org/?mlat=48.7366&mlon=19.146#map=17/48.7366/19.146'));
+  at(P('https://www.openstreetmap.org/#map=15/48.7366/19.1460'));
+  at(P('geo:0,0?q=48.7366,19.146(Dubáky pod Urpínom)'), 'Dubáky pod Urpínom');
+  at(P('geo:48.7366,19.146?z=15'));
+  at(P('Hríbové miesto\n48°44\'11.8"N 19°08\'45.6"E\nhttps://maps.app.goo.gl/x'), 'Hríbové miesto');
+  at(P('https://mapy.cz/turisticka?x=19.1460&y=48.7366&z=15'));
+  at(P('https://osmand.net/map?pin=48.7366,19.146#15/48.7366/19.146'));
+  // skrátené odkazy bez súradníc: appka ich nerozbaľuje (išlo by to len cez server Google/Mapy.cz)
+  assert.deepStrictEqual(P('Pripnutý bod\nhttps://maps.app.goo.gl/AbCdEf123'), { short: true });
+  assert.deepStrictEqual(P('https://mapy.com/s/gomaxuhefe'), { short: true });
+  [null, '', 'Dobrý deň', 'geo:0,0', 'geo:95,19', '48.7,200', 'x'.repeat(10000)].forEach(x => assert.strictEqual(P(x), null, String(x).slice(0, 20)));
+  // názov je len text (escapuje sa až pri zobrazení), dĺžka obmedzená, bez riadiacich znakov
+  const h = P('<img src=x onerror=alert(1)>\u0007' + 'a'.repeat(100) + '\n48.7,19.1');
+  assert.ok(h.name.length <= 60 && !/\u0007/.test(h.name));
+});
+
 // ---------- Preklady ----------
 test('preklady: 12 jazykov, rovnaké kľúče a zástupné znaky', () => {
   const sk = UTI18N.dicts.sk;

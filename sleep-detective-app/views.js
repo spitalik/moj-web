@@ -581,7 +581,7 @@ function renderCheckin() {
     const when = ci.date !== today() ? " · " + L("ciMorningOf", { date: short(ci.date) }) : "";
     let h = top + '<div class="q"><div class="eyebrow">' + L("qOf", { n: pos + 1, total }) + when + "</div><h2>" + q.title + "</h2>";
     if (q.key === "duration") h += ciTimesHtml();
-    else h += '<div id="ci-sug">' + ciOpts(q) + "</div>" + (q.min ? ciNumHtml() : "");
+    else h += '<div id="ci-sug">' + ciOpts(q) + "</div>" + (q.min ? ciNumHtml(q) : ciSugPick(q) !== null ? ciNextBtn(true) : "");
     showSheet(h + "</div>");
     if (q.key === "duration") ciTimesErr();
   } else if (ci.needF && ci.step === QUESTIONS.length) {
@@ -606,9 +606,16 @@ function ciTimesHtml() {
 // Pod časmi: s platnými časmi čas v posteli a tlačidlo Ďalej, bez nich odhad dĺžky spánku z možností.
 function ciTimesNext() {
   const sp = ciSpan(ci.t);
-  if (sp && !sp.bad) return '<p class="small">' + L("ciInBed", { h: hmShort(sp.tib / 60) }) + '</p><button class="btn" data-act="ciNext" type="button">' + L("next") + "</button>";
-  return '<p class="small muted">' + L("ciNoTimes") + "</p>" + ciOpts(QMAP.duration);
+  if (sp && !sp.bad) return '<p class="small">' + L("ciInBed", { h: hmShort(sp.tib / 60) }) + "</p>" + ciNextBtn(true);
+  return '<p class="small muted">' + L("ciNoTimes") + "</p>" + ciOpts(QMAP.duration) + (!sp && ciSugPick(QMAP.duration) !== null ? ciNextBtn(true) : "");
 }
+// Navrhnutá možnosť otázky (z nočného záznamu alebo z pohybu), ak je v ponuke; tlačidlo Ďalej ju zapíše.
+function ciSugPick(q) {
+  const g = q.key === "duration" ? ciGuess() : ciMoveGuess(q.key);
+  return g && q.vals.includes(g.pick) ? g.pick : null;
+}
+// Tlačidlo Ďalej: vysvietené, keď je predvolená možnosť (zapíše ju), inak obrysové.
+const ciNextBtn = on => '<button class="btn' + (on ? "" : " ghost") + '" data-act="ciNext" type="button">' + L("next") + "</button>";
 function ciTimesErr() {
   const err = $("#err-ci");
   if (!err || !ci) return;
@@ -617,10 +624,10 @@ function ciTimesErr() {
   err.textContent = msg; err.hidden = !msg;
 }
 // Presný počet minút pri zaspávaní a bdení v noci (namiesto možnosti).
-function ciNumHtml() {
+function ciNumHtml(q) {
   return '<div class="num-row"><label class="small" for="ci-num">' + L("ciExactMin") +
     '<input id="ci-num" type="text" inputmode="numeric" autocomplete="off" maxlength="3" placeholder="25"></label></div>' +
-    '<p class="small num-err" id="err-num" role="alert" hidden></p><button class="btn ghost" data-act="ciNext" type="button">' + L("next") + "</button>";
+    '<p class="small num-err" id="err-num" role="alert" hidden></p>' + ciNextBtn(ciSugPick(q) !== null);
 }
 // Možnosti otázky so zvýraznenou navrhnutou možnosťou (z nočného záznamu alebo z pohybu).
 function ciOpts(q) {
@@ -654,16 +661,19 @@ function ciAnswer(v) {
   if (q.key === "duration") ci.times = null;
   ci.step++; renderCheckin();
 }
-// Tlačidlo Ďalej: pri časoch noci (musia byť platné), pri minútach presné číslo z poľa.
+// Tlačidlo Ďalej: pri časoch noci (musia byť platné), pri minútach presné číslo z poľa;
+// bez časov či čísla zapíše predvolenú (navrhnutú) možnosť, ak nejaká je.
 function ciNext() {
   if (!ci || ci.step >= QUESTIONS.length) return;
-  const q = QUESTIONS[ci.step];
+  const q = QUESTIONS[ci.step], pick = ciSugPick(q);
   if (q.key === "duration") {
-    const sp = ciSpan(ci.t);
-    if (!sp || sp.bad || TIME_KEYS.some(k => ci.t[k + "Bad"])) { ciTimesErr(); return; }
+    const sp = ciSpan(ci.t), bad = TIME_KEYS.some(k => ci.t[k + "Bad"]);
+    if (!sp && !bad && pick !== null) { ciAnswer(pick); return; }
+    if (!sp || sp.bad || bad) { ciTimesErr(); return; }
     ci.times = sp; delete ci.a.duration;
   } else if (q.min) {
     const inp = $("#ci-num"), v = String(inp && inp.value || "").trim();
+    if (v === "" && pick !== null) { ciAnswer(pick); return; }
     if (!/^\d{1,3}$/.test(v) || Number(v) > MAX_MIN) {
       const err = $("#err-num");
       if (err) { err.textContent = L("errMinutes", { max: MAX_MIN }); err.hidden = false; }
@@ -671,7 +681,8 @@ function ciNext() {
       return;
     }
     ci.a[q.key] = Number(v);
-  } else return;
+  } else if (pick !== null) { ciAnswer(pick); return; }
+  else return;
   ci.step++; renderCheckin();
 }
 function finishCheckin() {

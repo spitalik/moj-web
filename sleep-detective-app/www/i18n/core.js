@@ -10,7 +10,7 @@
 
   var dicts = {};
   var ORDER = ['sk', 'en', 'es', 'pt', 'de', 'fr', 'it', 'ru', 'tr', 'ja', 'ko', 'zh'];   // ako v Health Companion
-  var DEFAULT = 'en';   // po inštalácii je appka v angličtine
+  var DEFAULT = 'en';   // záloha, keď appka nepozná žiadny jazyk telefónu
   var active = DEFAULT;
   var rules = {};
 
@@ -55,7 +55,21 @@
   }
   function languages() { return ORDER.filter(function (c) { return !!dicts[c]; }).map(info); }
   function dict(code) { return dicts[code] || null; }
+  // Jazyk telefónu (prehliadača) pri prvom spustení: prvý podporovaný z preferovaných jazykov
+  // ("de-AT" → de, "zh-Hant-TW" → zh), inak angličtina. Uloženú voľbu používateľa nenahrádza – volá sa len bez nej.
+  function detect(prefs) {
+    var nav = typeof navigator !== 'undefined' ? navigator : {};
+    if (!prefs) prefs = nav.languages && nav.languages.length ? nav.languages : [nav.language || ''];
+    for (var i = 0; i < prefs.length; i++) {
+      var p = String(prefs[i] || '').toLowerCase();
+      for (var j = 0; j < ORDER.length; j++) {
+        var c = ORDER[j];
+        if (dicts[c] && (p === c || p.indexOf(c + '-') === 0)) return c;
+      }
+    }
+    return DEFAULT;
+  }
 
   root.SDI18N = { add: add, has: has, setLang: setLang, lang: lang, htmlLang: htmlLang, t: t, info: info,
-    languages: languages, dict: dict, ORDER: ORDER, DEFAULT: DEFAULT };
+    languages: languages, dict: dict, detect: detect, ORDER: ORDER, DEFAULT: DEFAULT };
 })(typeof self !== 'undefined' ? self : this);

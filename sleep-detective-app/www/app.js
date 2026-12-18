@@ -184,7 +184,7 @@ const emptyData = () => ({
   body: { height: null, weights: [], birthYear: null, sex: null }   // nepovinné: výška (cm), história hmotnosti [{ date, kg }], rok narodenia, pohlavie "f"/"m"
 });
 let D = emptyData();
-let SET = { theme: "dark", lang: I18.DEFAULT, name: "", expLength: 7, installDismissed: false, soundSensitivity: "medium",
+let SET = { theme: "dark", lang: I18.detect(), name: "", expLength: 7, installDismissed: false, soundSensitivity: "medium",
   clipSnoreN: 4, clipSnoreSec: 10, clipNoiseN: 8, clipNoiseSec: 10, clipTalkN: 4, clipTalkSec: 20, clipKbps: 32,
   soundAudio: true, soundFull: false, fullKeepDays: 14,
   autoOn: false, autoFrom: "22:30", autoTo: "07:00",
@@ -221,7 +221,7 @@ function load() {
       SET = Object.assign(SET, c);
     }
   } catch (e) { /* predvolené nastavenia */ }
-  if (!I18.has(SET.lang)) SET.lang = I18.DEFAULT;
+  if (!I18.has(SET.lang)) SET.lang = I18.detect();
   I18.setLang(SET.lang);
   refreshFactors();   // názvy faktorov v zvolenom jazyku
 }

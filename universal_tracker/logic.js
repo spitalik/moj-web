@@ -209,6 +209,50 @@
     return { lat: round(lat, 7), lon: round(lon, 7) };
   }
 
+  // Miesto zo zdieľaného textu (z inej appky alebo vložené): { lat, lon, name } alebo { short: true } pri skrátenom
+  // odkaze bez súradníc (Google maps.app.goo.gl, Mapy.cz /s/…), inak null. Rozpozná okrem parseCoords aj odkazy
+  // OpenStreetMap (mlat/mlon, #map=z/lat/lon), Google (/search/lat,+lon, ?q=, ?ll=, ?query=, ?destination=, @lat,lon),
+  // OsmAnd (?pin=), Mapy.cz (?x=lon&y=lat), geo: (aj geo:0,0?q=lat,lon(Názov)) a súradnice na niektorom riadku textu.
+  var SHORT_LINK_RE = /(maps\.app\.goo\.gl|goo\.gl\/maps|g\.co\/kgs|maps\.google\.[a-z.]+\/\?cid=|google\.[a-z.]+\/maps\?cid=|mapy\.(cz|com)\/s\/)/i;
+  function sharedPlace(text) {
+    var s = String(text == null ? '' : text).slice(0, 4000);
+    if (!s.trim()) return null;
+    var dec = s;
+    try { dec = decodeURIComponent(s.replace(/\+/g, ' ')); } catch (e) { /* ponechá pôvodný text */ }
+    var N = '(-?\\d{1,2}(?:\\.\\d+)?)', E = '(-?\\d{1,3}(?:\\.\\d+)?)', SEP = '\\s*,\\s*\\+?';
+    var res = [
+      [new RegExp('[?&]mlat=' + N + '&mlon=' + E), 1, 2],
+      [new RegExp('#map=\\d{1,2}(?:\\.\\d+)?/' + N + '/' + E), 1, 2],
+      [new RegExp('[?&](?:q|ll|sll|query|pin|daddr|destination|center|point)=' + N + SEP + E, 'i'), 1, 2],
+      [new RegExp('/(?:search|place|dir)/' + N + SEP + E, 'i'), 1, 2],
+      [new RegExp('@' + N + ',' + E), 1, 2],
+      [new RegExp('[?&]y=' + N + '&x=' + E), 1, 2],
+      [new RegExp('[?&]x=' + E + '&y=' + N), 2, 1],
+      [new RegExp('geo:' + N + ',' + E, 'i'), 1, 2]
+    ];
+    var p = null, i, m;
+    for (i = 0; i < res.length && !p; i++) {
+      m = res[i][0].exec(dec);
+      if (m) p = pair(Number(m[res[i][1]]), Number(m[res[i][2]]));
+      if (p && p.lat === 0 && p.lon === 0) p = null;    // geo:0,0 bez q= nie je miesto
+    }
+    var lines = dec.split(/[\r\n]+/).map(function (l) { return l.trim(); }).filter(Boolean);
+    if (!p) p = parseCoords(dec.trim());
+    for (i = 0; i < lines.length && !p; i++) if (!/https?:\/\//i.test(lines[i])) p = parseCoords(lines[i]);
+    if (p && p.lat === 0 && p.lon === 0) p = null;
+    if (!p) return SHORT_LINK_RE.test(s) ? { short: true } : null;
+    // názov: z geo:…(Názov), inak prvý riadok, ktorý nie je odkaz ani súradnice
+    var name = '';
+    m = /geo:[^\s]*\(([^)]{1,80})\)/i.exec(dec);
+    if (m) name = m[1];
+    else {
+      for (i = 0; i < lines.length && !name; i++) {
+        if (!/https?:\/\/|geo:/i.test(lines[i]) && !parseCoords(lines[i]) && /[^\d\s.,°'"NSEWnsew+-]/.test(lines[i])) name = lines[i];
+      }
+    }
+    return { lat: p.lat, lon: p.lon, name: str(name, 60) };
+  }
+
   // Zápis súradníc: dec = 48.148600, 17.107700; dm = N 48° 08.916′ E 17° 06.462′; dms = 48° 08′ 55.0″ N …
   function fmtCoords(lat, lon, fmt) {
     if (lat == null || lon == null) return '';
@@ -1103,7 +1147,7 @@
     FORMAT: FORMAT, VERSION: VERSION, MAX_PHOTOS: MAX_PHOTOS, ICONS: ICONS, CAT_COLORS: CAT_COLORS, DEFAULT_CATS: DEFAULT_CATS, ID_RE: ID_RE,
     newId: newId, isoDate: isoDate, hhmm: hhmm, parseISO: parseISO, str: str,
     emptyState: emptyState, normalizeState: normalizeState, cleanFind: cleanFind, cleanCat: cleanCat, photoIds: photoIds,
-    parseCoords: parseCoords, fmtCoords: fmtCoords, distance: distance, bearing: bearing, compassIndex: compassIndex,
+    parseCoords: parseCoords, sharedPlace: sharedPlace, fmtCoords: fmtCoords, distance: distance, bearing: bearing, compassIndex: compassIndex,
     project: project, unproject: unproject, niceStep: niceStep, bounds: bounds, geoUri: geoUri, osmUrl: osmUrl,
     filterFinds: filterFinds, fold: fold, exifGps: exifGps, toGPX: toGPX, parseGPX: parseGPX, toCSV: toCSV,
     cleanVisits: cleanVisits, findDates: findDates, seasonFinds: seasonFinds, trackSlice: trackSlice, trackSplit: trackSplit, trackProfile: trackProfile, nearFinds: nearFinds, routeCum: routeCum, routeNearest: routeNearest, routeAt: routeAt, routePart: routePart, routeFor: routeFor, hikeKind: hikeKind, HIKE_KINDS: HIKE_KINDS,

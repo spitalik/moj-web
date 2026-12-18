@@ -640,6 +640,8 @@
     draft.origPhotos = f ? f.photos.slice() : [];
     draft.exif = null;
     // Rýchly nález počas nahrávania trasy: hneď sa použije posledná poloha z trasy (meranie ju potom spresní).
+    // Nález na zvolenom mieste (podržanie na mape, zdieľané miesto): poloha je daná, GPS sa nespúšťa.
+    if (!f && preset && preset.pos) { draft.lat = preset.pos.lat; draft.lon = preset.pos.lon; if (preset.pos.name) draft.title = preset.pos.name; }
     if (!f && preset && preset.quick && here && Date.now() - here.at < 30000 && here.acc <= 50) {
       draft.lat = Math.round(here.lat * 1e7) / 1e7; draft.lon = Math.round(here.lon * 1e7) / 1e7; draft.acc = Math.round(here.acc);
     }
@@ -647,7 +649,7 @@
       draft.photos = draft.photos.filter(function (p) { return p.src; });
       showEditor();
       // Nový nález: poloha sa začne zisťovať hneď (najčastejšie sa zapisuje priamo na mieste).
-      if (!f && geoOk && (getPref('autoGps') !== false || (preset && preset.quick)) && !(preset && preset.cat)) startGps();
+      if (!f && geoOk && (getPref('autoGps') !== false || (preset && preset.quick)) && !(preset && (preset.cat || preset.pos))) startGps();
     }).catch(showError);
   }
   function findCatOk(id) { return state.cats.some(function (c) { return c.id === id; }); }
@@ -1167,6 +1169,7 @@
     ctx.fillText(fmtDist(sc), bx + px / 2, by - 3);
     drawTracks(ctx, W, H);
     drawNavTarget(ctx);
+    drawPlace(ctx);
     // Moja poloha a presnosť
     var car = carPos();
     if (car) {
@@ -1272,10 +1275,32 @@
         g = { pinch: false, x: p.x, y: p.y, cx: mapV.cx, cy: mapV.cy };
       } else g = null;
     }
+    // Podržanie prsta na mieste mapy (550 ms bez posunu) otvorí ponuku miesta; pravé tlačidlo myši tiež.
+    var hold = null, held = false;
+    function holdCancel() { clearTimeout(hold); hold = null; }
     c.addEventListener('pointerdown', function (e) {
-      pts[e.pointerId] = rel(e); moved = false;
+      pts[e.pointerId] = rel(e); moved = false; held = false;
       try { c.setPointerCapture(e.pointerId); } catch (er) { /* nič */ }
       begin();
+      holdCancel();
+      if (Object.keys(pts).length === 1 && !e.button) {
+        var hp = pts[e.pointerId];
+        hold = setTimeout(function () {
+          hold = null;
+          if (moved || Object.keys(pts).length !== 1) return;
+          held = true;
+          try { if (navigator.vibrate) navigator.vibrate(25); } catch (er) { /* bez vibrácie */ }
+          var ll = fromScreen(hp.x, hp.y);
+          openPlaceMenu({ lat: Math.round(ll.lat * 1e7) / 1e7, lon: Math.round(ll.lon * 1e7) / 1e7, name: '', src: 'map' });
+        }, 550);
+      }
+    });
+    c.addEventListener('contextmenu', function (e) {
+      e.preventDefault();
+      if (held) return;
+      holdCancel();
+      var p = rel(e), ll = fromScreen(p.x, p.y);
+      openPlaceMenu({ lat: Math.round(ll.lat * 1e7) / 1e7, lon: Math.round(ll.lon * 1e7) / 1e7, name: '', src: 'map' });
     });
     c.addEventListener('pointermove', function (e) {
       if (!pts[e.pointerId] || !g) return;
@@ -1290,7 +1315,7 @@
         moved = true;
       } else if (!g.pinch) {
         var p = pts[e.pointerId];
-        if (Math.abs(p.x - g.x) + Math.abs(p.y - g.y) > 6) moved = true;
+        if (Math.abs(p.x - g.x) + Math.abs(p.y - g.y) > 6) { moved = true; holdCancel(); }
         if (moved) { mapV.cx = g.cx - (p.x - g.x) / mapV.world; mapV.cy = g.cy - (p.y - g.y) / mapV.world; }
       }
       if (moved && mapNav) mapNav.follow = false;
@@ -1301,11 +1326,12 @@
       if (!pts[e.pointerId]) return;
       var p = pts[e.pointerId];
       delete pts[e.pointerId];
-      if (!moved && !Object.keys(pts).length) tapMap(p.x, p.y);
+      holdCancel();
+      if (!moved && !held && !Object.keys(pts).length) tapMap(p.x, p.y);
       begin();
     }
     c.addEventListener('pointerup', up);
-    c.addEventListener('pointercancel', function (e) { delete pts[e.pointerId]; begin(); });
+    c.addEventListener('pointercancel', function (e) { delete pts[e.pointerId]; holdCancel(); begin(); });
     c.addEventListener('wheel', function (e) { e.preventDefault(); var p = rel(e); if (mapNav) mapNav.follow = false; zoomMap(e.deltaY < 0 ? 1.25 : 0.8, p.x, p.y); }, { passive: false });
     c.addEventListener('dblclick', function (e) { var p = rel(e); if (mapNav) mapNav.follow = false; zoomMap(2, p.x, p.y); });
     wrap.addEventListener('click', function (e) {
@@ -1328,6 +1354,7 @@
     });
   }
   function tapMap(x, y) {
+    place = null;
     var best = null, bd = 24 * 24;
     mapPts.forEach(function (p) { var d = (p.x - x) * (p.x - x) + (p.y - y) * (p.y - y); if (d < bd) { bd = d; best = p; } });
     mapSel = best ? best.id : null;
@@ -2261,7 +2288,7 @@
 
   // Stred výrezu: moja poloha, stred mapy (keď je mapa otvorená) alebo zadaný nález.
   var baseCenters = null;
-  function openBaseDialog(find) {
+  function openBaseDialog(find, pl) {
     if (baseCtl) { toast(t('baseBusy')); return; }
     var km = areaKm();
     baseCenters = [{ k: 'me', label: t('baseCenterMe') }];
@@ -2270,9 +2297,13 @@
       baseCenters.push({ k: 'map', label: t('baseCenterMap'), lat: mc.lat, lon: mc.lon });
     }
     if (find && hasPos(find)) baseCenters.unshift({ k: 'find', label: t('baseCenterFind', { name: find.title || catName(find.cat) }), lat: find.lat, lon: find.lon });
+    if (pl) baseCenters.unshift({ k: 'place', label: t('baseCenterPlace', { name: pl.name || UT.fmtCoords(pl.lat, pl.lon, 'dec') }), lat: pl.lat, lon: pl.lon });
+    baseCenters.push({ k: 'coords', label: t('baseCenterCoords') });
     openDialog(t('baseTitle'), '<label>' + esc(t('baseCenter')) + '<select name="center">' + baseCenters.map(function (c, i) {
       return '<option value="' + i + '">' + esc(c.label) + '</option>';
     }).join('') + '</select></label>' +
+      '<div id="base-coords" hidden><label>' + esc(t('baseCoordsLabel')) + '<textarea name="bcoords" rows="2" maxlength="2000" autocomplete="off" placeholder="48.7366, 19.1460"></textarea></label>' +
+      '<p class="muted small-note" id="base-coords-out" aria-live="polite">' + esc(t('baseCoordsHint')) + '</p></div>' +
       '<label>' + esc(t('baseSize')) + '<select name="km">' + UT.AREA_SIZES.map(function (k) {
       return '<option value="' + k + '"' + (k === km ? ' selected' : '') + '>' + esc(t('baseSizeOpt', { km: k })) + '</option>';
     }).join('') + '</select></label>' +
@@ -2281,6 +2312,25 @@
       '<p class="muted small-note">' + esc(t('basePrivacy')) + ' ' + esc(t('demPrivacy')) + '</p>' +
       '<p class="base-status" id="base-status" aria-live="polite" hidden></p>',
     { kind: 'base', saveText: t('baseDownload'), onSubmit: startBaseDownload, onClose: function () { if (baseCtl) baseCtl.abort(); } });
+    dlgForm.elements.bcoords.addEventListener('input', baseCoordsPreview);
+  }
+  // Zadané súradnice alebo vložený odkaz: hneď ukáže, aké miesto appka rozpoznala.
+  function baseCoordsPick() {
+    var r = UT.sharedPlace(dlgForm.elements.bcoords.value);
+    return r && !r.short ? r : null;
+  }
+  function baseCoordsPreview() {
+    var out = $('base-coords-out'), v = dlgForm.elements.bcoords.value.trim();
+    if (!out) return;
+    var r = UT.sharedPlace(v);
+    out.classList.toggle('bad', !!v && !(r && !r.short));
+    out.textContent = !v ? t('baseCoordsHint') : r && r.short ? t('shareShort') : r ? t('baseCoordsOk', { c: UT.fmtCoords(r.lat, r.lon, state.settings.coordFmt) + (r.name ? ' · ' + r.name : '') }) : t('baseCoordsBad');
+  }
+  function baseCenterChanged() {
+    var c = baseCenters && baseCenters[Number(dlgForm.elements.center.value)], box = $('base-coords');
+    if (!box) return;
+    box.hidden = !(c && c.k === 'coords');
+    if (!box.hidden) dlgForm.elements.bcoords.focus();
   }
   function baseStatus(msg) {
     var el = $('base-status');
@@ -2293,10 +2343,15 @@
     setPref('areaKm', km);
     var wantDem = !!dlgForm.elements.dem.checked, demFailed = false;
     setPref('demDl', wantDem);
+    var center = baseCenters && baseCenters[Number(dlgForm.elements.center.value)] || { k: 'me' };
+    if (center.k === 'coords') {
+      var pc = baseCoordsPick();
+      if (!pc) return t('baseCoordsBad');
+      center = { k: 'coords', lat: pc.lat, lon: pc.lon };
+    }
     if (typeof AbortController === 'undefined' || !window.fetch) return t('errGeneric');
     var ctl = baseCtl = new AbortController();
     $('dlg-save').disabled = true;
-    var center = baseCenters && baseCenters[Number(dlgForm.elements.center.value)] || { k: 'me' };
     baseStatus(center.k === 'me' ? t('baseLocating') : t('baseWaiting'));
     var fresh = center.k !== 'me' ? Promise.resolve({ lat: center.lat, lon: center.lon }) :
       here && Date.now() - here.at < 120000 && here.acc <= 100 ? Promise.resolve(here) : locateOnce(false);
@@ -3129,6 +3184,76 @@
     showBioOption();
   }
 
+  // ---------- Miesto mimo nálezov (podržanie prsta na mape, zdieľanie z inej appky) ----------
+  var place = null;           // { lat, lon, name, src: 'map' | 'share' } – ukáže sa na mape ako krížik
+  function openPlaceMenu(p) {
+    place = p;
+    var c = UT.fmtCoords(p.lat, p.lon, state.settings.coordFmt);
+    var android = NATIVE || /android/i.test(navigator.userAgent);
+    openDialog(p.name || t('placeTitle'), '<p class="muted small-note place-coords">' + esc(c) + (here ? ' · ' + esc(t('placeFromMe', { d: fmtDist(UT.distance(here, p)) })) : '') + '</p>' +
+      '<div class="menu-list">' +
+      menuBtn('place-base', '', 'download', t('placeBase')) +
+      menuBtn('place-find', '', 'plus', t('placeFind')) +
+      menuBtn('place-nav', '', 'nav', t('navigate')) +
+      (p.src !== 'map' ? menuBtn('place-map', '', 'map', t('showOnMap')) : '') +
+      menuBtn('place-copy', '', 'copy', t('copyCoords')) +
+      '<a class="menu-item" href="' + esc(android ? UT.geoUri(p.lat, p.lon) : UT.osmUrl(p.lat, p.lon)) + '" target="_blank" rel="noopener noreferrer">' + icon('external') + '<span>' + esc(t('openInMaps')) + '</span></a>' +
+      '</div>', { kind: 'menu' });
+    if (view === 'map') drawMap();
+  }
+  function placeAct(a) {
+    var p = place;
+    if (!p) return;
+    if (a === 'place-base') openBaseDialog(null, p);
+    else if (a === 'place-find') { closeDialog(); openEditor(null, { pos: p }); }
+    else if (a === 'place-nav') { place = null; startMapNav({ lat: p.lat, lon: p.lon, label: p.name || t('placeTitle'), color: '#1f5fbf', title: p.name || t('placeTitle') }); }
+    else if (a === 'place-copy') { closeDialog(); copyText(UT.fmtCoords(p.lat, p.lon, state.settings.coordFmt)); }
+    else if (a === 'place-map') { closeDialog(); showPlace(p); }
+  }
+  // Mapa so stredom v mieste (približne 1 km na šírku obrazovky).
+  function showPlace(p) {
+    var q = UT.project(p.lat, p.lon);
+    if (mapNav) stopMapNav();
+    mapV = { cx: q.x, cy: q.y, world: 256 * Math.pow(2, 15) };
+    mapSel = null;
+    if (view === 'map') { renderMap(); } else setView('map');
+  }
+  function drawPlace(ctx) {
+    if (!place) return;
+    var s = toScreen(place.lat, place.lon);
+    ctx.save();
+    ctx.lineCap = 'round';
+    [['#ffffff', 6], ['#1f5fbf', 3]].forEach(function (st) {
+      ctx.strokeStyle = st[0]; ctx.lineWidth = st[1];
+      ctx.beginPath(); ctx.moveTo(s.x - 12, s.y); ctx.lineTo(s.x - 4, s.y); ctx.moveTo(s.x + 4, s.y); ctx.lineTo(s.x + 12, s.y);
+      ctx.moveTo(s.x, s.y - 12); ctx.lineTo(s.x, s.y - 4); ctx.moveTo(s.x, s.y + 4); ctx.lineTo(s.x, s.y + 12); ctx.stroke();
+      ctx.beginPath(); ctx.arc(s.x, s.y, 9, 0, 2 * Math.PI); ctx.stroke();
+    });
+    ctx.restore();
+  }
+  // Text alebo odkaz zdieľaný z inej appky (Android: Zdieľať → Tracker, odkaz geo:; PWA: share_target).
+  // Skrátené odkazy (maps.app.goo.gl…) sa nerozbaľujú: to by poslalo požiadavku serveru Google.
+  function receiveShared(text) {
+    var r = UT.sharedPlace(text);
+    if (r && !r.short) { r.src = 'share'; if (view !== 'map') { showPlace(r); } openPlaceMenu(r); return; }
+    openDialog(t('shareTitle'), '<p>' + esc(r && r.short ? t('shareShort') : t('shareNoCoords')) + '</p><p class="muted small-note">' + esc(t('shareHowTo')) + '</p>', { kind: 'share-info' });
+  }
+  // PWA: share_target otvorí index.html?title=…&text=…&url=…; parametre sa hneď odstránia z adresy.
+  function sharedFromUrl() {
+    if (NATIVE || !location.search) return;
+    var q;
+    try { q = new URLSearchParams(location.search); } catch (e) { return; }
+    var txt = ['title', 'text', 'url'].map(function (k) { return q.get(k) || ''; }).filter(Boolean).join('\n');
+    if (!txt) return;
+    try { history.replaceState(null, '', location.pathname); } catch (e) { /* nič */ }
+    receiveShared(txt.slice(0, 4000));
+  }
+  function checkShared() {
+    var TR = trackPlugin();
+    if (!TR || !TR.takeShared) return;
+    TR.takeShared().then(function (r) { if (r && typeof r.text === 'string' && r.text) receiveShared(r.text); }).catch(function () { /* staršie APK */ });
+  }
+
   // ---------- Menu po dlhom podržaní prsta na zázname (nález alebo trasa) ----------
   function menuBtn(act, id, ic, label, cls) {
     return '<button type="button" class="menu-item' + (cls ? ' ' + cls : '') + '" data-act="' + act + '" data-id="' + esc(id) + '">' + icon(ic) + '<span>' + esc(label) + '</span></button>';
@@ -3285,6 +3410,7 @@
     else if (a === 'navigate') openNavigate(id);
     else if (a === 'show-on-map') showOnMap(id);
     else if (a === 'copy-coords') { var fc = findById(id); if (fc) copyText(coordsText(fc)); }
+    else if (/^place-/.test(a)) placeAct(a);
     else if (a === 'locate-list') { locateOnce(false).then(function (p) { if (p) { if (filt.sort === 'date') filt.sort = 'dist'; render(); } }); }
     else if (a === 'cat-new') openCat(null);
     else if (a === 'cat-edit') openCat(id);
@@ -3352,6 +3478,7 @@
     else if (el.id === 's-backupevery') setPref('backupEvery', Number(el.value));
     else if (el.id === 's-near') { setPref('nearAlert', el.checked); syncNear(); }
     else if (el.id === 's-arrive') setPref('arriveAlert', el.checked);
+    else if (el.name === 'center' && dlg.dataset.kind === 'base') baseCenterChanged();
     else if (el.name === 'mstyle' && dlg.dataset.kind === 'mapstyle') { if (MAP_STYLES.indexOf(el.value) >= 0) setPref('mapStyle', el.value); mapStyleChanged(); }
     else if (el.id === 'm-tshade') { setPref('terrShade', el.checked); mapStyleChanged(); }
     else if (el.id === 'm-tlines') { setPref('terrLines', el.checked); mapStyleChanged(); }
@@ -3393,6 +3520,12 @@
     deferredInstall.prompt();
     deferredInstall.userChoice.finally(function () { deferredInstall = null; $('btn-install').hidden = true; });
   });
+
+  // Zdieľanie z inej appky do bežiacej appky (Android): plugin ohlási nový text, appka si ho vyzdvihne.
+  (function () {
+    var TR = trackPlugin();
+    if (TR && TR.addListener) { try { TR.addListener('shared', function () { checkShared(); }); } catch (e) { /* staršie APK */ } }
+  })();
 
   // Tlačidlo Späť v Androide: zavrie dialóg, potom prejde na zoznam, potom appku minimalizuje.
   var AppP = capPlugin('App');
@@ -3436,6 +3569,9 @@
       return Promise.all([loadTracks(), loadAreas()]).catch(function (e) { console.error(e); }).then(resumeRecording).catch(function (e) { console.error(e); });
     }).then(function () {
       render();
+      // Miesto zdieľané do appky pri jej spustení (Android cez plugin, PWA cez share_target v manifeste).
+      checkShared();
+      sharedFromUrl();
       // Ak je poloha už povolená, zistí sa potichu (vzdialenosti v zozname).
       if (geoOk && navigator.permissions && navigator.permissions.query) {
         navigator.permissions.query({ name: 'geolocation' }).then(function (p) {

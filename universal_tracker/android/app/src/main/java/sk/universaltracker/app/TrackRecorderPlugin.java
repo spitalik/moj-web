@@ -5,6 +5,7 @@ import android.content.ActivityNotFoundException;
 import android.content.ComponentName;
 import android.content.Intent;
 import android.content.pm.PackageManager;
+import android.content.pm.ResolveInfo;
 import android.net.Uri;
 import android.os.Build;
 import android.os.PowerManager;
@@ -31,6 +32,8 @@ import com.getcapacitor.annotation.PermissionCallback;
 import org.json.JSONArray;
 import com.getcapacitor.JSArray;
 import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.Set;
 import java.util.List;
 import java.util.concurrent.Executor;
 
@@ -52,6 +55,8 @@ import java.util.concurrent.Executor;
  *   TrackRecorder.share({ text, image, name }) – odovzdá text (a fotku JPEG v base64) aplikácii, ktorú používateľ vyberie
  *   TrackRecorder.bioCheck()     – { available }: či telefón má nastavený odtlačok prsta (alebo inú biometriu)
  *   TrackRecorder.bioAuth({ title, subtitle, cancel }) – systémové overenie odtlačkom; chyba pri zrušení / neúspechu
+ *   TrackRecorder.takeShared()   – { text }: text alebo odkaz geo: zdieľaný z inej appky (Zdieľať → Tracker), raz; inak {}.
+ *                                Keď príde nový počas behu appky, plugin pošle udalosť "shared".
  */
 @CapacitorPlugin(
     name = "TrackRecorder",
@@ -61,6 +66,53 @@ import java.util.concurrent.Executor;
     }
 )
 public class TrackRecorderPlugin extends Plugin {
+
+    // ---------- Miesto zdieľané z inej appky ----------
+    private static final String TAKEN = "sk.universaltracker.sharedTaken";
+    private String sharedText = null;
+
+    @Override
+    public void load() {
+        // spustenie appky zdieľaním (text) alebo odkazom geo:
+        Intent in = getActivity().getIntent();
+        String s = sharedFrom(in);
+        if (s != null) { sharedText = s; in.putExtra(TAKEN, true); }
+    }
+
+    @Override
+    protected void handleOnNewIntent(Intent intent) {
+        super.handleOnNewIntent(intent);
+        String s = sharedFrom(intent);
+        if (s == null) return;
+        intent.putExtra(TAKEN, true);
+        sharedText = s;
+        notifyListeners("shared", new JSObject());
+    }
+
+    // Text zo SEND (predmet + text) alebo adresa geo: z VIEW; najviac 4000 znakov.
+    private static String sharedFrom(Intent in) {
+        if (in == null || in.getBooleanExtra(TAKEN, false)) return null;
+        String out = null;
+        if (Intent.ACTION_SEND.equals(in.getAction())) {
+            CharSequence txt = in.getCharSequenceExtra(Intent.EXTRA_TEXT);
+            String subj = in.getStringExtra(Intent.EXTRA_SUBJECT);
+            StringBuilder b = new StringBuilder();
+            if (subj != null && !subj.trim().isEmpty()) b.append(subj.trim()).append('\n');
+            if (txt != null) b.append(txt);
+            out = b.toString();
+        } else if (Intent.ACTION_VIEW.equals(in.getAction()) && in.getData() != null && "geo".equalsIgnoreCase(in.getData().getScheme())) {
+            out = in.getData().toString();
+        }
+        if (out == null || out.trim().isEmpty()) return null;
+        return out.length() > 4000 ? out.substring(0, 4000) : out;
+    }
+
+    @PluginMethod
+    public void takeShared(PluginCall call) {
+        JSObject r = new JSObject();
+        if (sharedText != null) { r.put("text", sharedText); sharedText = null; }
+        call.resolve(r);
+    }
 
     @PluginMethod
     public void start(PluginCall call) {
@@ -158,7 +210,30 @@ public class TrackRecorderPlugin extends Plugin {
         // Double.toString píše vždy desatinnú bodku (nezávisle od jazyka telefónu)
         String p = Double.toString(lat) + "," + Double.toString(lon);
         try {
-            getActivity().startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse("geo:" + p + "?q=" + p)));
+            Intent view = new Intent(Intent.ACTION_VIEW, Uri.parse("geo:" + p + "?q=" + p));
+            // Tracker sám vie prijať geo:, ale tu ho nesmie ponúknuť (otvoril by sám seba): len iné mapové appky.
+            PackageManager pm = getContext().getPackageManager();
+            String me = getContext().getPackageName();
+            Set<String> others = new HashSet<>();
+            List<ComponentName> mine = new ArrayList<>();
+            for (ResolveInfo ri : pm.queryIntentActivities(view, 0)) {
+                if (ri.activityInfo == null) continue;
+                if (me.equals(ri.activityInfo.packageName)) mine.add(new ComponentName(ri.activityInfo.packageName, ri.activityInfo.name));
+                else others.add(ri.activityInfo.packageName);
+            }
+            if (others.isEmpty()) { call.reject("no-app", "no-app"); return; }
+            ResolveInfo def = pm.resolveActivity(view, PackageManager.MATCH_DEFAULT_ONLY);
+            if (def != null && def.activityInfo != null && others.contains(def.activityInfo.packageName)) {
+                view.setPackage(def.activityInfo.packageName);            // predvolená mapová appka
+                getActivity().startActivity(view);
+            } else if (others.size() == 1) {
+                view.setPackage(others.iterator().next());
+                getActivity().startActivity(view);
+            } else {
+                Intent chooser = Intent.createChooser(view, null);
+                if (!mine.isEmpty() && Build.VERSION.SDK_INT >= 24) chooser.putExtra(Intent.EXTRA_EXCLUDE_COMPONENTS, mine.toArray(new ComponentName[0]));
+                getActivity().startActivity(chooser);
+            }
             call.resolve();
         } catch (ActivityNotFoundException e) {
             call.reject("no-app", "no-app");

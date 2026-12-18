@@ -2200,6 +2200,26 @@ async function asyncTests() {
     click({ ans: '1' });
     assert.ok(sheet().includes('Podľa pohybu si bol v noci hore asi 5 min') && /opt sug" type="button" data-ans="5"/.test(sheet()), 'bdenie v noci sa nenavrhlo z pohybu');
     click({ act: 'close' });
+    // predvolená možnosť: Ďalej je vysvietené a zapíše ju (dĺžka, zaspávanie, prebudenia, bdenie)
+    click({ act: 'checkin' }); click({ ans: '4' });
+    type('ci-bed', ''); type('ci-up', '');
+    assert.ok(els['#ci-sug'].innerHTML.includes('class="btn" data-act="ciNext"'), 'pri navrhnutej dĺžke spánku chýba vysvietené Ďalej');
+    click({ act: 'ciNext' });
+    type('ci-num', '');   // nové pole je prázdne (falošný DOM si pamätá starú hodnotu)
+    assert.ok(sheet().includes('class="btn" data-act="ciNext"') && !sheet().includes('btn ghost" data-act="ciNext"'), 'pri navrhnutom zaspávaní nie je Ďalej vysvietené');
+    click({ act: 'ciNext' });
+    assert.ok(/opt sug" type="button" data-ans="1"/.test(sheet()) && sheet().includes('class="btn" data-act="ciNext"'), 'pri navrhnutých prebudeniach chýba Ďalej');
+    click({ act: 'ciNext' });
+    assert.ok(sheet().includes('hore asi 5 min'), 'Ďalej nezapísalo prebudenia');
+    type('ci-num', '12'); click({ act: 'ciNext' });
+    while (/data-ans="/.test(sheet()) && !sheet().includes('data-act="ciFactorsDone"')) click({ ans: (sheet().match(/data-ans="([^"]+)"/) || [])[1] });
+    if (sheet().includes('data-act="ciFactorsDone"')) click({ act: 'ciFactorsDone' });
+    {
+      const n = data().nights.find(x => x.date === '2027-03-12');
+      assert.ok(n && n.duration === 7.5 && n.latency === 20 && n.wakes === 1 && n.waso === 12, 'Ďalej nezapísalo predvolené hodnoty: ' + JSON.stringify(n));
+      const d = data(); d.nights = []; store['sleepDetective.data.v2'] = JSON.stringify(d);
+    }
+    click({ act: 'close' });
     // detail noci: súhrn a graf pohybu
     click({ act: 'soundReport', key: '2027-03-12' });
     assert.ok(sheet().includes('spánok od <b>23:25</b> do <b>6:50</b>') && sheet().includes('zaspávanie asi 25 min') && sheet().includes('Pohyb na posteli'), 'detail noci nemá pohyb');
