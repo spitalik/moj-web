@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self' blob: data: https://overpass-api.de https://overpass.kumi.systems https://overpass.private.coffee https://elevation-tiles-prod.s3.amazonaws.com; manifest-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self' blob: data: https://overpass-api.de https://overpass.kumi.systems https://overpass.private.coffee https://elevation-tiles-prod.s3.amazonaws.com https://zbgis.skgeodesy.sk; manifest-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-src 'none'">
 <title>Spitalik Universal Tracker</title>
 <meta name="description" content="Your finds – mushrooms, bonsai, herbs and more – with photos and exact GPS position. Data stays on the device.">
 <meta name="theme-color" content="#10170f" id="theme-color">
@@ -226,6 +226,17 @@ h3.sec { margin-top: 6px; }
 .legal { font-size: 13px; color: var(--muted); }
 .legal ul { padding-left: 18px; margin: 4px 0; }
 .backup-list { display: flex; flex-direction: column; gap: 8px; }
+.area-list { display: flex; flex-direction: column; gap: 8px; }
+.area-row { display: flex; gap: 6px; align-items: stretch; }
+.area-pick { flex: 1; min-width: 0; flex-direction: row; align-items: center; gap: 10px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 12px; background: var(--card-2); color: var(--fg); font-weight: 400; }
+.area-pick:has(input:checked) { border-color: var(--danger); }
+.area-pick input { width: 20px; height: 20px; padding: 0; flex: none; }
+.area-pick .a-txt { display: flex; flex-direction: column; gap: 2px; min-width: 0; font-size: 14px; }
+.area-pick .a-txt b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.area-pick .a-txt .muted { font-size: 12.5px; }
+.area-btn { flex: none; width: 44px; border: 1px solid var(--line); border-radius: 12px; background: var(--card-2); color: var(--fg); }
+.area-btn.del { color: var(--danger); }
+.area-acts { display: flex; flex-wrap: wrap; gap: 8px; margin: 4px 0 8px; }
 .backup-row { display: flex; gap: 8px; }
 .backup-pick { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 10px 12px; text-align: left; border: 1px solid var(--line); border-radius: 12px; background: var(--card-2); color: var(--fg); }
 .backup-pick .b-name { font-weight: 600; word-break: break-all; }
@@ -240,6 +251,11 @@ dialog.confirm p { margin-bottom: 14px; font-weight: 600; }
   z-index: 20; max-width: calc(100vw - 32px); box-shadow: 0 10px 30px rgba(0,0,0,.25);
 }
 .base-status { font-weight: 600; color: var(--accent); }
+.base-prog { height: 10px; border-radius: 6px; background: var(--card-2); border: 1px solid var(--line); overflow: hidden; margin: 6px 0 2px; }
+.base-prog-bar { height: 100%; width: 0; background: var(--accent); border-radius: 6px; transition: width .3s ease; min-width: 10px; }
+.base-prog.busy .base-prog-bar { background-image: linear-gradient(90deg, transparent 0 25%, rgba(255,255,255,.45) 25% 50%, transparent 50% 75%, rgba(255,255,255,.45) 75%); background-size: 40px 100%; animation: prog-move 1s linear infinite; }
+@keyframes prog-move { from { background-position: 0 0; } to { background-position: 40px 0; } }
+@media (prefers-reduced-motion: reduce) { .base-prog.busy .base-prog-bar { animation: none; } }
 /* Nahrávanie trasy */
 .rec-bar { position: fixed; left: 0; right: 0; bottom: calc(66px + env(safe-area-inset-bottom, 0px)); z-index: 6; display: flex; align-items: center; gap: 10px;
   padding: 8px 14px; background: var(--card-2); border-top: 1px solid var(--line); }
@@ -272,6 +288,13 @@ a.menu-item { text-decoration: none; }
 .menu-item.danger, .menu-item.danger .ico { color: var(--danger); }
 /* navigácia na mape: lišta dole so šípkou, vzdialenosťou a smerom */
 .map-nav { position: absolute; left: 10px; right: 10px; bottom: 60px; z-index: 4; display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-radius: 16px; background: var(--card); border: 1px solid var(--line); box-shadow: 0 10px 30px rgba(0,0,0,.35), inset 4px 0 0 var(--cc, var(--accent)); }
+.map-plan { position: absolute; left: 10px; right: 10px; bottom: 60px; z-index: 4; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 10px 12px; border-radius: 16px; background: var(--card); border: 1px solid var(--line); box-shadow: 0 10px 30px rgba(0,0,0,.35), inset 4px 0 0 #7b3fe4; }
+.map-plan .plan-info { flex: 1 1 140px; min-width: 0; display: flex; flex-direction: column; line-height: 1.25; }
+.map-plan .plan-info b { font-size: 20px; font-variant-numeric: tabular-nums; }
+.map-plan .plan-info span { font-size: 13px; color: var(--muted); }
+.map-plan .plan-snap { flex-direction: row; align-items: center; gap: 6px; font-weight: 600; margin: 0; white-space: nowrap; }
+.map-plan .plan-snap input { width: 20px; height: 20px; padding: 0; }
+.map-plan .plan-acts { display: flex; gap: 6px; margin-left: auto; }
 .map-nav .nav-arrow { flex: none; width: 52px; height: 52px; padding: 8px; border-radius: 50%; background: color-mix(in srgb, var(--cc, var(--accent)) 22%, transparent); color: var(--cc, var(--accent)); fill: currentColor; stroke: currentColor; stroke-width: 1.5; stroke-linejoin: round; transition: transform .25s ease-out; }
 .map-nav .nav-info { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.25; }
 .map-nav .nav-t { font-size: 13px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -305,6 +328,7 @@ a.menu-item { text-decoration: none; }
 .sw-hike { background: repeating-linear-gradient(115deg, transparent 0 7px, #b8402a 7px 9px, transparent 9px 18px), linear-gradient(20deg, #8fc48a 0 60%, #cfe3c4 60%); }
 .sw-simple { background: linear-gradient(160deg, transparent 46%, #9a9a9a 46% 51%, transparent 51%), linear-gradient(20deg, #f4f4f1 0 45%, #cfe1f2 45% 58%, #f4f4f1 58%); }
 .sw-night { background: linear-gradient(160deg, transparent 46%, #b08a3c 46% 52%, transparent 52%), linear-gradient(20deg, #1c2a24 0 40%, #1c3346 40% 55%, #10161b 55%); }
+.sw-air { background: linear-gradient(160deg, transparent 46%, #f2f2f2 46% 50%, transparent 50%), radial-gradient(circle at 30% 35%, #4d6b3a 0 18%, transparent 19%), radial-gradient(circle at 70% 70%, #3f5a30 0 22%, transparent 23%), linear-gradient(20deg, #6f7f4a 0 40%, #a69a6a 40% 60%, #55703f 60%); }
 .map-ctrl .btn.rec { color: var(--danger); border-color: var(--danger); }
 @media (min-width: 900px) { .fab { right: calc(50% - 340px); } main.map-view ~ .fab { right: 18px; } }
 main.map-view ~ .fab { bottom: calc(150px + env(safe-area-inset-bottom, 0px)); width: 50px; height: 50px; right: 13px; }

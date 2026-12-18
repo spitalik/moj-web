@@ -116,6 +116,13 @@
     var d = UT.parseISO(iso);
     return d ? d.toLocaleDateString(htmlLang(), { day: 'numeric', month: 'short', year: 'numeric' }) : '';
   }
+  // Čas „HH:MM“ podľa jazyka (napr. 14:05 alebo 2:05 PM).
+  function fmtTime(hm) {
+    var m = /^(\d{2}):(\d{2})$/.exec(hm || '');
+    if (!m) return '';
+    var d = new Date(2000, 0, 1, Number(m[1]), Number(m[2]));
+    return d.toLocaleTimeString(htmlLang(), { hour: '2-digit', minute: '2-digit' });
+  }
   var nf = {};
   function fmtNum(n, dec) {
     var k = htmlLang() + dec;
@@ -253,6 +260,8 @@
     dlgClose = opts.onClose || null;
     $('dlg-actions').hidden = !opts.onSubmit;
     $('dlg-save').textContent = opts.saveText || t('save');
+    // tlačidlo je spoločné pre všetky okná: zablokované z predchádzajúceho (napr. po stiahnutí mapy) sa znova povolí
+    $('dlg-save').disabled = false;
     dlg.dataset.kind = opts.kind || '';
     if (!dlg.open) dlg.showModal();
     dlgForm.scrollTop = 0;
@@ -296,6 +305,9 @@
     if (view === 'map' && v !== 'map') stopMapGps();
     $('btn-add').hidden = false;
     view = v;
+    // na záložke Trasy tlačidlo + naplánuje trasu, inde pridá nález
+    var lbl = t(v === 'tracks' ? 'planNew' : 'addFind');
+    $('btn-add').setAttribute('aria-label', lbl); $('btn-add').title = lbl;
     main.dataset.tab = v;
     main.className = v === 'map' ? 'map-view' : '';
     document.querySelectorAll('#tabs button').forEach(function (b) {
@@ -396,7 +408,10 @@
       var dd = UT.distance(here, f), br = UT.bearing(here, f);
       dist = '<div class="d">' + esc(fmtDist(dd)) + '<br><svg class="arrow ico" viewBox="0 0 24 24" style="transform:rotate(' + Math.round(br) + 'deg)" aria-hidden="true">' + ICON_PATHS.arrow + '</svg> ' + esc(t('dir' + UT.compassIndex(br))) + '</div>';
     } else if (!hasPos(f)) dist = '<div class="d">' + esc(t('noPosShort')) + '</div>';
-    var sub = [catName(c), fmtDate(f.visits.length && f.visits[0].date > f.date ? f.visits[0].date : f.date), f.qty, f.visits.length ? t('visitsShort', { n: f.visits.length }) : ''].filter(Boolean).join(' · ');
+    // dátum a čas nálezu (novšia návšteva čas nemá, preto len dátum)
+    var lastVisit = f.visits.length && f.visits[0].date > f.date;
+    var when = lastVisit ? fmtDate(f.visits[0].date) : fmtDate(f.date) + (f.time && f.date ? ' ' + fmtTime(f.time) : '');
+    var sub = [catName(c), when, f.qty, f.visits.length ? t('visitsShort', { n: f.visits.length }) : ''].filter(Boolean).join(' · ');
     return '<button type="button" class="find" data-open="' + esc(f.id) + '" style="--cc:' + esc(c.color) + '">' +
       '<span class="thumb">' + (f.photos.length ? '<img alt="" data-pid="' + esc(f.photos[0]) + '">' : icon(c.icon)) + '</span>' +
       '<span class="info"><span class="t">' + (f.fav ? '<span class="fav-mark">♥</span> ' : '') + esc(f.title || catName(c)) + '</span>' +
@@ -681,7 +696,7 @@
       '<label class="check-row"><input type="checkbox" name="fav"' + (d.fav ? ' checked' : '') + '> ' + esc(t('fFav')) + '</label>' +
       '<label>' + esc(t('fNote')) + '<textarea name="note" maxlength="4000" placeholder="' + esc(t('fNotePh')) + '">' + esc(d.note) + '</textarea></label>';
     var isNew = !d.id;
-    photoIdx = -1;
+    photoIdx = -1; photoFresh = false;
     // Návrat z úpravy fotky nezastaví prebiehajúce meranie polohy.
     openDialog(isNew ? t('newFind') : t('editFind'), html, { kind: 'editor', onSubmit: submitEditor, onClose: function () { stopGps(); }, keepWork: dlg.open && dlg.dataset.kind === 'editor' });
     dlgBody.querySelector('#f-coords').addEventListener('change', onCoordsInput);
@@ -832,7 +847,8 @@
     chain.then(function () {
       // Nález ešte bez polohy: použije sa poloha z fotky.
       if (draft.exif && !hasPos(draft) && !(gps && gps.best)) { applyExif(); toast(t('gpsTakenFromPhoto')); }
-      if (added.length === 1) editPhoto(draft.photos.indexOf(added[0]), true);
+      if (added.length === 1) { photoFresh = true; editPhoto(draft.photos.indexOf(added[0]), true); }
+      else if (added.length && draft.id) savePhotoNow();
       else showEditor();
     }).catch(function (e) { showEditor(); showError(e); });
   }
@@ -878,7 +894,18 @@
 
   // Úprava jednej fotky v rámci formulára: otočiť, orezať, titulná, odstrániť.
   var photoIdx = -1;
+  // Fotka práve pridaná k uloženému nálezu: po orezaní (alebo jeho preskočení) sa nález uloží hneď, bez tlačidla Uložiť.
+  var photoFresh = false;
+  function savePhotoNow() {
+    photoFresh = false;
+    var id = draft && draft.id;
+    if (!id) { showEditor(); return; }
+    var r = submitEditor();
+    if (typeof r === 'string') { showEditor(); dlgErr.textContent = r; dlgErr.hidden = false; return; }
+    Promise.resolve(r).then(function () { if (findById(id)) openFind(id); }).catch(function (e) { showError(e); });
+  }
   function editPhoto(i, cropNow) {
+    if (!cropNow) photoFresh = false;     // úprava staršej fotky sa ukladá až tlačidlom Uložiť
     photoIdx = i;
     var p = draft.photos[i];
     if (!p) { showEditor(); return; }
@@ -899,6 +926,8 @@
   function setPhotoSrc(src) {
     var p = draft.photos[photoIdx];
     p.src = src; p.dirty = true;
+    if (photoFresh && draft.id) { savePhotoNow(); return; }
+    photoFresh = false;
     editPhoto(photoIdx);
   }
   function startCrop(src) {
@@ -908,9 +937,12 @@
     ed.innerHTML = '<p class="muted small-note">' + esc(t('cropHint')) + '</p>' +
       '<div class="crop-stage"><img src="' + esc(src) + '" alt="" draggable="false"><div class="crop-box">' +
       ['nw', 'ne', 'sw', 'se'].map(function (h) { return '<i data-h="' + h + '"></i>'; }).join('') + '</div></div>' +
-      '<div class="photo-btns"><button type="button" class="btn small primary" data-ph="crop-ok">' + icon('check') + ' ' + esc(t('cropApply')) + '</button>' +
-      '<button type="button" class="btn small" data-ph="crop-rotate">' + icon('rotate') + ' ' + esc(t('photoRotate')) + '</button>' +
-      '<button type="button" class="btn small" data-ph="crop-cancel">' + esc(t('cropSkip')) + '</button></div>';
+      // predvolené je Uložiť (fotka bez orezania); orezanie len keď si posunieš rámik a stlačíš Orezať
+      '<div class="photo-btns"><button type="button" class="btn small primary" data-ph="crop-cancel">' + icon('check') + ' ' + esc(t('save')) + '</button>' +
+      '<button type="button" class="btn small" data-ph="crop-ok">' + icon('crop') + ' ' + esc(t('cropApply')) + '</button>' +
+      '<button type="button" class="btn small" data-ph="crop-rotate">' + icon('rotate') + ' ' + esc(t('photoRotate')) + '</button></div>';
+    var dflt = ed.querySelector('[data-ph="crop-cancel"]');
+    if (dflt) dflt.focus({ preventScroll: true });
     var r = { x: 0, y: 0, w: 1, h: 1 }, stage = ed.querySelector('.crop-stage'), cb = ed.querySelector('.crop-box');
     ed._crop = r;
     function place() { cb.style.left = r.x * 100 + '%'; cb.style.top = r.y * 100 + '%'; cb.style.width = r.w * 100 + '%'; cb.style.height = r.h * 100 + '%'; }
@@ -957,7 +989,7 @@
   }
   function onPhotoAction(a) {
     var p = draft.photos[photoIdx];
-    if (a === 'done') { showEditor(); return; }
+    if (a === 'done') { photoFresh = false; showEditor(); return; }
     if (!p) return;
     if (a === 'rotate') rotateImage(p.src).then(setPhotoSrc).catch(showError);
     else if (a === 'crop') startCrop(p.src);
@@ -967,7 +999,9 @@
       rotateImage(cimg.src).then(function (d) { p.src = d; p.dirty = true; startCrop(d); }).catch(showError);
     }
     else if (a === 'crop-cancel') {
-      // Ak sa pri orezaní fotka otočila, zmena ostane.
+      // Ak sa pri orezaní fotka otočila, zmena ostane. Nová fotka k uloženému nálezu sa uloží hneď aj bez orezania.
+      if (photoFresh && draft.id) { savePhotoNow(); return; }
+      photoFresh = false;
       editPhoto(photoIdx);
     }
     else if (a === 'cover') { draft.photos.splice(photoIdx, 1); draft.photos.unshift(p); showEditor(); }
@@ -1078,10 +1112,14 @@
       '<button type="button" class="btn" data-map="fit" aria-label="' + esc(t('mapFit')) + '" title="' + esc(t('mapFit')) + '">' + icon('fit') + '</button>' +
       ((NATIVE || geoOk) ? '<button type="button" class="btn' + (rec ? ' rec' : '') + '" data-map="rec" aria-label="' + esc(rec ? t('trkStop') : t('trkRecord')) + '" title="' + esc(rec ? t('trkStop') : t('trkRecord')) + '">' + icon(rec ? 'stop' : 'route') + '</button>' : '') +
       (geoOk ? '<button type="button" class="btn' + (mapGps != null ? ' on' : '') + '" data-map="me" aria-label="' + esc(t('mapMe')) + '" title="' + esc(t('mapMe')) + '">' + icon('locate') + '</button>' : '') +
-      '</div><div class="map-note" id="map-note"></div><div class="map-pop" id="map-pop" hidden></div>' + navBarHtml() + '</div>';
+      '</div><div class="map-note" id="map-note"></div><div class="map-pop" id="map-pop" hidden></div>' + navBarHtml() + planBarHtml() + '</div>';
     mapCanvas = $('map-c');
     var wrap = $('map-wrap');
     wrap.classList.toggle('navigating', !!mapNav);
+    wrap.classList.toggle('planning', !!plan);
+    var ps = $('mp-snap');
+    if (ps) ps.addEventListener('change', function () { planSnapChanged(ps.checked); });
+    if (plan) updatePlanBar();
     bindMap(wrap);
     if (!mapV) fitMap(true);
     if (mapNav) { if (geoOk && mapGps == null) startMapGps(false); if (mapNav.follow) fitNav(); }
@@ -1095,7 +1133,8 @@
     var withPos = state.finds.filter(hasPos).length;
     $('map-note').textContent = (withPos < state.finds.length ? t('mapNoteMissing', { n: state.finds.length - withPos }) + ' ' : '') +
       (areas.length ? t('mapNoteBase') + ' ' + OSM_ATTR : t('mapNote')) +
-      (terrOn('terrShade') || terrOn('terrLines') ? ' · ' + t('mapNoteTerrain') + ' ' + DEM_ATTR : '');
+      (terrOn('terrShade') || terrOn('terrLines') ? ' · ' + t('mapNoteTerrain') + ' ' + DEM_ATTR : '') +
+      (mapStyle() === 'air' ? ' · ' + ORTO_ATTR : '');
   }
   function sizeMap() {
     if (!mapCanvas) return;
@@ -1137,6 +1176,7 @@
     ctx.setTransform(k, 0, 0, k, 0, 0);
     var pal = mapPal(), bg = pal.bg, line = pal.line, muted = pal.muted, fg = pal.fg, card = pal.card, me = cssVar('--me');
     ctx.fillStyle = bg; ctx.fillRect(0, 0, W, H);
+    if (mapStyle() === 'air') drawOrto(ctx, W, H);
     var cLat = fromScreen(W / 2, H / 2).lat;
     // podklad, nad ním terén (reliéf, vrstevnice) a až potom názvy
     drawBase(ctx, W, H, Math.cos(cLat * Math.PI / 180) * 2 * Math.PI * 6371008.8 / mapV.world, function () { drawTerrain(ctx, W, H); });
@@ -1168,7 +1208,9 @@
     ctx.fillStyle = fg; ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
     ctx.fillText(fmtDist(sc), bx + px / 2, by - 3);
     drawTracks(ctx, W, H);
+    drawPlan(ctx);
     drawNavTarget(ctx);
+    drawAreaHi(ctx);
     drawPlace(ctx);
     // Moja poloha a presnosť
     var car = carPos();
@@ -1238,7 +1280,7 @@
     if (!pop) return;
     var f = mapSel && findById(mapSel);
     // Tlačidlo Pridať by zakrylo kartu vybraného nálezu.
-    $('btn-add').hidden = !!(f && hasPos(f)) || !!mapNav;
+    $('btn-add').hidden = !!(f && hasPos(f)) || !!mapNav || !!plan;
     if (!f || !hasPos(f)) { pop.hidden = true; pop.innerHTML = ''; return; }
     pop.hidden = false;
     pop.innerHTML = findRow(f) + '<div class="acts"><button type="button" class="btn small primary" data-act="navigate" data-id="' + esc(f.id) + '">' + icon('nav') + ' ' + esc(t('navigate')) + '</button>' +
@@ -1298,6 +1340,8 @@
     c.addEventListener('contextmenu', function (e) {
       e.preventDefault();
       if (held) return;
+      // Android pošle contextmenu pri dlhom podržaní skôr ako náš časovač: zdvihnutie prsta potom nie je ťuk
+      held = true;
       holdCancel();
       var p = rel(e), ll = fromScreen(p.x, p.y);
       openPlaceMenu({ lat: Math.round(ll.lat * 1e7) / 1e7, lon: Math.round(ll.lon * 1e7) / 1e7, name: '', src: 'map' });
@@ -1343,6 +1387,9 @@
       else if (a === 'out') zoomMap(0.5);
       else if (mapNav && (a === 'fit' || a === 'me')) { mapNav.follow = true; if (mapGps == null) { startMapGps(false); var mb = wrap.querySelector('[data-map="me"]'); if (mb) mb.classList.add('on'); } fitNav(); drawMap(); updateNavBar(); }
       else if (a === 'nav-end') stopMapNav();
+      else if (a === 'plan-undo') planUndo();
+      else if (a === 'plan-cancel') planCancel();
+      else if (a === 'plan-save') planSave();
       else if (a === 'nav-route') toggleNavRoute();
       else if (a === 'nav-compass') { if (mapNav) openCompass(mapNav.f); }
       else if (a === 'fit') { fitMap(); drawMap(); }
@@ -1354,7 +1401,8 @@
     });
   }
   function tapMap(x, y) {
-    place = null;
+    if (plan) { place = null; areaHi = null; planAdd(fromScreen(x, y)); return; }
+    place = null; areaHi = null;
     var best = null, bd = 24 * 24;
     mapPts.forEach(function (p) { var d = (p.x - x) * (p.x - x) + (p.y - y) * (p.y - y); if (d < bd) { bd = d; best = p; } });
     mapSel = best ? best.id : null;
@@ -1451,6 +1499,142 @@
     fitTo({ minLat: b.minLat - pad, maxLat: b.maxLat + pad, minLon: b.minLon - pad, maxLon: b.maxLon + pad });
     // lišta navigácie zaberá spodok: obsah trochu vyššie
     mapV.cy += 40 / mapV.world;
+  }
+  // ---------- Plánovanie vlastnej trasy ----------
+  // Ťuknutia na mapu pridávajú body; úseky medzi nimi idú po cestách zo stiahnutej mapy (keď je „Po cestách“ zapnuté)
+  // alebo priamo. Uloží sa ako trasa so značkou plan (bez času), dá sa po nej navigovať ako po nahratej.
+  var plan = null;             // { wps: [{lat, lon}], legs: [{ pts, snapped }], snap }
+  var planG = null, planGKey = '';
+  function planGraph() {
+    var key = areas.map(function (a) { return a.id; }).join(',');
+    if (key !== planGKey) { planG = key ? UT.routeGraph(areas) : null; planGKey = key; }
+    return planG;
+  }
+  function startPlan() {
+    if (!plan) {
+      if (mapNav) stopMapNav();
+      plan = { wps: [], legs: [], snap: getPref('planSnap') !== false };
+      mapSel = null; mapTrack = null; place = null;
+      toast(t('planHint'));
+    }
+    setView('map');
+  }
+  function planLegFor(A, B) {
+    if (!plan.snap) return { pts: [[A.lat, A.lon], [B.lat, B.lon]], snapped: false };
+    var leg = UT.planLeg(planGraph(), A, B, 150);
+    if (!leg.snapped) toast(areas.length ? t('planNoRoad') : t('planNoMap'));
+    return leg;
+  }
+  function planAdd(p) {
+    if (!plan) return;
+    var prev = plan.wps[plan.wps.length - 1];
+    plan.wps.push({ lat: p.lat, lon: p.lon });
+    if (prev) plan.legs.push(planLegFor(prev, p));
+    updatePlanBar(); drawMap();
+  }
+  function planUndo() {
+    if (!plan || !plan.wps.length) return;
+    plan.wps.pop();
+    if (plan.legs.length >= plan.wps.length && plan.legs.length) plan.legs.pop();
+    updatePlanBar(); drawMap();
+  }
+  function planSnapChanged(on) {
+    if (!plan) return;
+    // platí len pre ďalšie úseky; už nakreslené ostanú, ako boli
+    plan.snap = on; setPref('planSnap', on);
+  }
+  function planEnd() {
+    plan = null;
+    if (view === 'map') renderMap();
+  }
+  function planCancel() {
+    if (!plan) return;
+    if (plan.wps.length < 2) { planEnd(); return; }
+    confirmBox(t('planConfirmCancel'), t('planDiscard')).then(function (ok) { if (ok) planEnd(); }).catch(showError);
+  }
+  // Výška bodu z terénu stiahnutých výrezov (ak je), inak null.
+  function demHeight(lat, lon) {
+    for (var i = 0; i < areas.length; i++) {
+      var a = areas[i];
+      if (a.dem && lat >= a.s && lat <= a.n && lon >= a.w && lon <= a.e) { var h = UT.demAt(a.dem, lat, lon); if (h != null) return Math.round(h); }
+    }
+    return null;
+  }
+  // Body plánu ako body trasy [lat, lon, t, acc, alt]; dlhé priame úseky sa zahustia (každých 25 m), aby mal profil výšky zmysel.
+  function planPoints() {
+    var out = [];
+    plan.legs.forEach(function (leg, li) {
+      leg.pts.forEach(function (q, i) {
+        if (li && !i) return;            // spoj úsekov je ten istý bod
+        var last = out[out.length - 1];
+        if (last) {
+          var d = UT.distance({ lat: last[0], lon: last[1] }, { lat: q[0], lon: q[1] }), n = Math.min(400, Math.floor(d / 25));
+          for (var k = 1; k < n; k++) {
+            var la = last[0] + (q[0] - last[0]) * k / n, lo = last[1] + (q[1] - last[1]) * k / n;
+            out.push([la, lo, 0, 0, demHeight(la, lo)]);
+          }
+        }
+        out.push([q[0], q[1], 0, 0, demHeight(q[0], q[1])]);
+      });
+    });
+    return out;
+  }
+  function planBarHtml() {
+    if (!plan) return '';
+    return '<div class="map-plan" id="map-plan">' +
+      '<div class="plan-info"><b id="mp-dist">0 m</b><span id="mp-sub">' + esc(t('planHint')) + '</span></div>' +
+      '<label class="plan-snap"><input type="checkbox" id="mp-snap"' + (plan.snap ? ' checked' : '') + '> ' + esc(t('planSnap')) + '</label>' +
+      '<div class="plan-acts"><button type="button" class="btn small" data-map="plan-undo" aria-label="' + esc(t('planUndo')) + '" title="' + esc(t('planUndo')) + '">' + icon('back') + '</button>' +
+      '<button type="button" class="btn small" data-map="plan-cancel" aria-label="' + esc(t('cancel')) + '" title="' + esc(t('cancel')) + '">' + icon('close') + '</button>' +
+      '<button type="button" class="btn small primary" data-map="plan-save">' + icon('check') + ' ' + esc(t('save')) + '</button></div></div>';
+  }
+  function updatePlanBar() {
+    var dEl = $('mp-dist'), sub = $('mp-sub');
+    if (!plan || !dEl) return;
+    if (plan.wps.length < 2) { dEl.textContent = fmtDist(0); sub.textContent = plan.wps.length ? t('planNext') : t('planHint'); return; }
+    var st = UT.trackStats({ pts: planPoints() });
+    dEl.textContent = fmtDist(st.dist);
+    sub.textContent = '≈ ' + fmtDur(UT.walkTime(st.dist, st.up)) +
+      (st.hi !== null ? ' · ↑ ' + t('unitM', { n: fmtNum(st.up, 0) }) + ' ↓ ' + t('unitM', { n: fmtNum(st.down, 0) }) : '');
+  }
+  function planSave() {
+    if (!plan) return;
+    if (plan.wps.length < 2) { toast(t('planTooShort')); return; }
+    var now = Date.now();
+    var tr = UT.cleanTrack({ id: UT.newId(), name: t('planName', { date: new Date(now).toLocaleDateString(htmlLang(), { day: 'numeric', month: 'numeric', year: 'numeric' }) }),
+      start: now, end: now, pts: planPoints(), updated: now, hidden: false, plan: true });
+    if (!tr || tr.pts.length < 2) { toast(t('planTooShort')); return; }
+    UTStore.putTrack(tr).then(function () {
+      tracks = [tr].concat(tracks).sort(function (a, b) { return b.start - a.start; });
+      onlyVisible(tr.id);
+      freshTrack = tr.id; mapTrack = null;
+      plan = null;
+      toast(t('trkSaved', { dist: fmtDist(UT.trackStats(tr).dist) }));
+      setView('tracks');
+      var row = main.querySelector('.track-row.fresh');
+      if (row && row.scrollIntoView) row.scrollIntoView({ block: 'nearest' });
+    }).catch(showError);
+  }
+  var PLAN_COLOR = '#7b3fe4';
+  function drawPlan(ctx) {
+    if (!plan || !plan.wps.length) return;
+    ctx.save();
+    ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    plan.legs.forEach(function (leg) {
+      ctx.beginPath();
+      leg.pts.forEach(function (q, i) { var s = toScreen(q[0], q[1]); if (i) ctx.lineTo(s.x, s.y); else ctx.moveTo(s.x, s.y); });
+      ctx.setLineDash([]); ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 7; ctx.stroke();
+      // priamy úsek (mimo ciest) prerušovane
+      ctx.setLineDash(leg.snapped ? [] : [10, 7]); ctx.strokeStyle = PLAN_COLOR; ctx.lineWidth = 4; ctx.stroke();
+    });
+    ctx.setLineDash([]);
+    plan.wps.forEach(function (w, i) {
+      var s = toScreen(w.lat, w.lon), last = i === plan.wps.length - 1;
+      ctx.beginPath(); ctx.arc(s.x, s.y, i === 0 || last ? 8 : 6, 0, Math.PI * 2);
+      ctx.fillStyle = i === 0 ? '#1f9d3a' : last ? '#d7263d' : '#ffffff'; ctx.fill();
+      ctx.lineWidth = 3; ctx.strokeStyle = i === 0 || last ? '#ffffff' : PLAN_COLOR; ctx.stroke();
+    });
+    ctx.restore();
   }
   function navBarHtml() {
     if (!mapNav) return '';
@@ -1970,7 +2154,7 @@
     return '<div class="track-row' + (!live && tr.id === freshTrack ? ' fresh' : '') + '">' + (live ? '<span class="vis-box" aria-hidden="true"></span>' : '<label class="vis-box" title="' + esc(t('trkVisible')) + '"><input type="checkbox" data-track-vis="' + esc(tr.id) + '"' + (tr.hidden ? '' : ' checked') + ' aria-label="' + esc(t('trkVisible') + ': ' + trackName(tr)) + '"></label>') +
       '<button type="button" class="track' + (live ? ' live' : '') + '" data-track="' + esc(tr.id) + '">' +
       '<span class="ti">' + icon(live && rec && rec.paused ? 'pause' : 'route') + '</span><span class="info"><span class="t">' + esc(live ? (rec && rec.paused ? t('trkPausedTitle') : t('trkRecording')) : trackName(tr)) + '</span>' +
-      '<span class="s">' + esc([fmtDist(st.dist), fmtDur(st.dur), st.up ? '↑ ' + t('unitM', { n: fmtNum(st.up, 0) }) : ''].filter(Boolean).join(' · ')) + '</span>' +
+      '<span class="s">' + esc((tr.plan ? [t('planTag'), fmtDist(st.dist), '≈ ' + fmtDur(UT.walkTime(st.dist, st.up))] : [fmtDist(st.dist), fmtDur(st.dur)]).concat([st.up ? '↑ ' + t('unitM', { n: fmtNum(st.up, 0) }) : '']).filter(Boolean).join(' · ')) + '</span>' +
       (live ? '' : '<span class="s">' + esc(new Date(tr.start).toLocaleDateString(htmlLang(), { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' })) + '</span>') + '</span></button></div>';
   }
   function renderTracks() {
@@ -1995,7 +2179,8 @@
     if (!tr) return;
     var st = UT.trackStats(tr);
     var speed = st.moving > 0 ? st.dist / st.moving * 3.6 : 0;
-    var cells = [[t('trkDist'), fmtDist(st.dist)], [t('trkDur'), fmtDur(st.dur)], [t('trkMoving'), fmtDur(st.moving)], [t('trkSpeed'), t('unitKmh', { n: fmtNum(speed, 1) })]];
+    var cells = tr.plan ? [[t('trkDist'), fmtDist(st.dist)], [t('planWalk'), '≈ ' + fmtDur(UT.walkTime(st.dist, st.up))]]
+      : [[t('trkDist'), fmtDist(st.dist)], [t('trkDur'), fmtDur(st.dur)], [t('trkMoving'), fmtDur(st.moving)], [t('trkSpeed'), t('unitKmh', { n: fmtNum(speed, 1) })]];
     if (st.hi !== null) cells.push([t('trkUp'), '↑ ' + t('unitM', { n: fmtNum(st.up, 0) }) + '  ↓ ' + t('unitM', { n: fmtNum(st.down, 0) })], [t('trkAlt'), fmtNum(st.lo, 0) + ' – ' + t('unitM', { n: fmtNum(st.hi, 0) })]);
     openDialog(t('trkDetail'), '<label>' + esc(t('trkName')) + '<input name="tname" maxlength="80" value="' + esc(tr.name) + '" placeholder="' + esc(trackName({ start: tr.start, name: '' })) + '" autocomplete="off"></label>' +
       '<p class="muted">' + esc(new Date(tr.start).toLocaleString(htmlLang(), { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' })) + '</p>' +
@@ -2014,10 +2199,11 @@
       return UTStore.putTrack(tr).then(function () { closeDialog(); render(); toast(t('saved')); return null; });
     } });
     var host = dlgBody.querySelector('.stat-grid');
-    if (host && tr.pts.length > 1) {
+    if (host && tr.pts.length > 1 && !(tr.plan && st.hi === null)) {
       host.insertAdjacentHTML('afterend', '<div class="profile"><div class="seg">' +
         '<button type="button" data-prof="alt" aria-pressed="' + (st.hi !== null) + '"' + (st.hi === null ? ' disabled' : '') + '>' + esc(t('profAlt')) + '</button>' +
-        '<button type="button" data-prof="v" aria-pressed="' + (st.hi === null) + '">' + esc(t('profSpeed')) + '</button></div>' +
+        // plánovaná trasa nemá časy, takže ani rýchlosť
+        (tr.plan ? '' : '<button type="button" data-prof="v" aria-pressed="' + (st.hi === null) + '">' + esc(t('profSpeed')) + '</button>') + '</div>' +
         '<canvas class="prof-c" aria-hidden="true"></canvas><div class="prof-read muted small-note">' + esc(t('profHint')) + '</div></div>');
       initProfile(dlgBody.querySelector('.profile'), tr, st.hi !== null ? 'alt' : 'v');
     }
@@ -2307,12 +2493,23 @@
       '<label>' + esc(t('baseSize')) + '<select name="km">' + UT.AREA_SIZES.map(function (k) {
       return '<option value="' + k + '"' + (k === km ? ' selected' : '') + '>' + esc(t('baseSizeOpt', { km: k })) + '</option>';
     }).join('') + '</select></label>' +
-      '<label class="check-row"><input type="checkbox" name="dem"' + (getPref('demDl') !== false ? ' checked' : '') + '> ' + esc(t('demDownload')) + '</label>' +
+      '<label class="check-row"><input type="checkbox" name="dem" checked> ' + esc(t('demDownload')) + '</label>' +
+      '<label class="check-row"><input type="checkbox" name="orto"' + (getPref('ortoDl') !== false ? ' checked' : '') + '> <span id="orto-lbl">' + esc(ortoLabel(km)) + '</span></label>' +
       '<p class="muted small-note">' + esc(t('baseInfo')) + '</p>' +
-      '<p class="muted small-note">' + esc(t('basePrivacy')) + ' ' + esc(t('demPrivacy')) + '</p>' +
+      '<p class="muted small-note">' + esc(t('basePrivacy')) + ' ' + esc(t('demPrivacy')) + ' ' + esc(t('ortoPrivacy')) + '</p>' +
+      '<div class="base-prog" id="base-prog" role="progressbar" aria-valuemin="0" aria-valuemax="100" hidden><div class="base-prog-bar"></div></div>' +
       '<p class="base-status" id="base-status" aria-live="polite" hidden></p>',
     { kind: 'base', saveText: t('baseDownload'), onSubmit: startBaseDownload, onClose: function () { if (baseCtl) baseCtl.abort(); } });
     dlgForm.elements.bcoords.addEventListener('input', baseCoordsPreview);
+  }
+  // Text voľby leteckej mapy s odhadom veľkosti pre zvolenú veľkosť výrezu (asi 30 kB na dlaždicu).
+  function ortoLabel(km) {
+    var n = UT.ortoTiles(UT.bboxAround(48.7, 19.1, km), km).tiles.length;
+    return t('ortoDownload', { size: fmtMB(n * 30 * 1024) });
+  }
+  function baseKmChanged() {
+    var el = $('orto-lbl'), km = Number(dlgForm.elements.km.value);
+    if (el && UT.AREA_SIZES.indexOf(km) >= 0) el.textContent = ortoLabel(km);
   }
   // Zadané súradnice alebo vložený odkaz: hneď ukáže, aké miesto appka rozpoznala.
   function baseCoordsPick() {
@@ -2332,17 +2529,37 @@
     box.hidden = !(c && c.k === 'coords');
     if (!box.hidden) dlgForm.elements.bcoords.focus();
   }
-  function baseStatus(msg) {
+  // Priebeh celého sťahovania: mapa, potom terén a letecká mapa, každá časť má svoj podiel podľa obvyklého trvania.
+  var baseW = null, BASE_PH = ['map', 'dem', 'orto'];
+  function baseStatus(msg, ph, f) {
     var el = $('base-status');
-    if (el && dlg.dataset.kind === 'base') { el.hidden = false; el.textContent = msg; }
+    if (!el || dlg.dataset.kind !== 'base') return;
+    el.hidden = !msg; el.textContent = msg;
+    var box = $('base-prog');
+    if (!box || !ph || !baseW) return;
+    var tot = 0, done = 0;
+    BASE_PH.forEach(function (k) { tot += baseW[k]; });
+    for (var i = 0; i < BASE_PH.length && BASE_PH[i] !== ph; i++) done += baseW[BASE_PH[i]];
+    done += baseW[ph] * Math.max(0, Math.min(1, f || 0));
+    var pc = tot ? Math.round(done / tot * 100) : 0;
+    // pri prvom zobrazení posunúť okno tak, aby bolo priebeh vidno (je pod dlhým textom)
+    if (box.hidden) { box.hidden = false; el.hidden = false; if (el.scrollIntoView) el.scrollIntoView({ block: 'nearest' }); }
+    box.classList.toggle('busy', f == null);
+    box.firstChild.style.width = pc + '%';
+    box.setAttribute('aria-valuenow', String(pc));
+    if (f != null || pc) el.textContent = msg + ' ' + pc + ' %';
   }
+
   function startBaseDownload() {
     if (baseCtl) return null;
     var km = Number(dlgForm.elements.km.value);
     if (UT.AREA_SIZES.indexOf(km) < 0) km = 5;
     setPref('areaKm', km);
+    // terén je predvolene zapnutý pri každom sťahovaní (odškrtnutie platí len pre toto stiahnutie)
     var wantDem = !!dlgForm.elements.dem.checked, demFailed = false;
-    setPref('demDl', wantDem);
+    // letecká mapa: voľba sa pamätá; mimo Slovenska sa ani neskúša
+    var wantOrto = !!dlgForm.elements.orto.checked, ortoMsg = '';
+    setPref('ortoDl', wantOrto);
     var center = baseCenters && baseCenters[Number(dlgForm.elements.center.value)] || { k: 'me' };
     if (center.k === 'coords') {
       var pc = baseCoordsPick();
@@ -2352,16 +2569,18 @@
     if (typeof AbortController === 'undefined' || !window.fetch) return t('errGeneric');
     var ctl = baseCtl = new AbortController();
     $('dlg-save').disabled = true;
-    baseStatus(center.k === 'me' ? t('baseLocating') : t('baseWaiting'));
+    baseW = { map: 1, dem: wantDem ? 0.3 : 0, orto: wantOrto ? 3 : 0 };
+    baseStatus(center.k === 'me' ? t('baseLocating') : t('baseWaiting'), 'map', null);
     var fresh = center.k !== 'me' ? Promise.resolve({ lat: center.lat, lon: center.lon }) :
       here && Date.now() - here.at < 120000 && here.acc <= 100 ? Promise.resolve(here) : locateOnce(false);
     return fresh.then(function (pos) {
       if (ctl.signal.aborted) throw new Error('aborted');
       if (!pos) throw new Error('no-pos');
       var b = UT.bboxAround(pos.lat, pos.lon, km);
-      baseStatus(t('baseWaiting'));
+      if (!UT.ortoCovers(b)) baseW.orto = 0;
+      baseStatus(t('baseWaiting'), 'map', null);
       return fetchOverpass(UT.overpassQuery(b, km), ctl.signal).then(function (r) {
-        baseStatus(t('baseProcessing'));
+        baseStatus(t('baseProcessing'), 'map', 1);
         // spracovanie zablokuje stránku na chvíľu: najprv sa ukáže stav
         return new Promise(function (res) { setTimeout(res, 30); }).then(function () {
           var parsed = UT.parseOverpass(r.json);
@@ -2375,9 +2594,21 @@
             console.error(e);
             demFailed = true;
           });
+          var orto = dem.then(function () {
+            if (!wantOrto) return;
+            if (!UT.ortoCovers(b)) { ortoMsg = t('ortoOutside'); return; }
+            return fetchOrto(b, km, ctl.signal).then(function (x) {
+              area.orto = x.orto; area.bytes += x.bytes;
+              ortoMsg = x.missing ? t('ortoPartial') : t('ortoSaved');
+            }, function (e) {
+              if (ctl.signal.aborted) throw new Error('aborted');
+              console.error(e);
+              ortoMsg = e && e.message === 'orto-none' ? t('ortoOutside') : t('ortoFailed');
+            });
+          });
           // staršie výrezy celé vnútri nového sa nahradia
           var old = areas.filter(function (a) { return UT.bboxInside(a, b); });
-          return dem.then(function () { return UTStore.putArea(area); }).then(function () {
+          return orto.then(function () { return UTStore.putArea(area); }).then(function () {
             return Promise.all(old.map(function (a) { return UTStore.deleteArea(a.id); }));
           }).then(function () {
             prepArea(area);
@@ -2388,8 +2619,11 @@
       });
     }).then(function (area) {
       baseCtl = null;
+      $('dlg-save').disabled = false;
       closeDialog();
-      toast(t('baseSaved', { km: area.km, size: fmtMB(area.bytes) }) + (demFailed ? ' ' + t('demFailed') : area.dem ? ' ' + t('demSaved') : ''));
+      toast(t('baseSaved', { km: area.km, size: fmtMB(area.bytes) }) + (demFailed ? ' ' + t('demFailed') : area.dem ? ' ' + t('demSaved') : '') + (ortoMsg ? ' ' + ortoMsg : ''));
+      // po prvom stiahnutí leteckej mapy sa rovno zapne
+      if (area.orto && mapStyle() !== 'air' && !getPref('ortoSeen')) { setPref('ortoSeen', true); setPref('mapStyle', 'air'); baseColors = null; }
       if (view === 'map') { mapV = null; render(); fitTo({ minLat: area.s, maxLat: area.n, minLon: area.w, maxLon: area.e }); drawMap(); }
       else setView('map');
       return null;
@@ -2400,6 +2634,7 @@
       console.error(e);
       var k = 'err_' + (e && e.message);
       baseStatus('');
+      var pb = $('base-prog'); if (pb) pb.hidden = true;
       return I18N.dicts.sk && Object.prototype.hasOwnProperty.call(I18N.dicts.sk, k) ? t(k) : t('errGeneric');
     });
   }
@@ -2426,7 +2661,7 @@
         if (signal.aborted) throw new Error('aborted');
         var retry = e && (e.retry || e.name === 'TypeError');
         if (retry && ++i < order.length) {
-          baseStatus(t('baseRetry'));
+          baseStatus(t('baseRetry'), 'map', null);
           return wait(i >= UT.OVERPASS.length ? 8000 * (i - UT.OVERPASS.length + 1) : 500).then(attempt);
         }
         throw new Error(e && e.message === 'map-too-big' ? 'map-too-big' : 'map-server');
@@ -2434,12 +2669,90 @@
     }
     return attempt();
   }
+  // Letecká mapa k výrezu: dlaždice ortofotomozaiky po 4 naraz, každá s jedným opakovaním.
+  // Dlaždica, ktorá ani tak nepríde (okraj územia SR), ostane prázdna; keď nepríde žiadna, chyba orto-none.
+  function fetchOrto(b, km, signal) {
+    var plan = UT.ortoTiles(b, km), n = plan.tiles.length, out = new Array(n), next = 0, done = 0, bytes = 0, missing = 0;
+    // Server nedostupný (bez signálu, výpadok): po ORTO_DOWN zlyhaniach spojenia bez jedinej dlaždice sa skončí hneď,
+    // aby sa nečakalo na stovky opakovaní. Chyba servera (mimo územia SR) sa tak nepočíta.
+    var ok = 0, netFail = 0, down = false, ORTO_DOWN = 8;
+    if (n > UT.ORTO_MAX_TILES) return Promise.reject(new Error('orto-big'));
+    baseStatus(t('ortoLoading', { n: 0, total: n }), 'orto', 0);
+    function one(i, tries) {
+      if (down) return Promise.resolve(null);
+      return ortoTile(plan.tiles[i].url, signal).catch(function (e) {
+        if (signal.aborted) throw new Error('aborted');
+        if (e && e.net && !ok && ++netFail >= ORTO_DOWN) down = true;
+        if (down || tries >= 1) return null;
+        return new Promise(function (res) { setTimeout(res, 600); }).then(function () { return one(i, tries + 1); });
+      });
+    }
+    function worker() {
+      if (next >= n || down) return Promise.resolve();
+      var i = next++;
+      return one(i, 0).then(function (blob) {
+        out[i] = blob; done++;
+        if (blob) { bytes += blob.size; ok++; } else missing++;
+        baseStatus(t('ortoLoading', { n: done, total: n }), 'orto', done / n * 0.97);
+        return worker();
+      });
+    }
+    return Promise.all([worker(), worker(), worker(), worker()]).then(function () {
+      if (down) throw new Error('orto-down');
+      if (missing === n) throw new Error('orto-none');
+      var orto = { z: plan.z, x0: plan.x0, y0: plan.y0, w: plan.w, h: plan.h, t: out.map(function (x) { return x || null; }) };
+      baseStatus(t('baseProcessing'), 'orto', 0.97);
+      return ortoOverview(orto).then(function (ov) {
+        if (ov) { orto.ov = ov; bytes += ov.size; }
+        return { orto: orto, bytes: bytes, missing: missing };
+      });
+    });
+  }
+  function ortoTile(url, signal) {
+    return fetch(url, { signal: signal, credentials: 'omit', referrerPolicy: 'no-referrer', mode: 'cors' }).catch(function (e) {
+      // spojenie zlyhalo (nie odpoveď servera)
+      var er = new Error('orto-net'); er.net = true; throw er;
+    }).then(function (res) {
+      if (!res.ok) throw new Error('orto-server');
+      return res.blob();
+    }).then(function (blob) {
+      if (blob.size < 100 || blob.size > 1048576) throw new Error('orto-server');
+      return blob.slice(0, 4).arrayBuffer().then(function (head) {
+        var type = UT.imageKind(new Uint8Array(head));
+        if (!type) throw new Error('orto-server');
+        // typ podľa obsahu, nie podľa hlavičky servera
+        return new Blob([blob], { type: type });
+      });
+    });
+  }
+  // Náhľad celého výrezu (pri oddialení sa kreslí on, nie stovky dlaždíc): najviac 2048 px, JPEG.
+  function ortoOverview(o) {
+    if (typeof createImageBitmap !== 'function') return Promise.resolve(null);
+    var ts = Math.max(8, Math.min(64, Math.floor(2048 / Math.max(o.w, o.h))));
+    var cv = document.createElement('canvas'); cv.width = o.w * ts; cv.height = o.h * ts;
+    var cx = cv.getContext('2d'), i = 0;
+    cx.fillStyle = '#26302a'; cx.fillRect(0, 0, cv.width, cv.height);
+    function step() {
+      // po kúskoch, aby sa stránka nezasekla
+      var end = Math.min(o.t.length, i + 24), jobs = [];
+      for (; i < end; i++) (function (k) {
+        if (!o.t[k]) return;
+        jobs.push(createImageBitmap(o.t[k]).then(function (bmp) {
+          cx.drawImage(bmp, (k % o.w) * ts, Math.floor(k / o.w) * ts, ts, ts); if (bmp.close) bmp.close();
+        }, function () { /* poškodená dlaždica: ostane prázdna */ }));
+      })(i);
+      return Promise.all(jobs).then(function () { return i < o.t.length ? step() : null; });
+    }
+    return step().then(function () {
+      return new Promise(function (res) { cv.toBlob(function (b) { res(b && b.type === 'image/jpeg' ? b : null); }, 'image/jpeg', 0.82); });
+    }).catch(function () { return null; });
+  }
   // Výškové dáta k výrezu: dlaždice Terrarium (PNG), po 4 naraz, každá s jedným opakovaním.
   function fetchDem(b, signal) {
     var plan = UT.demTiles(b), n = plan.tiles.length, out = new Array(n), next = 0, done = 0, bytes = 0;
     if (n > UT.DEM_MAX_TILES) return Promise.reject(new Error('dem-big'));
     if (typeof createImageBitmap !== 'function') return Promise.reject(new Error('dem-decode'));
-    baseStatus(t('demLoading', { n: 0, total: n }));
+    baseStatus(t('demLoading', { n: 0, total: n }), 'dem', 0);
     function one(i, tries) {
       return demTile(plan.tiles[i].url, signal).catch(function (e) {
         if (signal.aborted || tries >= 1) throw e;
@@ -2451,7 +2764,7 @@
       var i = next++;
       return one(i, 0).then(function (r) {
         out[i] = r.px; bytes += r.bytes; done++;
-        baseStatus(t('demLoading', { n: done, total: n }));
+        baseStatus(t('demLoading', { n: done, total: n }), 'dem', done / n);
         return worker();
       });
     }
@@ -2491,39 +2804,112 @@
         bytes += r.value.length;
         if (bytes > LIMIT) { reader.cancel(); throw new Error('map-too-big'); }
         parts.push(dec.decode(r.value, { stream: true }));
-        if (bytes - last > 262144) { last = bytes; baseStatus(t('baseLoading', { size: fmtMB(bytes) })); }
+        if (bytes - last > 262144) { last = bytes; baseStatus(t('baseLoading', { size: fmtMB(bytes) }), 'map', 0.9 * (1 - Math.exp(-bytes / 11e6))); }
         if (signal.aborted) { reader.cancel(); throw new Error('aborted'); }
         return pump();
       });
     }
     return pump();
   }
-  function deleteArea(id) {
-    var a = areas.filter(function (x) { return x.id === id; })[0];
-    if (!a) return;
-    confirmBox(t('baseConfirmDelete', { date: new Date(a.created).toLocaleDateString(htmlLang()) })).then(function (ok) {
+  // ---------- Stiahnuté mapy: prehľad a mazanie ----------
+  // Názov výrezu: najväčšie sídlo blízko stredu (z dát výrezu), inak súradnice stredu.
+  function areaName(a) {
+    if (a.label != null) return a.label;
+    var cx = (a.pb[0] + a.pb[2]) / 2, cy = (a.pb[1] + a.pb[3]) / 2, span = Math.max(a.pb[2] - a.pb[0], 1e-9), best = null, bs = Infinity;
+    a.feats.forEach(function (f) {
+      if (f.k !== 'pl' || !f.n) return;
+      var q = f.p[0], d = Math.hypot(q[0] - cx, q[1] - cy) / span;
+      if (d > 0.75) return;
+      var sc = d * 4 + (f.r || 5);       // väčšie sídlo (menší rank) má prednosť, bližšie k stredu tiež
+      if (sc < bs) { bs = sc; best = f.n; }
+    });
+    a.label = best || UT.fmtCoords((a.s + a.n) / 2, (a.w + a.e) / 2, 'dec');
+    return a.label;
+  }
+  function areaInfo(a) {
+    return new Date(a.created).toLocaleDateString(htmlLang(), { day: 'numeric', month: 'short', year: 'numeric' }) + ' · ' +
+      t('baseSizeOpt', { km: a.km }) + ' · ' + fmtMB(a.bytes) + (a.dem ? ' · ' + t('areaHasTerrain') : '') + (a.orto ? ' · ' + t('areaHasOrto') : '');
+  }
+  // Zoznam výrezov s výberom (pre okno Stiahnuté mapy aj Nastavenia); sel = vopred vybrané id.
+  function areasListHtml(sel) {
+    if (!areas.length) return '<p class="muted small-note">' + esc(t('baseNone')) + '</p>';
+    var total = areas.reduce(function (s, a) { return s + a.bytes; }, 0);
+    var list = areas.slice().sort(function (a, b) { return b.created - a.created; });
+    return '<div class="area-list">' + list.map(function (a) {
+      return '<div class="area-row"><label class="area-pick"><input type="checkbox" data-area-sel="' + esc(a.id) + '"' + (sel && sel.indexOf(a.id) >= 0 ? ' checked' : '') + '>' +
+        '<span class="a-txt"><b>' + esc(areaName(a)) + '</b><span class="muted">' + esc(areaInfo(a)) + '</span></span></label>' +
+        '<button type="button" class="area-btn" data-area-show="' + esc(a.id) + '" aria-label="' + esc(t('showOnMap')) + '" title="' + esc(t('showOnMap')) + '">' + icon('map') + '</button>' +
+        '<button type="button" class="area-btn del" data-area-del="' + esc(a.id) + '" aria-label="' + esc(t('delete')) + '" title="' + esc(t('delete')) + '">' + icon('trash') + '</button></div>';
+    }).join('') + '</div>' +
+      '<p class="muted small-note">' + esc(t('baseTotal', { n: areas.length, size: fmtMB(total) })) + '</p>' +
+      '<div class="area-acts"><button type="button" class="btn danger" data-act="areas-del-sel" id="areas-del-sel"' + (sel && sel.length ? '' : ' disabled') + '>' + icon('trash') + ' ' + esc(t('areasDelSel')) + '</button>' +
+      '<button type="button" class="btn danger" data-act="areas-del-all">' + icon('trash') + ' ' + esc(t('areasDelAll')) + '</button></div>';
+  }
+  function openAreas(sel) {
+    openDialog(t('areasTitle'), '<p class="muted small-note">' + esc(t('areasHint')) + '</p>' + areasListHtml(sel) +
+      '<button type="button" class="btn" data-act="base-dl">' + icon('download') + ' ' + esc(t('baseDownload')) + '</button>', { kind: 'areas' });
+  }
+  function areasSelected() {
+    return Array.prototype.map.call(dlgBody.querySelectorAll('[data-area-sel]:checked'), function (el) { return el.dataset.areaSel; });
+  }
+  function syncAreasSel() {
+    var b = $('areas-del-sel');
+    if (b) b.disabled = !areasSelected().length;
+  }
+  function deleteArea(id) { deleteAreas([id]); }
+  // Zmaže vybrané výrezy (po potvrdení). Nálezy, trasy ani zálohy sa nemenia; výrez sa dá stiahnuť znova.
+  function deleteAreas(ids) {
+    var list = areas.filter(function (x) { return ids.indexOf(x.id) >= 0; });
+    if (!list.length) return;
+    var size = fmtMB(list.reduce(function (s, a) { return s + a.bytes; }, 0));
+    var msg = list.length === 1 ? t('areaConfirmDel', { name: areaName(list[0]), size: size }) : t('areasConfirmDel', { n: list.length, size: size });
+    var kind = dlg.dataset.kind;
+    confirmBox(msg).then(function (ok) {
       if (!ok) return;
-      return UTStore.deleteArea(id).then(function () {
-        areas = areas.filter(function (x) { return x.id !== id; });
-        delete demCache[id];
-        toast(t('deleted'));
-        if (dlg.dataset.kind === 'settings') openSettings();
+      return Promise.all(list.map(function (a) { return UTStore.deleteArea(a.id); })).then(function () {
+        areas = areas.filter(function (x) { return list.indexOf(x) < 0; });
+        list.forEach(function (a) { delete demCache[a.id]; ortoForget(a.id); if (areaHi === a.id) areaHi = null; });
+        toast(t('areasDeleted', { size: size }));
+        if (kind === 'settings' && dlg.open) openSettings();
+        else if (kind === 'areas' && dlg.open) openAreas();
         if (view === 'map') renderMap();
       });
     }).catch(showError);
   }
+  // Na mape: obrys výrezu, kým sa neťukne do mapy.
+  var areaHi = null;
+  function showArea(id) {
+    var a = areas.filter(function (x) { return x.id === id; })[0];
+    if (!a) return;
+    closeDialog();
+    areaHi = id; place = null; mapSel = null;
+    if (mapNav) stopMapNav();
+    if (view !== 'map') setView('map'); else renderMap();
+    fitTo({ minLat: a.s, maxLat: a.n, minLon: a.w, maxLon: a.e });
+    drawMap();
+  }
+  function drawAreaHi(ctx) {
+    var a = areaHi && areas.filter(function (x) { return x.id === areaHi; })[0];
+    if (!a) return;
+    var p1 = toScreen(a.n, a.w), p2 = toScreen(a.s, a.e);
+    ctx.save();
+    ctx.setLineDash([10, 6]); ctx.lineWidth = 5; ctx.strokeStyle = '#ffffff'; ctx.globalAlpha = 0.8;
+    ctx.strokeRect(p1.x, p1.y, p2.x - p1.x, p2.y - p1.y);
+    ctx.globalAlpha = 1; ctx.lineWidth = 2.5; ctx.strokeStyle = '#1f5fbf';
+    ctx.strokeRect(p1.x, p1.y, p2.x - p1.x, p2.y - p1.y);
+    ctx.setLineDash([]);
+    var txt = areaName(a);
+    ctx.font = '700 13px system-ui, sans-serif'; ctx.textAlign = 'left'; ctx.textBaseline = 'bottom';
+    ctx.lineWidth = 4; ctx.strokeStyle = '#ffffff'; ctx.strokeText(txt, p1.x + 4, p1.y - 4);
+    ctx.fillStyle = '#1f5fbf'; ctx.fillText(txt, p1.x + 4, p1.y - 4);
+    ctx.restore();
+  }
   function areasSettingsHtml() {
-    var total = areas.reduce(function (s, a) { return s + a.bytes; }, 0);
     return '<h3 class="sec">' + esc(t('baseSection')) + '</h3>' +
       '<label>' + esc(t('baseSize')) + '<select id="s-areakm">' + UT.AREA_SIZES.map(function (k) {
         return '<option value="' + k + '"' + (k === areaKm() ? ' selected' : '') + '>' + esc(t('baseSizeOpt', { km: k })) + '</option>';
       }).join('') + '</select></label>' +
-      (areas.length ? '<div class="backup-list">' + areas.map(function (a) {
-        var c = UT.fmtCoords((a.s + a.n) / 2, (a.w + a.e) / 2, 'dec');
-        return '<div class="backup-row"><span class="backup-pick"><span class="b-name">' + esc(new Date(a.created).toLocaleDateString(htmlLang(), { day: 'numeric', month: 'short', year: 'numeric' }) + ' · ' + t('baseSizeOpt', { km: a.km }) + ' · ' + fmtMB(a.bytes)) + '</span><span class="muted">' + esc(c) + '</span></span>' +
-          '<button type="button" class="backup-del" data-area-del="' + esc(a.id) + '" aria-label="' + esc(t('delete')) + '">' + icon('trash') + '</button></div>';
-      }).join('') + '</div><p class="muted small-note">' + esc(t('baseTotal', { n: areas.length, size: fmtMB(total) })) + '</p>'
-        : '<p class="muted small-note">' + esc(t('baseNone')) + '</p>') +
+      areasListHtml() +
       '<button type="button" class="btn" data-act="base-dl">' + icon('download') + ' ' + esc(t('baseDownload')) + '</button>';
   }
 
@@ -2568,6 +2954,12 @@
       C.ur = mix(bg, '#9a9a9a', 0.1); C.wa = mix(bg, '#3b8fd9', 0.3);
     } else if (st === 'night') {
       C.r2 = mix(bg, '#c9a04a', 0.6); C.r1 = mix(bg, '#c97a3b', 0.65); C.pa = mix(bg, fg, 0.45);
+    } else if (st === 'air') {
+      // nad leteckou snímkou: svetlé čiary, aby boli vidno na lese aj na poliach
+      C.pa = 'rgba(255,255,255,0.9)'; C.tk = 'rgba(255,208,138,0.9)'; C.r4 = 'rgba(255,255,255,0.5)'; C.r3 = 'rgba(255,255,255,0.6)';
+      C.r2 = 'rgba(246,196,69,0.75)'; C.r1 = 'rgba(240,145,62,0.8)'; C.rl = 'rgba(224,224,224,0.8)';
+      C.ws = '#7cc8ff'; C.wr = '#7cc8ff'; C.halo = '#1b231d'; C.text = '#ffffff'; C.peak = '#ffffff';
+      C.ct = 'rgba(255,214,160,0.55)'; C.ctI = 'rgba(255,214,160,0.9)';
     }
     return baseColors;
   }
@@ -2581,7 +2973,7 @@
   var BASE_SKIP_SIMPLE = { fa: 1, gr: 1, sc: 1, we: 1, ro: 1, fo: 1, bu: 1, hr: 1, hb: 1, hg: 1, hy: 1, ho: 1 };
   function drawBase(ctx, W, H, mpp, after) {
     if (!areas.length) return false;
-    var st = mapStyle(), MINZ = st === 'hike' ? BASE_MINZ_HIKE : BASE_MINZ, BW = st === 'hike' ? BASE_W_HIKE : BASE_W, SKIP = st === 'simple' ? BASE_SKIP_SIMPLE : {};
+    var st = mapStyle(), MINZ = st === 'hike' ? BASE_MINZ_HIKE : BASE_MINZ, BW = st === 'hike' ? BASE_W_HIKE : BASE_W, SKIP = st === 'simple' ? BASE_SKIP_SIMPLE : st === 'air' ? UT.BASE_AREA : {};
     var world = mapV.world, z = Math.log(world / 256) / Math.LN2;
     var vx0 = mapV.cx - W / 2 / world, vx1 = mapV.cx + W / 2 / world, vy0 = mapV.cy - H / 2 / world, vy1 = mapV.cy + H / 2 / world;
     var ox = W / 2 - mapV.cx * world, oy = H / 2 - mapV.cy * world;
@@ -2597,7 +2989,8 @@
           ctx.fillStyle = C[cur]; ctx.fill();
           if (cur === 'bu' && z >= 16) { ctx.strokeStyle = C.buLine; ctx.lineWidth = 1; ctx.setLineDash([]); ctx.stroke(); }
         } else {
-          var w = BW[cur] || [2, 1], px = Math.max(w[1], Math.min(w[0] / mpp, 18));
+          // nad leteckou snímkou užšie, aby cesty nezakryli to, čo je na snímke
+          var w = BW[cur] || [2, 1], px = Math.max(w[1], Math.min(w[0] / mpp, st === 'air' ? 6 : 18));
           ctx.strokeStyle = C[cur]; ctx.lineWidth = px; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
           var hike = UT.HIKE_KINDS[cur];
           ctx.setLineDash(cur === 'pa' ? [Math.max(3, px * 2.5), Math.max(2.5, px * 1.8)] : cur === 'tk' ? [Math.max(6, px * 4), Math.max(3, px * 1.6)] : cur === 'rl' ? [Math.max(8, px * 5), Math.max(4, px * 2)] : hike ? [px * 3.2, px * 1.6] : []);
@@ -2638,10 +3031,18 @@
   }
   // ---------- Typ mapy a terén ----------
   // Štýl kreslenia vlastnej mapy (pref mapStyle); nič nové sa nesťahuje.
-  var MAP_STYLES = ['std', 'hike', 'simple', 'night'];
-  function mapStyle() { var v = getPref('mapStyle'); return MAP_STYLES.indexOf(v) >= 0 ? v : 'std'; }
+  var MAP_STYLES = ['std', 'hike', 'simple', 'night', 'air'];
+  function mapStyle() {
+    var v = getPref('mapStyle');
+    if (v === 'air' && !hasOrto()) return 'std';
+    return MAP_STYLES.indexOf(v) >= 0 ? v : 'std';
+  }
+  // Letecká mapa je v ponuke, len keď sa k niektorému výrezu stiahla.
+  var ORTO_ATTR = 'Ortofoto © GKÚ, NLC (CC BY 4.0)';
+  function hasOrto() { return areas.some(function (a) { return !!a.orto; }); }
   // Farby plátna mapy: podľa motívu appky, nočná mapa je tmavá vždy.
   function mapPal() {
+    if (mapStyle() === 'air') return { bg: '#26302a', fg: '#ffffff', line: 'rgba(255,255,255,0.16)', muted: '#e8eee8', card: '#1a2229', dark: true };
     if (mapStyle() === 'night') return { bg: '#10161b', fg: '#c3ccd4', line: 'rgba(150,170,190,0.13)', muted: '#7f8c98', card: '#1a2229', dark: true };
     return { bg: cssVar('--bg'), fg: cssVar('--fg'), line: cssVar('--line'), muted: cssVar('--muted'), card: cssVar('--card'), dark: document.documentElement.dataset.theme !== 'light' };
   }
@@ -2671,9 +3072,60 @@
     c.shade = cv; c.shadeKey = key;
     return cv;
   }
+  // ---------- Kreslenie leteckej mapy ----------
+  // Dekódované dlaždice sa držia v pamäti len obmedzene (najdlhšie nepoužité sa uvoľnia);
+  // pri oddialení sa kreslí náhľad celého výrezu.
+  var ortoBmp = new Map(), ortoPend = {}, ORTO_KEEP = 140, ortoRedraw = 0;
+  function ortoGet(key, blob) {
+    var v = ortoBmp.get(key);
+    if (v) { ortoBmp.delete(key); ortoBmp.set(key, v); return v; }
+    if (ortoPend[key] || !blob || typeof createImageBitmap !== 'function') return null;
+    ortoPend[key] = 1;
+    createImageBitmap(blob).then(function (bmp) {
+      ortoBmp.set(key, bmp);
+      while (ortoBmp.size > ORTO_KEEP) {
+        var old = ortoBmp.keys().next().value, ob = ortoBmp.get(old);
+        ortoBmp.delete(old); if (ob && ob.close) ob.close();
+      }
+    }, function () { /* poškodená dlaždica sa nekreslí */ }).then(function () {
+      delete ortoPend[key];
+      if (!ortoRedraw) ortoRedraw = requestAnimationFrame(function () { ortoRedraw = 0; drawMap(); });
+    });
+    return null;
+  }
+  function ortoForget(id) {
+    Array.from(ortoBmp.keys()).forEach(function (k) {
+      if (k.indexOf(id + ':') === 0) { var b = ortoBmp.get(k); ortoBmp.delete(k); if (b && b.close) b.close(); }
+    });
+  }
+  function drawOrto(ctx, W, H) {
+    var world = mapV.world, ox = W / 2 - mapV.cx * world, oy = H / 2 - mapV.cy * world;
+    var vx0 = mapV.cx - W / 2 / world, vx1 = mapV.cx + W / 2 / world, vy0 = mapV.cy - H / 2 / world, vy1 = mapV.cy + H / 2 / world;
+    ctx.save();
+    ctx.imageSmoothingEnabled = true;
+    areas.forEach(function (a) {
+      var o = a.orto;
+      if (!o || a.pb[2] < vx0 || a.pb[0] > vx1 || a.pb[3] < vy0 || a.pb[1] > vy1) return;
+      var n = Math.pow(2, o.z), ts = world / n;        // veľkosť dlaždice na obrazovke v px
+      var sx = o.x0 / n * world + ox, sy = o.y0 / n * world + oy;
+      var ov = o.ov && ts < 72 ? ortoGet(a.id + ':ov', o.ov) : null;
+      if (ov) { ctx.drawImage(ov, sx, sy, o.w * ts, o.h * ts); return; }
+      var tx0 = Math.max(0, Math.floor(-sx / ts)), tx1 = Math.min(o.w - 1, Math.floor((W - sx) / ts));
+      var ty0 = Math.max(0, Math.floor(-sy / ts)), ty1 = Math.min(o.h - 1, Math.floor((H - sy) / ts));
+      if ((tx1 - tx0 + 1) * (ty1 - ty0 + 1) > ORTO_KEEP) return;   // príliš veľa dlaždíc naraz (náhľad chýba)
+      for (var ty = ty0; ty <= ty1; ty++) {
+        for (var tx = tx0; tx <= tx1; tx++) {
+          var i = ty * o.w + tx, bmp = ortoGet(a.id + ':' + i, o.t[i]);
+          // +0.5 px proti tenkým švom medzi dlaždicami
+          if (bmp) ctx.drawImage(bmp, sx + tx * ts, sy + ty * ts, ts + 0.5, ts + 0.5);
+        }
+      }
+    });
+    ctx.restore();
+  }
   var CT_BLOCK = 32;
   function drawTerrain(ctx, W, H) {
-    var shade = terrOn('terrShade'), lines = terrOn('terrLines');
+    var shade = terrOn('terrShade') && mapStyle() !== 'air', lines = terrOn('terrLines');
     if (!shade && !lines) return;
     var world = mapV.world, z = Math.log(world / 256) / Math.LN2;
     var ox = W / 2 - mapV.cx * world, oy = H / 2 - mapV.cy * world;
@@ -2716,7 +3168,7 @@
   // Výber typu mapy (ako vrstvy v mapových appkách); zmena sa prejaví hneď.
   function openMapStyle() {
     var st = mapStyle();
-    var html = '<fieldset><legend>' + esc(t('mapStyleTitle')) + '</legend><div class="style-pick">' + MAP_STYLES.map(function (s) {
+    var html = '<fieldset><legend>' + esc(t('mapStyleTitle')) + '</legend><div class="style-pick">' + MAP_STYLES.filter(function (s) { return s !== 'air' || hasOrto(); }).map(function (s) {
       return '<label class="style-opt"><input type="radio" name="mstyle" value="' + s + '"' + (s === st ? ' checked' : '') + '>' +
         '<span class="sw sw-' + s + '" aria-hidden="true"></span><span class="st-txt"><b>' + esc(t('mapStyle_' + s)) + '</b><span class="muted">' + esc(t('mapStyleHint_' + s)) + '</span></span></label>';
     }).join('') + '</div></fieldset>' +
@@ -2724,6 +3176,7 @@
         '<label class="check-row"><input type="checkbox" id="m-tshade"' + (terrOn('terrShade') ? ' checked' : '') + '> ' + esc(t('terrShade')) + '</label>' +
         '<label class="check-row"><input type="checkbox" id="m-tlines"' + (terrOn('terrLines') ? ' checked' : '') + '> ' + esc(t('terrLines')) + '</label>' +
         '<p class="muted small-note">' + esc(t('terrHint')) + '</p></fieldset>' : '');
+    if (areas.length) html += '<button type="button" class="btn" data-act="areas-open">' + icon('download') + ' ' + esc(t('areasTitle')) + ' (' + areas.length + ')</button>';
     openDialog(t('mapLayers'), html, { kind: 'mapstyle' });
   }
   function mapStyleChanged() {
@@ -3178,7 +3631,7 @@
       (trackPlugin() ? '<p class="muted small-note">' + esc(t('trkPowerText')) + '</p><button type="button" class="btn" data-act="power-dlg">' + esc(t('trkPowerTitle')) + '</button>' : '') +
       lockSettingsHtml() +
       '<h3 class="sec">' + esc(t('privacyTitle')) + '</h3>' +
-      '<div class="legal"><ul><li>' + esc(t('priv1')) + '</li><li>' + esc(t('priv2')) + '</li><li>' + esc(t('priv3')) + '</li><li>' + esc(t('priv4') + ' ' + t('demPrivacy')) + '</li><li>' + esc(t('priv6')) + '</li><li>' + esc(t('priv7')) + '</li><li>' + esc(t('priv5')) + '</li></ul>' +
+      '<div class="legal"><ul><li>' + esc(t('priv1')) + '</li><li>' + esc(t('priv2')) + '</li><li>' + esc(t('priv3')) + '</li><li>' + esc(t('priv4') + ' ' + t('demPrivacy') + ' ' + t('ortoPrivacy')) + '</li><li>' + esc(t('priv6')) + '</li><li>' + esc(t('priv7')) + '</li><li>' + esc(t('priv5')) + '</li></ul>' +
       '<p style="margin-top:6px">' + esc(t('aboutText')) + ' <a href="THIRD-PARTY-NOTICES.txt" target="_blank" rel="noopener">' + esc(t('licenses')) + '</a> · <a href="LICENSE" target="_blank" rel="noopener">' + esc(t('appLicense')) + '</a></p></div>';
     openDialog(t('settings'), html, { kind: 'settings' });
     showBioOption();
@@ -3186,8 +3639,9 @@
 
   // ---------- Miesto mimo nálezov (podržanie prsta na mape, zdieľanie z inej appky) ----------
   var place = null;           // { lat, lon, name, src: 'map' | 'share' } – ukáže sa na mape ako krížik
+  var menuPlace = null;       // miesto otvorenej ponuky (ťuk na mapu zruší len krížik, nie ponuku)
   function openPlaceMenu(p) {
-    place = p;
+    place = p; menuPlace = p;
     var c = UT.fmtCoords(p.lat, p.lon, state.settings.coordFmt);
     var android = NATIVE || /android/i.test(navigator.userAgent);
     openDialog(p.name || t('placeTitle'), '<p class="muted small-note place-coords">' + esc(c) + (here ? ' · ' + esc(t('placeFromMe', { d: fmtDist(UT.distance(here, p)) })) : '') + '</p>' +
@@ -3197,18 +3651,22 @@
       menuBtn('place-nav', '', 'nav', t('navigate')) +
       (p.src !== 'map' ? menuBtn('place-map', '', 'map', t('showOnMap')) : '') +
       menuBtn('place-copy', '', 'copy', t('copyCoords')) +
+      (placeAreas(p).length ? menuBtn('place-areas', '', 'trash', t('placeAreas', { n: placeAreas(p).length })) : '') +
       '<a class="menu-item" href="' + esc(android ? UT.geoUri(p.lat, p.lon) : UT.osmUrl(p.lat, p.lon)) + '" target="_blank" rel="noopener noreferrer">' + icon('external') + '<span>' + esc(t('openInMaps')) + '</span></a>' +
       '</div>', { kind: 'menu' });
     if (view === 'map') drawMap();
   }
+  // Stiahnuté výrezy, v ktorých miesto leží.
+  function placeAreas(p) { return areas.filter(function (a) { return p.lat >= a.s && p.lat <= a.n && p.lon >= a.w && p.lon <= a.e; }); }
   function placeAct(a) {
-    var p = place;
+    var p = menuPlace;
     if (!p) return;
     if (a === 'place-base') openBaseDialog(null, p);
     else if (a === 'place-find') { closeDialog(); openEditor(null, { pos: p }); }
     else if (a === 'place-nav') { place = null; startMapNav({ lat: p.lat, lon: p.lon, label: p.name || t('placeTitle'), color: '#1f5fbf', title: p.name || t('placeTitle') }); }
     else if (a === 'place-copy') { closeDialog(); copyText(UT.fmtCoords(p.lat, p.lon, state.settings.coordFmt)); }
     else if (a === 'place-map') { closeDialog(); showPlace(p); }
+    else if (a === 'place-areas') openAreas(placeAreas(p).map(function (x) { return x.id; }));
   }
   // Mapa so stredom v mieste (približne 1 km na šírku obrazovky).
   function showPlace(p) {
@@ -3393,6 +3851,8 @@
     if (bk) { restoreNative(bk.dataset.backup); return; }
     var ad = el.closest('[data-area-del]');
     if (ad) { deleteArea(ad.dataset.areaDel); return; }
+    var ash = el.closest('[data-area-show]');
+    if (ash) { showArea(ash.dataset.areaShow); return; }
     var bd = el.closest('[data-backup-del]');
     if (bd) { deleteBackupFile(bd.dataset.backupDel); return; }
     var trk = el.closest('[data-track]');
@@ -3411,6 +3871,9 @@
     else if (a === 'show-on-map') showOnMap(id);
     else if (a === 'copy-coords') { var fc = findById(id); if (fc) copyText(coordsText(fc)); }
     else if (/^place-/.test(a)) placeAct(a);
+    else if (a === 'areas-open') openAreas();
+    else if (a === 'areas-del-sel') deleteAreas(areasSelected());
+    else if (a === 'areas-del-all') deleteAreas(areas.map(function (x) { return x.id; }));
     else if (a === 'locate-list') { locateOnce(false).then(function (p) { if (p) { if (filt.sort === 'date') filt.sort = 'dist'; render(); } }); }
     else if (a === 'cat-new') openCat(null);
     else if (a === 'cat-edit') openCat(id);
@@ -3460,6 +3923,7 @@
   document.addEventListener('change', function (e) {
     var el = e.target;
     if (el.matches('[data-photo-in]')) { addPhotos(el.files); return; }
+    if (el.matches('[data-area-sel]')) { syncAreasSel(); return; }
     if (el.matches('[data-track-vis]')) { setTrackVisible([el.dataset.trackVis], el.checked); return; }
     if (el.id === 'trk-all') { setTrackVisible(tracks.map(function (x) { return x.id; }), el.checked); return; }
     if (el.id === 'sort') {
@@ -3479,6 +3943,7 @@
     else if (el.id === 's-near') { setPref('nearAlert', el.checked); syncNear(); }
     else if (el.id === 's-arrive') setPref('arriveAlert', el.checked);
     else if (el.name === 'center' && dlg.dataset.kind === 'base') baseCenterChanged();
+    else if (el.name === 'km' && dlg.dataset.kind === 'base') baseKmChanged();
     else if (el.name === 'mstyle' && dlg.dataset.kind === 'mapstyle') { if (MAP_STYLES.indexOf(el.value) >= 0) setPref('mapStyle', el.value); mapStyleChanged(); }
     else if (el.id === 'm-tshade') { setPref('terrShade', el.checked); mapStyleChanged(); }
     else if (el.id === 'm-tlines') { setPref('terrLines', el.checked); mapStyleChanged(); }
@@ -3505,7 +3970,7 @@
     }
   });
   document.querySelectorAll('#tabs button').forEach(function (b) { b.addEventListener('click', function () { setView(b.dataset.tab); }); });
-  $('btn-add').addEventListener('click', function () { openEditor(null); });
+  $('btn-add').addEventListener('click', function () { if (view === 'tracks') startPlan(); else openEditor(null); });
   $('rec-stop').addEventListener('click', stopRecording);
   $('rec-add').addEventListener('click', function () { openEditor(null, { quick: true }); });
   $('rec-pause').addEventListener('click', function () { if (rec && rec.paused) resumeRec(); else pauseRecording(); });

@@ -444,6 +444,80 @@ test('odkazy do Máp a slug', () => {
   assert.strictEqual(UT.slug('Hríby – Malé Karpaty!'), 'hriby-male-karpaty');
 });
 
+test('plánovanie trasy: smerovanie po cestách, priamy úsek, plánovaná trasa', () => {
+  // mriežka ciest 3×3 (rozostup ~0,005°) + chodník šikmo; jedna rieka (nie je cesta)
+  const P = (lat, lon) => { const p = UT.project(lat, lon); return [p.x, p.y]; };
+  const line = (k, pts) => ({ k, n: '', r: 0, p: [Float64Array.from(pts.flatMap(q => P(q[0], q[1])))], b: [0, 0, 1, 1] });
+  const L0 = 48.70, O0 = 19.10, d = 0.005, feats = [];
+  for (let i = 0; i < 3; i++) {
+    feats.push(line('r3', [0, 1, 2].map(j => [L0 + i * d, O0 + j * d])));
+    feats.push(line('tk', [0, 1, 2].map(j => [L0 + j * d, O0 + i * d])));
+  }
+  feats.push(line('wr', [[L0, O0], [L0 + 2 * d, O0 + 2 * d]]));
+  const g = UT.routeGraph([{ feats }]);
+  assert.strictEqual(g.n, 9, 'spoločné križovatky sa spoja');
+  const sn = UT.routeSnap(g, L0 + 0.0002, O0);
+  assert.ok(sn && sn.d < 30);
+  // z rohu do protiľahlého rohu: po mriežke (nie po rieke šikmo)
+  const leg = UT.planLeg(g, { lat: L0, lon: O0 }, { lat: L0 + 2 * d, lon: O0 + 2 * d });
+  assert.ok(leg.snapped);
+  const len = q => q.reduce((s, p, i) => i ? s + UT.distance({ lat: q[i - 1][0], lon: q[i - 1][1] }, { lat: p[0], lon: p[1] }) : 0, 0);
+  const straight = UT.distance({ lat: L0, lon: O0 }, { lat: L0 + 2 * d, lon: O0 + 2 * d });
+  assert.ok(len(leg.pts) > straight * 1.3, 'ide po cestách ' + len(leg.pts) + ' vs ' + straight);
+  assert.ok(leg.pts.every(p => Math.abs((p[0] - L0) / d - Math.round((p[0] - L0) / d)) < 1e-6 || Math.abs((p[1] - O0) / d - Math.round((p[1] - O0) / d)) < 1e-6), 'body ležia na mriežke');
+  // bod v strede úseku (ďaleko od križovatky) sa prichytí na najbližšie miesto cesty
+  const mid = UT.routeSnap(g, L0 + 0.0003, O0 + d / 2);
+  assert.ok(mid && mid.d < 40 && mid.t > 0.3 && mid.t < 0.7, 'prichytenie na úsek ' + JSON.stringify(mid));
+  const leg2 = UT.planLeg(g, { lat: L0 + 0.0003, lon: O0 + d / 2 }, { lat: L0 + 0.0003, lon: O0 + 1.5 * d });
+  assert.ok(leg2.snapped && len(leg2.pts) < d * 111000 * 1.2, 'po tej istej ceste ' + len(leg2.pts));
+  // ďaleko od ciest alebo bez grafu: priamo
+  assert.ok(!UT.planLeg(g, { lat: L0, lon: O0 }, { lat: 48.9, lon: 19.5 }).snapped);
+  assert.strictEqual(UT.planLeg(null, { lat: 1, lon: 1 }, { lat: 2, lon: 2 }).pts.length, 2);
+  assert.strictEqual(UT.planLeg(UT.routeGraph([]), { lat: 1, lon: 1 }, { lat: 2, lon: 2 }).pts.length, 2);
+  // nesúvislá sieť: cesta nenájdená → priamo
+  const g2 = UT.routeGraph([{ feats: [line('pa', [[L0, O0], [L0, O0 + d]]), line('pa', [[L0 + d, O0], [L0 + d, O0 + d]])] }]);
+  assert.ok(!UT.planLeg(g2, { lat: L0, lon: O0 }, { lat: L0 + d, lon: O0 + d }).snapped);
+  // odhad chôdze: 4,5 km = 1 h, + 600 m stúpania = 2 h
+  assert.strictEqual(Math.round(UT.walkTime(4500, 0)), 3600);
+  assert.strictEqual(Math.round(UT.walkTime(4500, 600)), 7200);
+  // plánovaná trasa prejde kontrolou aj so značkou plan, podvrhnutá hodnota sa ignoruje
+  const tr = UT.cleanTrack({ id: 'abcd1234', start: 1700000000000, pts: [[L0, O0, 0], [L0 + d, O0, 0]], plan: true });
+  assert.ok(tr && tr.plan === true && tr.pts.length === 2);
+  assert.strictEqual(UT.cleanTrack({ id: 'abcd1234', start: 1700000000000, pts: [], plan: 'áno' }).plan, false);
+});
+
+test('letecká mapa: dlaždice výrezu, rozsah Slovenska, podvrhnuté dáta', () => {
+  const b = UT.bboxAround(48.7366, 19.146, 5), plan = UT.ortoTiles(b, 5);
+  assert.strictEqual(plan.z, 17);
+  assert.strictEqual(plan.tiles.length, plan.w * plan.h);
+  assert.ok(plan.tiles.length > 400 && plan.tiles.length <= UT.ORTO_MAX_TILES, 'počet ' + plan.tiles.length);
+  // známa dlaždica stredu Banskej Bystrice pri z17 (x 72506, y 45158)
+  assert.ok(plan.tiles.some(t => t.url === UT.ORTO_URL + '17/45158/72506'));
+  [2, 10, 20].forEach(km => assert.ok(UT.ortoTiles(UT.bboxAround(48.7, 19.1, km), km).tiles.length <= UT.ORTO_MAX_TILES, 'km ' + km));
+  assert.ok(UT.ortoCovers(b));
+  assert.ok(!UT.ortoCovers(UT.bboxAround(48.2, 14.3, 5)), 'Linz');
+  assert.ok(!UT.ortoCovers(UT.bboxAround(45.8, 15.97, 5)), 'Záhreb');
+  assert.strictEqual(UT.imageKind(new Uint8Array([0xFF, 0xD8, 0xFF, 0xE0])), 'image/jpeg');
+  assert.strictEqual(UT.imageKind(new Uint8Array([0x89, 0x50, 0x4E, 0x47])), 'image/png');
+  assert.strictEqual(UT.imageKind(new Uint8Array([0x3C, 0x68, 0x74, 0x6D])), null, 'HTML chyba servera');
+  const jpg = new Blob([new Uint8Array([0xFF, 0xD8, 0xFF, 0xE0, 1, 2, 3])], { type: 'image/jpeg' });
+  const good = { z: 17, x0: 72500, y0: 45150, w: 2, h: 2, t: [jpg, null, jpg, jpg], ov: jpg };
+  const o = UT.cleanOrto(good);
+  assert.ok(o && o.t.length === 4 && o.t[1] === null && o.ov === jpg);
+  // podvrhnuté: zlý typ dlaždice, text namiesto obrázka, zlé rozmery, mimo sveta, priveľa dlaždíc, nič použiteľné
+  assert.strictEqual(UT.cleanOrto(Object.assign({}, good, { t: [jpg, '<script>', new Blob(['x'], { type: 'text/html' }), jpg] })).t.filter(Boolean).length, 2);
+  assert.strictEqual(UT.cleanOrto(Object.assign({}, good, { w: 3 })), null);
+  assert.strictEqual(UT.cleanOrto(Object.assign({}, good, { x0: Math.pow(2, 17) - 1 })), null);
+  assert.strictEqual(UT.cleanOrto(Object.assign({}, good, { z: 25 })), null);
+  assert.strictEqual(UT.cleanOrto(Object.assign({}, good, { w: 40, h: 40, t: new Array(1600).fill(jpg) })), null);
+  assert.strictEqual(UT.cleanOrto(Object.assign({}, good, { t: [null, null, null, null] })), null);
+  assert.strictEqual(UT.cleanOrto(JSON.parse(JSON.stringify(good))), null, 'po JSON nie sú Bloby');
+  // výrez s podvrhnutou leteckou mapou sa uloží bez nej
+  const area = { id: 'a1b2c3d4', s: 48.7, w: 19.1, n: 48.75, e: 19.2, feats: [], orto: { z: 17, x0: 'x' } };
+  assert.ok(!('orto' in UT.cleanArea(area)));
+  assert.ok(UT.cleanArea(Object.assign({}, area, { orto: good })).orto);
+});
+
 test('terén: dlaždice výrezu, výška, tieňovanie, vrstevnice, podvrhnutý model', () => {
   const b = UT.bboxAround(48.7, 19.1, 20);
   const plan = UT.demTiles(b);
@@ -580,7 +654,7 @@ test('index.html: CSP bez cudzích serverov, žiadny inline skript ani on…=', 
   assert.ok(/^connect-src /.test(foreign[0]));
   const hosts = foreign[0].split(/\s+/).filter(x => /^https?:/.test(x));
   const UTL = require(path.join(APP, 'logic.js'));
-  assert.deepStrictEqual(hosts.sort(), UTL.OVERPASS.concat([UTL.DEM_URL]).map(u => new URL(u).origin).sort(), 'connect-src = servery Overpass + terén');
+  assert.deepStrictEqual(hosts.sort(), UTL.OVERPASS.concat([UTL.DEM_URL, UTL.ORTO_URL]).map(u => new URL(u).origin).sort(), 'connect-src = servery Overpass + terén + letecká mapa');
   (html.match(/<script\b[^>]*>/g) || []).forEach(tag => assert.ok(/\bsrc="[^":]+"/.test(tag), 'inline skript: ' + tag));
   assert.ok(!/\son[a-z]+\s*=/i.test(html.replace(/<style[\s\S]*?<\/style>/, '')), 'atribút on…=');
   // nič mimo priečinka appky

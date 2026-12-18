@@ -26,6 +26,17 @@ Map data (downloaded by the user, not bundled):
   from the public Overpass API (https://overpass-api.de and mirrors), and is
   stored only on the device. The attribution is shown on the map.
 
+Aerial map (orthophoto; downloaded by the user together with the area map,
+optional, Slovakia only):
+  Ortofotomozaika SR (Orthophotomosaic of Slovakia) © GKÚ Bratislava, NLC,
+  provided by the Geodesy, Cartography and Cadastre Authority of the Slovak
+  Republic (ÚGKK SR) free of charge under the Creative Commons Attribution 4.0
+  International licence (CC BY 4.0, https://creativecommons.org/licenses/by/4.0/),
+  from https://zbgis.skgeodesy.sk/zbgis/rest/services/Ortofoto/MapServer.
+  Source: https://www.skgeodesy.sk/geoportal-en/zbgis/orthophotomosaic
+  The tiles are stored on the device unchanged; the app draws paths and names
+  from OpenStreetMap over them and builds a scaled-down preview of the area.
+
 Terrain data (downloaded by the user together with the area map, optional):
   Terrain Tiles (Terrarium PNG) by Mapzen/Tilezen, hosted on AWS Open Data
   (https://registry.opendata.aws/terrain-tiles/), from

@@ -535,7 +535,7 @@
     return {
       id: tr.id, name: str(tr.name, 80), start: Math.round(start),
       end: end !== null ? Math.round(end) : Math.round(start + (pts.length ? pts[pts.length - 1][2] * 1000 : 0)),
-      pts: pts, updated: num(tr.updated, 0, 4102444800000) || 0, hidden: tr.hidden === true
+      pts: pts, updated: num(tr.updated, 0, 4102444800000) || 0, hidden: tr.hidden === true, plan: tr.plan === true
     };
   }
   function cleanTracks(list) {
@@ -830,6 +830,8 @@
     var out = { id: a.id, s: s, w: w, n: n, e: e, km: num(a.km, 0, 100) || 0, created: num(a.created, 0, 4102444800000) || 0, pts: num(a.pts, 0, 1e8) || 0, bytes: num(a.bytes, 0, 1e10) || 0, feats: feats };
     var dem = a.dem && cleanDem(a.dem);
     if (dem) out.dem = dem;
+    var orto = a.orto && cleanOrto(a.orto);
+    if (orto) out.orto = orto;
     return out;
   }
   // Leží výrez b celý vnútri výrezu a?
@@ -850,6 +852,158 @@
       for (var tx = Math.floor(x0 / 256); tx <= Math.floor((x1 - 1) / 256); tx++) tiles.push({ x: tx, y: ty, url: DEM_URL + z + '/' + tx + '/' + ty + '.png' });
     return { z: z, x0: x0, y0: y0, w: x1 - x0, h: y1 - y0, tiles: tiles };
   }
+  // ---------- Plánovanie trasy: smerovanie po cestách zo stiahnutej mapy ----------
+  // Graf z čiar podkladu (cesty, lesné cesty, chodníky); spoločné body ciest sa spoja podľa rovnakých súradníc.
+  var ROUTE_KINDS = { r1: 1, r2: 1, r3: 1, r4: 1, tk: 1, pa: 1 };
+  var EARTH_C = 40075016.686;
+  function mPerUnit(y) { return EARTH_C * Math.cos(Math.atan(Math.sinh(Math.PI * (1 - 2 * y)))); }
+  function routeGraph(areas) {
+    var ids = new Map(), xs = [], ys = [], adj = [], seg = [], K = 268435456;   // 2^28: kľúč s presnosťou ~0,15 m
+    function node(x, y) {
+      var key = Math.round(x * K) + ',' + Math.round(y * K), id = ids.get(key);
+      if (id === undefined) { id = xs.length; ids.set(key, id); xs.push(x); ys.push(y); adj.push([]); }
+      return id;
+    }
+    (areas || []).forEach(function (a) {
+      (a.feats || []).forEach(function (f) {
+        if (!ROUTE_KINDS[f.k]) return;
+        f.p.forEach(function (q) {
+          var prev = -1;
+          for (var m = 0; m + 1 < q.length; m += 2) {
+            var id = node(q[m], q[m + 1]);
+            if (prev >= 0 && prev !== id) {
+              var dx = xs[id] - xs[prev], dy = ys[id] - ys[prev];
+              var w = Math.sqrt(dx * dx + dy * dy) * mPerUnit((ys[id] + ys[prev]) / 2);
+              adj[prev].push(id, w); adj[id].push(prev, w); seg.push(prev, id);
+            }
+            prev = id;
+          }
+        });
+      });
+    });
+    return { x: xs, y: ys, adj: adj, seg: seg, n: xs.length };
+  }
+  // Najbližšie miesto na ceste k (lat, lon): úsek i–j, poloha t (0–1) na ňom, bod {x, y} a vzdialenosť d (m); alebo null.
+  function routeSnap(g, lat, lon) {
+    if (!g || !g.seg || !g.seg.length) return null;
+    var p = project(lat, lon), best = null, bd = Infinity, sg = g.seg;
+    for (var k = 0; k < sg.length; k += 2) {
+      var i = sg[k], j = sg[k + 1], ax = g.x[i], ay = g.y[i], dx = g.x[j] - ax, dy = g.y[j] - ay, l2 = dx * dx + dy * dy;
+      var t = l2 ? Math.max(0, Math.min(1, ((p.x - ax) * dx + (p.y - ay) * dy) / l2)) : 0;
+      var qx = ax + t * dx - p.x, qy = ay + t * dy - p.y, d = qx * qx + qy * qy;
+      if (d < bd) { bd = d; best = { i: i, j: j, t: t, x: ax + t * dx, y: ay + t * dy }; }
+    }
+    best.d = Math.sqrt(bd) * mPerUnit(p.y);
+    return best;
+  }
+  function segLen(g, i, j) { var dx = g.x[j] - g.x[i], dy = g.y[j] - g.y[i]; return Math.sqrt(dx * dx + dy * dy) * mPerUnit((g.y[i] + g.y[j]) / 2); }
+  // Najkratšia cesta (A*) medzi dvoma miestami na cestách (výsledky routeSnap): pole bodov [lat, lon] alebo null.
+  function routeFind(g, sa, sb, maxVisit) {
+    if (!g || !sa || !sb) return null;
+    function pt(x, y) { var u = unproject(x, y); return [u.lat, u.lon]; }
+    // obe miesta na tom istom úseku: priamo po ňom
+    if ((sa.i === sb.i && sa.j === sb.j) || (sa.i === sb.j && sa.j === sb.i)) return [pt(sa.x, sa.y), pt(sb.x, sb.y)];
+    var la = segLen(g, sa.i, sa.j), lb = segLen(g, sb.i, sb.j);
+    var goal = new Map([[sb.i, sb.t * lb], [sb.j, (1 - sb.t) * lb]]);   // zvyšok od bodu grafu k cieľu
+    var k = mPerUnit(sb.y);
+    function h(i) { var dx = g.x[i] - sb.x, dy = g.y[i] - sb.y; return Math.sqrt(dx * dx + dy * dy) * k * 0.98; }
+    var dist = new Map(), from = new Map(), heap = [], done = new Set(), visits = 0, bestEnd = -1, bestCost = Infinity;
+    maxVisit = maxVisit || 400000;
+    function push(i, f) {
+      heap.push([f, i]);
+      var c = heap.length - 1;
+      while (c > 0) { var pr = (c - 1) >> 1; if (heap[pr][0] <= heap[c][0]) break; var tmp = heap[pr]; heap[pr] = heap[c]; heap[c] = tmp; c = pr; }
+    }
+    function pop() {
+      var top = heap[0], last = heap.pop();
+      if (heap.length) {
+        heap[0] = last;
+        var c = 0;
+        for (;;) {
+          var l = 2 * c + 1, r = l + 1, m = c;
+          if (l < heap.length && heap[l][0] < heap[m][0]) m = l;
+          if (r < heap.length && heap[r][0] < heap[m][0]) m = r;
+          if (m === c) break;
+          var tmp = heap[m]; heap[m] = heap[c]; heap[c] = tmp; c = m;
+        }
+      }
+      return top;
+    }
+    [[sa.i, sa.t * la], [sa.j, (1 - sa.t) * la]].forEach(function (s0) {
+      if (!dist.has(s0[0]) || s0[1] < dist.get(s0[0])) { dist.set(s0[0], s0[1]); push(s0[0], s0[1] + h(s0[0])); }
+    });
+    while (heap.length) {
+      var top = pop(), cur = top[1];
+      if (top[0] >= bestCost) break;
+      if (done.has(cur)) continue;
+      done.add(cur);
+      if (++visits > maxVisit) return null;
+      var dc = dist.get(cur);
+      if (goal.has(cur) && dc + goal.get(cur) < bestCost) { bestCost = dc + goal.get(cur); bestEnd = cur; }
+      var e = g.adj[cur];
+      for (var j = 0; j < e.length; j += 2) {
+        var nb = e[j], nd = dc + e[j + 1];
+        if (nd < (dist.has(nb) ? dist.get(nb) : Infinity)) { dist.set(nb, nd); from.set(nb, cur); push(nb, nd + h(nb)); }
+      }
+    }
+    if (bestEnd < 0) return null;
+    var path = [], i2 = bestEnd;
+    while (i2 !== undefined) { path.push(pt(g.x[i2], g.y[i2])); i2 = from.get(i2); }
+    path.reverse();
+    return [pt(sa.x, sa.y)].concat(path, [pt(sb.x, sb.y)]);
+  }
+  // Úsek plánovanej trasy z A do B: po cestách, keď sú obe miesta do snapMax m od cesty a cesta existuje, inak priamo.
+  function planLeg(g, A, B, snapMax) {
+    var direct = { pts: [[A.lat, A.lon], [B.lat, B.lon]], snapped: false };
+    var sa = routeSnap(g, A.lat, A.lon), sb = routeSnap(g, B.lat, B.lon);
+    if (!sa || !sb || sa.d > (snapMax || 150) || sb.d > (snapMax || 150)) return direct;
+    var path = routeFind(g, sa, sb);
+    if (!path) return direct;
+    var pts = [[A.lat, A.lon]].concat(path, [[B.lat, B.lon]]);
+    // odstrániť opakované body (začiatok či koniec priamo na ceste)
+    pts = pts.filter(function (q, i) { return !i || Math.abs(q[0] - pts[i - 1][0]) > 1e-9 || Math.abs(q[1] - pts[i - 1][1]) > 1e-9; });
+    return { pts: pts, snapped: true };
+  }
+  // Odhad času chôdze (s): 4,5 km/h po rovine + 1 h na 600 m stúpania (Naismith).
+  function walkTime(dist, up) { return dist / 4500 * 3600 + (up || 0) / 600 * 3600; }
+
+  // ---------- Letecká mapa (ortofotomozaika Slovenska, ÚGKK / GKÚ Bratislava, NLC; CC BY 4.0) ----------
+  // Dlaždice 256×256 v Web Mercator (ArcGIS cache …/tile/z/y/x), JPEG/PNG; mimo územia SR server vráti chybu.
+  var ORTO_URL = 'https://zbgis.skgeodesy.sk/zbgis/rest/services/Ortofoto/MapServer/tile/';
+  // Rozsah služby (fullExtent prepočítaný na stupne); výrez mimo neho sa ani neskúša.
+  var ORTO_EXTENT = { s: 47.1, w: 16.7, n: 50.25, e: 22.68 };
+  // Zoom podľa veľkosti výrezu: približne 650 dlaždíc pri každej veľkosti (0,6 / 1,2 / 2,4 / 4,8 m na bod).
+  var ORTO_Z = { 2: 18, 5: 17, 10: 16, 20: 15 }, ORTO_MAX_TILES = 1100, ORTO_TILE_MAX = 1048576;
+  function ortoCovers(b) { return b.n > ORTO_EXTENT.s && b.s < ORTO_EXTENT.n && b.e > ORTO_EXTENT.w && b.w < ORTO_EXTENT.e; }
+  function ortoTiles(b, km) {
+    var z = ORTO_Z[km] || 17, n = Math.pow(2, z), p1 = project(b.n, b.w), p2 = project(b.s, b.e);
+    var x0 = Math.floor(p1.x * n), y0 = Math.floor(p1.y * n), x1 = Math.floor(p2.x * n), y1 = Math.floor(p2.y * n);
+    var tiles = [];
+    for (var y = y0; y <= y1; y++) for (var x = x0; x <= x1; x++) tiles.push({ x: x, y: y, url: ORTO_URL + z + '/' + y + '/' + x });
+    return { z: z, x0: x0, y0: y0, w: x1 - x0 + 1, h: y1 - y0 + 1, tiles: tiles };
+  }
+  // Je to obrázok JPEG alebo PNG (podľa prvých bajtov)?
+  function imageKind(h) {
+    if (h.length >= 3 && h[0] === 0xFF && h[1] === 0xD8 && h[2] === 0xFF) return 'image/jpeg';
+    if (h.length >= 4 && h[0] === 0x89 && h[1] === 0x50 && h[2] === 0x4E && h[3] === 0x47) return 'image/png';
+    return null;
+  }
+  // Kontrola uloženej leteckej mapy: { z, x0, y0, w, h, t: [Blob|null], ov: Blob (náhľad celého výrezu) }, inak null.
+  function isImg(v) { return typeof Blob !== 'undefined' && v instanceof Blob && v.size > 0 && v.size <= ORTO_TILE_MAX && (v.type === 'image/jpeg' || v.type === 'image/png'); }
+  function cleanOrto(o) {
+    if (!o || typeof o !== 'object') return null;
+    var z = o.z, w = o.w, h = o.h, n;
+    if (!Number.isInteger(z) || z < 12 || z > 19 || !Number.isInteger(w) || !Number.isInteger(h) || w < 1 || h < 1 || w * h > ORTO_MAX_TILES) return null;
+    n = Math.pow(2, z);
+    if (!Number.isInteger(o.x0) || !Number.isInteger(o.y0) || o.x0 < 0 || o.y0 < 0 || o.x0 + w > n || o.y0 + h > n) return null;
+    if (!Array.isArray(o.t) || o.t.length !== w * h) return null;
+    var t = o.t.map(function (v) { return isImg(v) ? v : null; });
+    if (!t.some(Boolean)) return null;
+    var out = { z: z, x0: o.x0, y0: o.y0, w: w, h: h, t: t };
+    if (isImg(o.ov) || (typeof Blob !== 'undefined' && o.ov instanceof Blob && o.ov.type === 'image/jpeg' && o.ov.size <= 8 * ORTO_TILE_MAX)) out.ov = o.ov;
+    return out;
+  }
+
   // Výška z farby Terrarium (m).
   function terrarium(r, g, b) { return r * 256 + g + b / 256 - 32768; }
   // Zloží výškový model výrezu z RGBA pixelov dlaždíc (rgba[i] patrí k plan.tiles[i], 256×256).
@@ -1154,6 +1308,8 @@
     trackAccept: trackAccept, cleanTrack: cleanTrack, cleanTracks: cleanTracks, trackStats: trackStats, trackBounds: trackBounds, mergeTracks: mergeTracks, parseGPXTracks: parseGPXTracks,
     bboxAround: bboxAround, overpassQuery: overpassQuery, baseKind: baseKind, parseOverpass: parseOverpass, cleanArea: cleanArea, bboxInside: bboxInside,
     OVERPASS: OVERPASS, AREA_SIZES: AREA_SIZES, BASE_AREA: BASE_AREA,
+    ROUTE_KINDS: ROUTE_KINDS, routeGraph: routeGraph, routeSnap: routeSnap, routeFind: routeFind, planLeg: planLeg, walkTime: walkTime,
+    ORTO_URL: ORTO_URL, ORTO_EXTENT: ORTO_EXTENT, ORTO_Z: ORTO_Z, ORTO_MAX_TILES: ORTO_MAX_TILES, ortoCovers: ortoCovers, ortoTiles: ortoTiles, imageKind: imageKind, cleanOrto: cleanOrto,
     DEM_URL: DEM_URL, DEM_Z: DEM_Z, DEM_MAX_TILES: DEM_MAX_TILES, demTiles: demTiles, terrarium: terrarium, demFromTiles: demFromTiles, cleanDem: cleanDem, demAt: demAt, hillshade: hillshade, contourBlock: contourBlock,
     exportJSON: exportJSON, importJSON: importJSON, isBackup: isBackup, mergeState: mergeState, b64Mime: b64Mime, slug: slug
   };
