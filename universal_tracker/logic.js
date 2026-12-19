@@ -13,6 +13,7 @@
   var DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
   var TIME_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
   var COLOR_RE = /^#[0-9a-f]{6}$/i;
+  var B64_RE = /^[A-Za-z0-9+/]+={0,2}$/;
   var ICONS = ['mushroom', 'tree', 'leaf', 'berry', 'flower', 'herb', 'stone', 'fish', 'bird', 'paw', 'star', 'pin'];
   var CAT_COLORS = ['#c98a4b', '#5aa469', '#8fbf4d', '#c0436b', '#b07fd6', '#4fa3c7', '#8a8f98', '#e0a23a', '#d65f4f', '#3fb5a0'];
 
@@ -90,6 +91,7 @@
       photos: Array.isArray(f.photos) ? f.photos.filter(function (p, i, a) { return typeof p === 'string' && ID_RE.test(p) && a.indexOf(p) === i; }).slice(0, MAX_PHOTOS) : [],
       fav: f.fav === true,
       gone: f.gone === true,
+      tags: cleanTags(f.tags),
       visits: cleanVisits(f.visits),
       created: num(f.created, 0, 4102444800000) || 0,
       updated: num(f.updated, 0, 4102444800000) || 0
@@ -98,6 +100,35 @@
     if (out.alt !== null) out.alt = Math.round(out.alt);
     return out;
   }
+
+  // Vlastné štítky nálezu: krátke texty bez čiarok, bez duplicít (porovnanie bez diakritiky a veľkosti písmen).
+  var MAX_TAGS = 8, TAG_LEN = 24;
+  function cleanTags(list) {
+    if (typeof list === 'string') list = list.split(/[,;\n]/);
+    if (!Array.isArray(list)) return [];
+    var out = [], seen = Object.create(null);
+    for (var i = 0; i < list.length && out.length < MAX_TAGS; i++) {
+      if (typeof list[i] !== 'string') continue;
+      var s = str(list[i].replace(/[,;#]/g, ' ').replace(/\s+/g, ' '), TAG_LEN), k = fold(s);
+      if (!s || k in seen) continue;
+      seen[k] = 1; out.push(s);
+    }
+    return out;
+  }
+  // Všetky štítky v nálezoch s počtom, najčastejšie prvé: [{ tag, n }].
+  function allTags(finds) {
+    var m = Object.create(null), out = [];
+    (finds || []).forEach(function (f) {
+      (f.tags || []).forEach(function (g) {
+        var k = fold(g);
+        if (!(k in m)) { m[k] = { tag: g, n: 0 }; out.push(m[k]); }
+        m[k].n++;
+      });
+    });
+    out.sort(function (a, b) { return b.n - a.n || fold(a.tag).localeCompare(fold(b.tag)); });
+    return out;
+  }
+  function hasTag(f, tag) { var k = fold(tag); return (f.tags || []).some(function (g) { return fold(g) === k; }); }
 
   // Návštevy náleziska: [{ id, date, qty, note }] zoradené od najnovšej (najviac MAX_VISITS).
   var MAX_VISITS = 300;
@@ -399,13 +430,14 @@
       // hodnotenie: aspoň minRate hviezdičiek; vyčerpané miesto („už nič“) sa vtedy neukáže
       if (opts.minRate && (f.rating < opts.minRate || f.gone)) return false;
       if (opts.noGone && f.gone) return false;
+      if (opts.tag && !hasTag(f, opts.tag)) return false;
       // rok / mesiac: stačí nález alebo ktorákoľvek návšteva v tom období
       if (opts.year || opts.month) {
         var yy = opts.year ? String(opts.year) : '', mm = opts.month ? (opts.month < 10 ? '0' : '') + opts.month : '';
         if (!findDates(f).some(function (d) { return (!yy || d.slice(0, 4) === yy) && (!mm || d.slice(5, 7) === mm); })) return false;
       }
       if (q) {
-        var hay = fold([f.title, f.note, f.qty, catName ? catName(f.cat) : ''].concat((f.visits || []).map(function (v) { return v.qty + ' ' + v.note; })).join(' '));
+        var hay = fold([f.title, f.note, f.qty, (f.tags || []).join(' '), catName ? catName(f.cat) : ''].concat((f.visits || []).map(function (v) { return v.qty + ' ' + v.note; })).join(' '));
         if (q.split(/\s+/).some(function (w) { return hay.indexOf(w) < 0; })) return false;
       }
       return true;
@@ -521,6 +553,8 @@
     // posun aspoň 5 m a aspoň o polovicu horšej z presností (chvenie na mieste sa nezapíše)
     return d >= Math.max(5, Math.max(p.acc, last.acc || 0) * 0.5);
   }
+  // Farby trás na mape (prvá je predvolená červená); iná hodnota sa neprijme.
+  var TRACK_COLORS = ['#e5262b', '#f08a24', '#d4a800', '#2f9e44', '#1c7ed6', '#7048e8', '#d6336c', '#495057'];
   function cleanTrack(tr) {
     if (!tr || typeof tr !== 'object' || !ID_RE.test(tr.id)) return null;
     var start = num(tr.start, 0, 4102444800000);
@@ -539,7 +573,8 @@
     return {
       id: tr.id, name: str(tr.name, 80), start: Math.round(start),
       end: end !== null ? Math.round(end) : Math.round(start + (pts.length ? pts[pts.length - 1][2] * 1000 : 0)),
-      pts: pts, updated: num(tr.updated, 0, 4102444800000) || 0, hidden: tr.hidden === true, plan: tr.plan === true
+      pts: pts, updated: num(tr.updated, 0, 4102444800000) || 0, hidden: tr.hidden === true, plan: tr.plan === true,
+      color: typeof tr.color === 'string' && TRACK_COLORS.indexOf(tr.color.toLowerCase()) >= 0 ? tr.color.toLowerCase() : ''
     };
   }
   function cleanTracks(list) {
@@ -1331,11 +1366,98 @@
     return [header].concat(rows).map(function (r) { return r.map(cell).join(','); }).join('\n');
   }
 
+  // ---------- Zoskupenie bodov na mape ----------
+  // pts: [{ x, y, … }] v pixeloch obrazovky. Body bližšie ako r sa spoja do skupiny (mriežka r × r a jej susedia).
+  // Vráti [{ x, y, items: [pôvodné body] }]; poradie skupín podľa prvého bodu, výsledok nezávisí od posunu mapy o celé bunky.
+  function clusterPoints(pts, r) {
+    var out = [], grid = Object.create(null);
+    if (!Array.isArray(pts) || !(r > 0)) return out;
+    pts.forEach(function (p) {
+      if (!p || !isFinite(p.x) || !isFinite(p.y)) return;
+      var gx = Math.floor(p.x / r), gy = Math.floor(p.y / r), best = null, bd = r * r;
+      for (var i = -1; i <= 1; i++) for (var j = -1; j <= 1; j++) {
+        var cell = grid[(gx + i) + ':' + (gy + j)];
+        if (!cell) continue;
+        for (var k = 0; k < cell.length; k++) {
+          var c = cell[k], d = (c.x - p.x) * (c.x - p.x) + (c.y - p.y) * (c.y - p.y);
+          if (d < bd) { bd = d; best = c; }
+        }
+      }
+      if (best) { best.items.push(p); return; }      // stred skupiny ostáva na prvom bode (skupiny neputujú)
+      var c2 = { x: p.x, y: p.y, items: [p] }, key = gx + ':' + gy;
+      (grid[key] || (grid[key] = [])).push(c2);
+      out.push(c2);
+    });
+    return out;
+  }
+
+  // ---------- Záloha chránená heslom ----------
+  // AES-256-GCM, kľúč z hesla cez PBKDF2-SHA256 (Web Crypto). Súbor: { format: FORMAT + '-enc', v, it, salt, iv, data } (base64).
+  // Heslo sa nikde neukladá; appka si môže pamätať len odvodený kľúč a soľ (pre automatické zálohy).
+  var ENC_FORMAT = FORMAT + '-enc', ENC_ITER = 310000, ENC_MAX_ITER = 2000000;
+  function subtle() { var c = root.crypto || (typeof crypto !== 'undefined' ? crypto : null); return c && c.subtle ? c : null; }
+  function bytesToB64(u8) {
+    var out = '', CH = 24576;         // násobok 3, aby sa kúsky base64 dali spojiť
+    for (var i = 0; i < u8.length; i += CH) out += btoa(String.fromCharCode.apply(null, u8.subarray(i, i + CH)));
+    return out;
+  }
+  function b64ToBytes(b) {
+    var bin = atob(b), u8 = new Uint8Array(bin.length);
+    for (var i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
+    return u8;
+  }
+  // Odvodí kľúč z hesla. Vráti Promise<{ salt, key }> (oboje base64); soľ sa vytvorí, ak nie je zadaná.
+  function backupKey(pass, saltB64, iter) {
+    var c = subtle();
+    if (!c) return Promise.reject(new Error('no-crypto'));
+    var salt = saltB64 ? b64ToBytes(saltB64) : c.getRandomValues(new Uint8Array(16));
+    return c.subtle.importKey('raw', new TextEncoder().encode(String(pass)), 'PBKDF2', false, ['deriveBits']).then(function (k) {
+      return c.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt: salt, iterations: iter || ENC_ITER }, k, 256);
+    }).then(function (bits) { return { salt: bytesToB64(salt), key: bytesToB64(new Uint8Array(bits)) }; });
+  }
+  function aesKey(c, keyB64, use) { return c.subtle.importKey('raw', b64ToBytes(keyB64), 'AES-GCM', false, [use]); }
+  // kd = { salt, key } z backupKey(). Vráti Promise<string> so zašifrovaným súborom.
+  function encryptBackup(text, kd) {
+    var c = subtle();
+    if (!c) return Promise.reject(new Error('no-crypto'));
+    var iv = c.getRandomValues(new Uint8Array(12));
+    return aesKey(c, kd.key, 'encrypt').then(function (k) {
+      return c.subtle.encrypt({ name: 'AES-GCM', iv: iv }, k, new TextEncoder().encode(text));
+    }).then(function (buf) {
+      return JSON.stringify({ format: ENC_FORMAT, v: 1, it: ENC_ITER, salt: kd.salt, iv: bytesToB64(iv), data: bytesToB64(new Uint8Array(buf)) });
+    });
+  }
+  function isEncBackup(text) { return /^\s*\{/.test(text) && text.slice(0, 200).indexOf('"' + ENC_FORMAT + '"') >= 0; }
+  // Skontroluje obal zašifrovanej zálohy; vráti { it, salt, iv, data } alebo vyhodí 'bad-backup'.
+  function encHeader(text) {
+    var raw;
+    try { raw = JSON.parse(text); } catch (e) { throw new Error('bad-backup'); }
+    var ok = raw && typeof raw === 'object' && raw.format === ENC_FORMAT && raw.v === 1 &&
+      typeof raw.it === 'number' && raw.it >= 100000 && raw.it <= ENC_MAX_ITER && Math.floor(raw.it) === raw.it &&
+      typeof raw.salt === 'string' && raw.salt.length === 24 && B64_RE.test(raw.salt) &&
+      typeof raw.iv === 'string' && raw.iv.length === 16 && B64_RE.test(raw.iv) &&
+      typeof raw.data === 'string' && raw.data.length >= 24 && raw.data.length % 4 === 0 && B64_RE.test(raw.data);
+    if (!ok) throw new Error('bad-backup');
+    return { it: raw.it, salt: raw.salt, iv: raw.iv, data: raw.data };
+  }
+  // Rozšifruje zálohu heslom, alebo zapamätaným kľúčom kd = { salt, key }, ak má súbor rovnakú soľ.
+  // Zlé heslo alebo poškodený súbor → chyba 'bad-pass'.
+  function decryptBackup(text, pass, kd) {
+    var c = subtle(), h;
+    if (!c) return Promise.reject(new Error('no-crypto'));
+    try { h = encHeader(text); } catch (e) { return Promise.reject(e); }
+    var key = kd && kd.salt === h.salt && h.it === ENC_ITER ? Promise.resolve(kd) : pass == null ? Promise.reject(new Error('bad-pass')) : backupKey(pass, h.salt, h.it);
+    return key.then(function (kd2) { return aesKey(c, kd2.key, 'decrypt'); }).then(function (k) {
+      return c.subtle.decrypt({ name: 'AES-GCM', iv: b64ToBytes(h.iv) }, k, b64ToBytes(h.data));
+    }).then(function (buf) { return new TextDecoder().decode(buf); }, function (e) {
+      throw new Error(e && e.message === 'no-crypto' ? 'no-crypto' : 'bad-pass');
+    });
+  }
+
   // ---------- Záloha ----------
   function exportJSON(state, photos, tracks) {
     return JSON.stringify({ format: FORMAT, version: VERSION, exportedAt: new Date().toISOString(), state: normalizeState(state), tracks: cleanTracks(tracks), photos: photos || {} });
   }
-  var B64_RE = /^[A-Za-z0-9+/]+={0,2}$/;
   // Druh obrázka podľa prvých bajtov base64 (JPEG, PNG, WebP); iné súbory sa neprijmú.
   function b64Mime(b) {
     if (b.indexOf('/9j/') === 0) return 'image/jpeg';
@@ -1584,6 +1706,8 @@
     routeCells: routeCells, searchPlaces: searchPlaces, findStats: findStats, seasonDigest: seasonDigest, polyArea: polyArea, pathLen: pathLen,
     EMERGENCY_NUMBERS: EMERGENCY_NUMBERS, EMERGENCY_DEFAULT: EMERGENCY_DEFAULT, MOUNTAIN_RESCUE: MOUNTAIN_RESCUE, cleanEmergency: cleanEmergency,
     emergencyCountry: emergencyCountry, emergencyNumber: emergencyNumber, mountainRescue: mountainRescue, telHref: telHref, smsHref: smsHref, nearestPlace: nearestPlace,
+    cleanTags: cleanTags, allTags: allTags, hasTag: hasTag, MAX_TAGS: MAX_TAGS, TRACK_COLORS: TRACK_COLORS, clusterPoints: clusterPoints,
+    backupKey: backupKey, encryptBackup: encryptBackup, decryptBackup: decryptBackup, isEncBackup: isEncBackup, encHeader: encHeader,
     exportJSON: exportJSON, importJSON: importJSON, isBackup: isBackup, mergeState: mergeState, b64Mime: b64Mime, slug: slug
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;

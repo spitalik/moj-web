@@ -101,12 +101,42 @@
     var C = window.Capacitor;
     return NATIVE && C.Plugins ? C.Plugins[name] || null : null;
   }
-  function toast(msg) {
+  // Hláška dole. Pri otvorenom okne sa vloží doň (modálne okno je nad stránkou a stránka pod ním nereaguje).
+  // actText + onAct: hláška s tlačidlom (napr. Vrátiť), ostane dlhšie; onGone sa zavolá, keď zmizne bez stlačenia.
+  var toastGone = null;
+  function toast(msg, actText, onAct, onGone) {
     var el = $('toast');
-    el.textContent = msg; el.hidden = false;
     clearTimeout(toastTimer);
-    toastTimer = setTimeout(function () { el.hidden = true; }, 2800);
+    var prev = toastGone; toastGone = null;
+    if (prev) prev();
+    var host = document.body;
+    ['dlg', 'cdlg', 'gal', 'sos'].forEach(function (id) { var d = $(id); if (d && d.open) host = d; });
+    if (el.parentNode !== host) host.appendChild(el);
+    el.textContent = msg;
+    if (actText) {
+      var b = document.createElement('button');
+      b.type = 'button'; b.className = 'toast-act'; b.textContent = actText;
+      b.addEventListener('click', function () { clearTimeout(toastTimer); toastGone = null; el.hidden = true; onAct(); });
+      el.appendChild(b);
+      toastGone = onGone || null;
+    }
+    el.hidden = false;
+    toastTimer = setTimeout(function () { el.hidden = true; var g = toastGone; toastGone = null; if (g) g(); }, actText ? 7000 : 2800);
   }
+  // Neočakávaná chyba v kóde alebo v nespracovanom Promise: krátka hláška namiesto ticha (najviac raz za 5 s).
+  var lastCrash = 0;
+  function onCrash(e) {
+    try {
+      console.error(e && (e.error || e.reason || e.message) || e);
+      // chyba pri načítaní obrázka či iného súboru nie je chyba appky
+      if (e && e.type === 'error' && !e.error && !e.message) return;
+      if (Date.now() - lastCrash < 5000) return;
+      lastCrash = Date.now();
+      toast(t('errUnexpected'));
+    } catch (x) { /* hláška o chybe nesmie sama spadnúť */ }
+  }
+  window.addEventListener('error', onCrash);
+  window.addEventListener('unhandledrejection', onCrash);
   function showError(e) {
     console.error(e);
     var k = 'err_' + (e && e.message);
@@ -143,9 +173,11 @@
   // Ikony (SVG, farba podľa textu). Ikony kategórií sú v ICONS (logic.js).
   var ICON_PATHS = {
     plus: '<path d="M12 5v14M5 12h14"/>',
+    filter: '<path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/>',
     phone: '<path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1 1 .4 1.9.7 2.8a2 2 0 0 1-.5 2.1L8 9.9a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.8.7a2 2 0 0 1 1.7 2z"/>',
     sms: '<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>',
     check: '<path d="M5 12l5 5 9-10"/>',
+    tag: '<path d="M3 12V4h8l10 10-8 8L3 12z"/><circle cx="7.5" cy="7.5" r="1.2"/>',
     close: '<path d="M6 6l12 12M18 6L6 18"/>',
     camera: '<path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/>',
     image: '<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="M21 17l-5-5-9 8"/>',
@@ -217,9 +249,54 @@
       return (urlCache[id] = URL.createObjectURL(r.blob));
     });
   }
-  function dropUrl(id) { if (urlCache[id]) { URL.revokeObjectURL(urlCache[id]); delete urlCache[id]; } }
-  // Doplní obrázky do <img data-pid> v danom kontajneri.
+  function dropUrl(id) {
+    if (urlCache[id]) { URL.revokeObjectURL(urlCache[id]); delete urlCache[id]; }
+    if (thumbCache[id]) { URL.revokeObjectURL(thumbCache[id]); delete thumbCache[id]; }
+  }
+  // Malý náhľad fotky do zoznamu (strana najviac THUMB px). Uloží sa pri fotke ako `thumb`;
+  // fotkám bez neho (staršie, zo zálohy, po úprave) sa dorobí pri prvom zobrazení, po jednej.
+  var THUMB = 168, thumbCache = {}, thumbChain = Promise.resolve();
+  function makeThumb(blob) {
+    return new Promise(function (resolve, reject) {
+      var url = URL.createObjectURL(blob), img = new Image();
+      img.onload = function () {
+        try {
+          var k = Math.min(1, THUMB / Math.max(img.naturalWidth, img.naturalHeight, 1));
+          var c = document.createElement('canvas');
+          c.width = Math.max(1, Math.round(img.naturalWidth * k)); c.height = Math.max(1, Math.round(img.naturalHeight * k));
+          c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+          URL.revokeObjectURL(url);
+          c.toBlob(function (b) { if (b) resolve(b); else reject(new Error('photo')); }, 'image/jpeg', 0.78);
+        } catch (e) { URL.revokeObjectURL(url); reject(e); }
+      };
+      img.onerror = function () { URL.revokeObjectURL(url); reject(new Error('photo')); };
+      img.src = url;
+    });
+  }
+  function thumbUrl(id) {
+    if (thumbCache[id]) return Promise.resolve(thumbCache[id]);
+    return UTStore.getPhoto(id).then(function (r) {
+      if (!r || !(r.blob instanceof Blob)) return '';
+      if (r.thumb instanceof Blob) return thumbCache[id] || (thumbCache[id] = URL.createObjectURL(r.thumb));
+      var job = thumbChain.then(function () {
+        if (thumbCache[id]) return thumbCache[id];
+        return makeThumb(r.blob).then(function (tb) {
+          // fotka sa medzitým mohla zmeniť alebo zmazať: náhľad sa zapíše len k tej istej
+          return UTStore.getPhoto(id).then(function (cur) {
+            if (cur && cur.blob instanceof Blob && cur.blob.size === r.blob.size) { cur.thumb = tb; return UTStore.putPhoto(cur); }
+          }).then(function () { return thumbCache[id] || (thumbCache[id] = URL.createObjectURL(tb)); });
+        });
+      });
+      thumbChain = job.catch(function () {});
+      // keď sa náhľad nepodarí, ukáže sa celá fotka
+      return job.catch(function () { return photoUrl(id); });
+    });
+  }
+  // Doplní obrázky do <img data-pid> (celá fotka) a <img data-tid> (náhľad) v danom kontajneri.
   function hydrate(root) {
+    root.querySelectorAll('img[data-tid]').forEach(function (img) {
+      thumbUrl(img.dataset.tid).then(function (u) { if (u) img.src = u; else img.remove(); }).catch(function () {});
+    });
     root.querySelectorAll('img[data-pid]').forEach(function (img) {
       photoUrl(img.dataset.pid).then(function (u) { if (u) img.src = u; else img.remove(); }).catch(function () {});
     });
@@ -292,9 +369,27 @@
   }
   // Udalosť close prichádza oneskorene: ak sa medzitým otvoril ďalší obsah (napr. detail po uložení), nič sa nemaže.
   dlg.addEventListener('close', function () { if (dlg.open) return; stopDialogWork(); dlgBody.innerHTML = ''; dlg.dataset.kind = ''; });
+  [$('dlg-grab'), $('dlg-title')].forEach(function (el) {
+    var y0 = null, dy = 0;
+    function end() {
+      if (y0 == null) return;
+      y0 = null;
+      dlg.style.transition = 'transform .18s ease-out'; dlg.style.transform = '';
+      if (dy > 80) requestClose();
+      dy = 0;
+    }
+    el.addEventListener('pointerdown', function (e) {
+      if (!window.matchMedia || !window.matchMedia('(max-width: 640px)').matches) return;
+      y0 = e.clientY; dy = 0; dlg.style.transition = 'none';
+      try { el.setPointerCapture(e.pointerId); } catch (er) { /* bez zachytenia */ }
+    });
+    el.addEventListener('pointermove', function (e) { if (y0 == null) return; dy = Math.max(0, e.clientY - y0); dlg.style.transform = dy ? 'translateY(' + dy + 'px)' : ''; });
+    el.addEventListener('pointerup', end);
+    el.addEventListener('pointercancel', end);
+  });
   // Odtlačok hodnôt formulára v okne (bez súborov a tlačidiel).
   // Voľba ikony a farby kategórie sú tlačidlá s aria-pressed; prepínač Zobraziť na mape v detaile trasy sa ukladá hneď.
-  var SIG_PRESSED = '[data-cicon][aria-pressed], [data-ccolor][aria-pressed]';
+  var SIG_PRESSED = '[data-cicon][aria-pressed], [data-ccolor][aria-pressed], [data-tcolor][aria-pressed]';
   function formSig() {
     return Array.prototype.map.call(dlgBody.querySelectorAll('input, select, textarea, ' + SIG_PRESSED), function (el) {
       if (el.type === 'file' || el.type === 'button' && !el.hasAttribute('aria-pressed') || el.type === 'submit' || el.hasAttribute('data-track-vis')) return '';
@@ -320,10 +415,10 @@
       else if (a === 'alt') closeDialog();
     });
   }
-  // zmena urobená používateľom (nie kódom) – len vtedy má zmysel otázka
-  dlgBody.addEventListener('input', function (e) { if (e.isTrusted) dlgTouched = true; });
-  dlgBody.addEventListener('change', function (e) { if (e.isTrusted) dlgTouched = true; });
-  dlgBody.addEventListener('click', function (e) { if (e.isTrusted && e.target.closest(SIG_PRESSED)) dlgTouched = true; });
+  // zmena urobená používateľom: appka sama udalosti input/change neposiela (hodnoty nastavené kódom ich nevyvolajú)
+  dlgBody.addEventListener('input', function (e) { dlgTouched = true; });
+  dlgBody.addEventListener('change', function (e) { dlgTouched = true; });
+  dlgBody.addEventListener('click', function (e) { if (e.target.closest(SIG_PRESSED)) dlgTouched = true; });
   dlg.addEventListener('cancel', function (e) { if (dlgGuard) { e.preventDefault(); requestClose(); } });
   $('dlg-x').addEventListener('click', requestClose);
   $('dlg-cancel').addEventListener('click', requestClose);
@@ -332,7 +427,7 @@
     if (!dlgSubmit) return;
     var r = dlgSubmit();
     Promise.resolve(r).then(function (err) {
-      if (err) { dlgErr.textContent = err; dlgErr.hidden = false; }
+      if (err) { dlgErr.textContent = err; dlgErr.hidden = false; } else buzz();
     }).catch(showError);
   });
   // Potvrdenie vo vlastnom okne. Vráti Promise<boolean>.
@@ -375,21 +470,98 @@
   // ---------- Vykreslenie ----------
   // Tlačidlo + vpravo dole je len na kartách Nálezy (nový nález) a Trasy (plán trasy), nie na Mape a v Kategóriách.
   function fabOn() { return view === 'list' || view === 'tracks'; }
+  var enterTimer = 0;
+  var TAB_TITLE = { list: 'tabList', map: 'tabMap', tracks: 'tabTracks', cats: 'tabCats' };
+  // krátke zavibrovanie ako odozva na uloženie a označenie
+  function buzz(ms) { try { if (navigator.vibrate) navigator.vibrate(ms || 12); } catch (e) { /* bez vibrácie */ } }
   function setView(v) {
     if (view === 'map' && v !== 'map') stopMapGps();
+    if (v !== 'map') mover = null;
+    sel = null;
     view = v;
     $('btn-add').hidden = !fabOn();
     // na záložke Trasy tlačidlo + naplánuje trasu, inde pridá nález
     var lbl = t(v === 'tracks' ? 'planNew' : 'addFind');
     $('btn-add').setAttribute('aria-label', lbl); $('btn-add').title = lbl;
     main.dataset.tab = v;
-    main.className = v === 'map' ? 'map-view' : '';
-    document.querySelectorAll('#tabs button').forEach(function (b) {
+    main.className = (v === 'map' ? 'map-view ' : '') + 'enter';
+    document.body.classList.toggle('on-map', v === 'map');
+    clearTimeout(enterTimer); enterTimer = setTimeout(function () { main.classList.remove('enter'); }, 260);
+    document.querySelectorAll('#tabs button[data-tab]').forEach(function (b) {
       if (b.dataset.tab === v) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
     });
     render();
   }
+  // ---------- Hromadný výber v zozname nálezov a trás ----------
+  // sel = { kind: 'finds' | 'tracks', ids: { id: 1 } }; ťuknutie na riadok ho označí namiesto otvorenia.
+  var sel = null;
+  function selStart(kind, id) { sel = { kind: kind, ids: {} }; if (id) sel.ids[id] = 1; render(); }
+  function selEnd() { if (sel) { sel = null; render(); } }
+  function selIds() {
+    if (!sel) return [];
+    var have = sel.kind === 'finds' ? state.finds : tracks;
+    return have.filter(function (x) { return sel.ids[x.id]; }).map(function (x) { return x.id; });
+  }
+  function selToggle(id) { if (sel.ids[id]) delete sel.ids[id]; else sel.ids[id] = 1; buzz(); render(); }
+  function selBarHtml(kind) {
+    if (!sel || sel.kind !== kind) return '';
+    var n = selIds().length, dis = n ? '' : ' disabled';
+    return '<div class="sel-bar" id="sel-bar"><b>' + esc(t('selCount', { n: n })) + '</b><div class="sel-acts">' +
+      '<button type="button" class="btn small" data-act="sel-all">' + esc(t('selAll')) + '</button>' +
+      (kind === 'finds' ? '<button type="button" class="btn small" data-act="sel-cat"' + dis + '>' + icon('tag') + ' ' + esc(t('fCategory')) + '</button>' : '') +
+      '<button type="button" class="btn small" data-act="sel-gpx"' + dis + '>' + icon('download') + ' GPX</button>' +
+      '<button type="button" class="btn small danger" data-act="sel-del"' + dis + '>' + icon('trash') + ' ' + esc(t('delete')) + '</button>' +
+      '<button type="button" class="btn small primary" data-act="sel-done">' + icon('check') + ' ' + esc(t('done')) + '</button></div></div>';
+  }
+  function selAll() {
+    var list = sel.kind === 'finds' ? visibleFinds() : tracks, all = list.length && list.every(function (x) { return sel.ids[x.id]; });
+    sel.ids = {};
+    if (!all) list.forEach(function (x) { sel.ids[x.id] = 1; });
+    render();
+  }
+  function selDelete() {
+    var ids = selIds(), kind = sel.kind;
+    if (!ids.length) return;
+    confirmBox(t(kind === 'finds' ? 'selConfirmFinds' : 'selConfirmTracks', { n: ids.length })).then(function (ok) {
+      if (!ok) return;
+      sel = null;
+      if (kind === 'finds') removeFinds(state.finds.filter(function (f) { return ids.indexOf(f.id) >= 0; }));
+      else return removeTracks(tracks.filter(function (x) { return ids.indexOf(x.id) >= 0; }));
+    }).catch(showError);
+  }
+  function selGpx() {
+    var ids = selIds();
+    if (!ids.length) return;
+    var fs = sel.kind === 'finds' ? state.finds.filter(function (f) { return ids.indexOf(f.id) >= 0 && hasPos(f); }) : [];
+    var trs = sel.kind === 'tracks' ? tracks.filter(function (x) { return ids.indexOf(x.id) >= 0; }) : [];
+    if (!fs.length && !trs.length) { toast(t('gpxNone')); return; }
+    saveFile('spitalik-tracker-' + today() + '-' + (fs.length || trs.length) + '.gpx', 'application/gpx+xml', UT.toGPX(fs, catName, t('appName'), trs)).catch(showError);
+  }
+  function selCat() {
+    var ids = selIds();
+    if (!ids.length) return;
+    openDialog(t('selCatTitle', { n: ids.length }), '<label>' + esc(t('fCategory')) + '<select name="scat">' + state.cats.map(function (c) {
+      return '<option value="' + esc(c.id) + '">' + esc(catName(c)) + '</option>';
+    }).join('') + '</select></label>', { kind: 'selcat', guard: false, onSubmit: function () {
+      var cat = dlgForm.elements.scat.value, now = Date.now();
+      if (!findCatOk(cat)) return t('errGeneric');
+      state.finds.forEach(function (f) { if (ids.indexOf(f.id) >= 0) { f.cat = cat; f.updated = now; } });
+      sel = null; save(); closeDialog(); render(); toast(t('saved'));
+      return null;
+    } });
+  }
+  // ---------- Úvod pri prvom spustení ----------
+  var INTRO = [['pin', 'intro1Title', 'intro1Text'], ['map', 'intro2Title', 'intro2Text'], ['route', 'intro3Title', 'intro3Text'], ['phone', 'intro4Title', 'intro4Text']];
+  function openIntro(i) {
+    i = Math.max(0, Math.min(INTRO.length - 1, i || 0));
+    setPref('intro', 1);
+    var st = INTRO[i], last = i === INTRO.length - 1;
+    openDialog(t('introTitle'), '<div class="intro"><div class="big">' + icon(st[0]) + '</div><h2>' + esc(t(st[1])) + '</h2><p>' + esc(t(st[2])) + '</p>' +
+      '<div class="intro-dots" aria-hidden="true">' + INTRO.map(function (x, k) { return '<i' + (k === i ? ' class="on"' : '') + '></i>'; }).join('') + '</div>' +
+      '<button type="button" class="btn primary block" data-act="intro-next" data-id="' + (last ? -1 : i + 1) + '">' + esc(last ? t('introStart') : t('introNext')) + '</button></div>', { kind: 'intro' });
+  }
   function render() {
+    $('top-title').textContent = t(TAB_TITLE[view] || 'tabList');
     if (view === 'map') renderMap();
     else if (view === 'cats') renderCats();
     else if (view === 'tracks') renderTracks();
@@ -412,13 +584,25 @@
     });
     return '<div class="chips">' + h + '</div>';
   }
+  // Filter podľa vlastných štítkov (len v zozname, keď nejaké štítky existujú).
+  function tagChipsHtml() {
+    var tags = UT.allTags(state.finds);
+    if (filt.tag && !tags.some(function (x) { return UT.fold(x.tag) === UT.fold(filt.tag); })) filt.tag = '';
+    if (!tags.length) return '';
+    return '<div class="chips tag-chips">' + tags.slice(0, 40).map(function (x) {
+      var on = filt.tag && UT.fold(filt.tag) === UT.fold(x.tag);
+      return '<button type="button" class="chip' + (on ? ' on' : '') + '" data-ftag="' + esc(x.tag) + '">#' + esc(x.tag) + ' <span class="cnt">' + x.n + '</span></button>';
+    }).join('') + '</div>';
+  }
   function onChipClick(e) {
     var fc = e.target.closest('[data-fcat]'), ff = e.target.closest('[data-ffav]'), fr = e.target.closest('[data-frate]');
+    var ft = e.target.closest('[data-ftag]');
+    if (ft) { filt.tag = filt.tag && UT.fold(filt.tag) === UT.fold(ft.dataset.ftag) ? '' : ft.dataset.ftag; render(); return true; }
     if (ff) { filt.fav = !filt.fav; render(); return true; }
     if (fr) { filt.minRate = filt.minRate >= 5 ? 0 : filt.minRate ? filt.minRate + 1 : 3; render(); return true; }
     if (!fc) return false;
     var id = fc.dataset.fcat;
-    if (!id) { filt.cats = null; filt.fav = false; filt.minRate = 0; filt.year = 0; filt.month = 0; }
+    if (!id) { filt.cats = null; filt.fav = false; filt.minRate = 0; filt.year = 0; filt.month = 0; filt.tag = ''; }
     else {
       var list = filt.cats ? filt.cats.slice() : [];
       var i = list.indexOf(id);
@@ -429,9 +613,9 @@
     return true;
   }
   function visibleFinds() {
-    return UT.filterFinds(state.finds, { q: filt.q, cats: filt.cats, fav: filt.fav, minRate: filt.minRate, year: filt.year, month: filt.month, sort: filt.sort, here: here }, catName);
+    return UT.filterFinds(state.finds, { q: filt.q, cats: filt.cats, fav: filt.fav, minRate: filt.minRate, tag: filt.tag, year: filt.year, month: filt.month, sort: filt.sort, here: here }, catName);
   }
-  function anyFilter() { return !!(filt.cats || filt.fav || filt.minRate || filt.q || filt.year || filt.month); }
+  function anyFilter() { return !!(filt.cats || filt.fav || filt.minRate || filt.q || filt.year || filt.month || filt.tag); }
   function monthName(m) { return new Date(2000, m - 1, 15).toLocaleDateString(htmlLang(), { month: 'long' }); }
   // Výber roka a mesiaca (sezóna): roky podľa nálezov a návštev.
   function periodFilterHtml() {
@@ -484,32 +668,54 @@
     var dist = '';
     if (here && hasPos(f)) {
       var dd = UT.distance(here, f), br = UT.bearing(here, f);
-      dist = '<div class="d">' + esc(fmtDist(dd)) + '<br><svg class="arrow ico" viewBox="0 0 24 24" style="transform:rotate(' + Math.round(br) + 'deg)" aria-hidden="true">' + ICON_PATHS.arrow + '</svg> ' + esc(t('dir' + UT.compassIndex(br))) + '</div>';
+      dist = '<div class="d"><b>' + esc(fmtDist(dd)) + '</b><svg class="arrow ico" viewBox="0 0 24 24" style="transform:rotate(' + Math.round(br) + 'deg)" aria-hidden="true">' + ICON_PATHS.arrow + '</svg> ' + esc(t('dir' + UT.compassIndex(br))) + '</div>';
     } else if (!hasPos(f)) dist = '<div class="d">' + esc(t('noPosShort')) + '</div>';
     // dátum a čas nálezu (novšia návšteva čas nemá, preto len dátum)
     var lastVisit = f.visits.length && f.visits[0].date > f.date;
     var when = lastVisit ? fmtDate(f.visits[0].date) : fmtDate(f.date) + (f.time && f.date ? ' ' + fmtTime(f.time) : '');
     var sub = [f.gone ? t('goneTag') : '', catName(c), when, f.qty, f.visits.length ? t('visitsShort', { n: f.visits.length }) : ''].filter(Boolean).join(' · ');
-    return '<button type="button" class="find' + (f.gone ? ' gone' : '') + '" data-open="' + esc(f.id) + '" style="--cc:' + esc(c.color) + '">' +
-      '<span class="thumb">' + (f.photos.length ? '<img alt="" data-pid="' + esc(f.photos[0]) + '">' : icon(c.icon)) + '</span>' +
+    return '<button type="button" class="find' + (f.gone ? ' gone' : '') + (sel && sel.kind === 'finds' ? ' pick' + (sel.ids[f.id] ? ' picked' : '') : '') + '"' + (sel && sel.kind === 'finds' ? ' aria-pressed="' + !!sel.ids[f.id] + '"' : '') + ' data-open="' + esc(f.id) + '" style="--cc:' + esc(c.color) + '">' +
+      '<span class="thumb">' + (f.photos.length ? '<img alt="" loading="lazy" data-tid="' + esc(f.photos[0]) + '">' : icon(c.icon)) + '</span>' +
       '<span class="info"><span class="t">' + (f.fav ? '<span class="fav-mark">♥</span> ' : '') + esc(f.title || catName(c)) + '</span>' +
-      '<span class="s">' + esc(sub) + '</span>' + (f.rating ? '<span class="stars">' + stars(f.rating) + '</span>' : '') + '</span>' + dist + '</button>';
+      '<span class="s"><i class="cdot"></i>' + esc(sub) + '</span>' + (f.rating ? '<span class="stars">' + stars(f.rating) + '</span>' : '') + '</span>' + dist + '</button>';
   }
 
+  // Kresba do prázdneho stavu (len čiary vo farbách profilu).
+  function emptyArt(kind) {
+    return '<svg class="art" viewBox="0 0 160 110" aria-hidden="true">' + (kind === 'tracks'
+      ? '<path class="dash" d="M26 92c34 0 22-36 52-36s26-28 52-28"/><circle cx="26" cy="92" r="5"/><path class="hl" d="M130 30V8l18 7-18 7"/><path d="M8 102h144"/>'
+      : '<path d="M6 98h148M14 98l36-52 20 28M60 98l36-58 46 58M30 98V86"/><path d="M30 86l-7 0 7-13 7 13z"/><path class="hl" d="M96 34s-10-9-10-17a10 10 0 0 1 20 0c0 8-10 17-10 17z"/><circle cx="96" cy="17" r="3"/>') + '</svg>';
+  }
+  // Rok, mesiac, hodnotenie a triedenie sú v jednom okne; platia hneď po zmene.
+  function filterOn() { return !!(filt.year || filt.month || filt.minRate || filt.sort !== 'date'); }
+  function openFilter() {
+    var sorts = [['date', 'sortDate'], ['dist', 'sortDist'], ['name', 'sortName'], ['rating', 'sortRating']];
+    var rates = [[0, t('filterAll')], [3, '★ ' + t('rateMin', { n: 3 })], [4, '★ ' + t('rateMin', { n: 4 })], [5, '★ 5']];
+    openDialog(t('filterTitle'), '<label>' + esc(t('sortLabel')) + '<select id="sort">' + sorts.map(function (x) {
+      return '<option value="' + x[0] + '"' + (filt.sort === x[0] ? ' selected' : '') + '>' + esc(t(x[1])) + '</option>';
+    }).join('') + '</select></label>' + periodFilterHtml() +
+      '<label>' + esc(t('filterRate')) + '<select id="f-rate">' + rates.map(function (x) {
+        return '<option value="' + x[0] + '"' + (filt.minRate === x[0] ? ' selected' : '') + '>' + esc(x[1]) + '</option>';
+      }).join('') + '</select></label>' +
+      '<button type="button" class="btn block" data-act="filter-reset">' + esc(t('filterReset')) + '</button>', { kind: 'filter' });
+  }
+  function filterReset() {
+    filt.cats = null; filt.fav = false; filt.minRate = 0; filt.year = 0; filt.month = 0; filt.tag = ''; filt.sort = 'date';
+    closeDialog(); render();
+  }
   function renderList() {
     if (!state.finds.length) {
-      main.innerHTML = '<div class="card empty"><div class="big">' + icon('pin') + '</div><h2>' + esc(t('emptyTitle')) + '</h2><p class="muted" style="margin:8px 0 14px">' + esc(t('emptyText')) + '</p>' +
+      main.innerHTML = '<div class="empty">' + emptyArt('finds') + '<h2>' + esc(t('emptyTitle')) + '</h2><p class="muted" style="margin:8px 0 14px">' + esc(t('emptyText')) + '</p>' +
         '<button type="button" class="btn primary" data-act="add">' + icon('plus') + ' ' + esc(t('addFind')) + '</button></div>';
       return;
     }
     var list = visibleFinds();
-    var sorts = [['date', 'sortDate'], ['dist', 'sortDist'], ['name', 'sortName'], ['rating', 'sortRating']];
-    main.innerHTML = backupCardHtml() + seasonCardHtml() +
+    main.innerHTML = selBarHtml('finds') + backupCardHtml() + seasonCardHtml() +
       '<div class="toolbar"><input type="search" id="q" placeholder="' + esc(t('searchPh')) + '" aria-label="' + esc(t('searchPh')) + '" value="' + esc(filt.q) + '" autocomplete="off">' +
-      '<select id="sort" aria-label="' + esc(t('sortLabel')) + '" style="width:auto">' + sorts.map(function (s) {
-        return '<option value="' + s[0] + '"' + (filt.sort === s[0] ? ' selected' : '') + '>' + esc(t(s[1])) + '</option>';
-      }).join('') + '</select></div>' + catChips(true) + periodFilterHtml() +
+      '<button type="button" class="btn icon filt-btn' + (filterOn() ? ' on' : '') + '" data-act="filter" aria-label="' + esc(t('filterTitle')) + '" title="' + esc(t('filterTitle')) + '">' + icon('filter') + '</button></div>' +
+      '<div class="chips-row">' + catChips(true) + tagChipsHtml() + '</div>' +
       '<div class="count-line muted"><span>' + esc(t('countFinds', { n: list.length, total: state.finds.length })) + '</span>' +
+      (sel ? '' : '<button type="button" class="btn small" data-act="sel-finds">' + icon('check') + ' ' + esc(t('selStart')) + '</button>') +
       '<button type="button" class="btn small" data-act="stats">' + icon('chart') + ' ' + esc(t('statsTitle')) + '</button>' +
       (geoOk ? '<button type="button" class="btn small" data-act="locate-list">' + icon('locate') + ' ' + esc(here ? t('refreshPos') : t('showDistances')) + '</button>' : '') + '</div>' +
       '<div class="stack" id="finds">' + (list.length ? list.map(findRow).join('') : '<p class="muted empty">' + esc(t('noMatch')) + '</p>') + '</div>';
@@ -526,6 +732,7 @@
     if (f.qty) rows.push([t('fQty'), f.qty]);
     if (f.rating) rows.push([t('fRating'), '<span class="stars">' + stars(f.rating) + '</span>', true]);
     if (f.gone) rows.push([t('fGoneRow'), t('goneTag')]);
+    if (f.tags && f.tags.length) rows.push([t('fTags'), f.tags.map(function (g) { return '#' + g; }).join('  ')]);
     if (hasPos(f)) {
       rows.push([t('fCoords'), '<span class="coords">' + esc(coordsText(f)) + '</span>', true]);
       if (f.acc != null) rows.push([t('fAccuracy'), '± ' + fmtDist(f.acc)]);
@@ -549,6 +756,7 @@
       visitsHtml(f) +
       '<div class="btn-row"><button type="button" class="btn" data-act="share-find" data-id="' + esc(f.id) + '">' + icon('share') + ' ' + esc(t('shareFind')) + '</button>' +
       (hasPos(f) ? '<button type="button" class="btn" data-act="base-here" data-id="' + esc(f.id) + '">' + icon('download') + ' ' + esc(t('baseHere')) + '</button>' : '') + '</div>' +
+      '<button type="button" class="btn" data-act="move-find" data-id="' + esc(f.id) + '">' + icon('pin') + ' ' + esc(t('moveFind')) + '</button>' +
       '<div class="btn-row"><button type="button" class="btn" data-act="edit" data-id="' + esc(f.id) + '">' + icon('edit') + ' ' + esc(t('edit')) + '</button>' +
       '<button type="button" class="btn danger" data-act="delete" data-id="' + esc(f.id) + '">' + icon('trash') + ' ' + esc(t('delete')) + '</button></div>';
     openDialog(t('findDetail'), html, { kind: 'detail' });
@@ -596,6 +804,13 @@
       f.visits = f.visits.filter(function (x) { return x.id !== vid; });
       f.updated = Date.now();
       save(); render(); openFind(fid);
+      toast(t('deleted'), t('undo'), function () {
+        var g = findById(fid);
+        if (!g) return;
+        g.visits = UT.cleanVisits(g.visits.concat([v])); g.updated = Date.now();
+        save(); render();
+        if (dlg.open && dlg.dataset.kind === 'detail' && dlg.dataset.find === fid) openFind(fid);
+      });
     });
   }
 
@@ -659,13 +874,31 @@
     if (!f) return;
     confirmBox(t('confirmDeleteFind', { name: f.title || catName(f.cat) })).then(function (ok) {
       if (!ok) return;
-      state.finds = state.finds.filter(function (x) { return x.id !== id; });
-      f.photos.forEach(function (p) { dropUrl(p); UTStore.deletePhoto(p).catch(function () {}); });
-      save();
       closeDialog();
-      render();
-      toast(t('deleted'));
+      removeFinds([f]);
     });
+  }
+  // Zmaže nálezy s možnosťou vrátenia: fotky sa z úložiska zmažú až keď hláška s Vrátiť zmizne.
+  // (Ak sa appka medzitým zavrie, osirotené fotky uprace boot.)
+  function removeFinds(list) {
+    var ids = list.map(function (f) { return f.id; });
+    state.finds = state.finds.filter(function (x) { return ids.indexOf(x.id) < 0; });
+    if (mapSel && ids.indexOf(mapSel) >= 0) mapSel = null;
+    save(); render();
+    toast(list.length > 1 ? t('deletedN', { n: list.length }) : t('deleted'), t('undo'), function () {
+      list.forEach(function (f) { if (!findById(f.id)) state.finds.push(f); });
+      save(); render();
+    }, function () {
+      list.forEach(function (f) { f.photos.forEach(function (p) { dropUrl(p); UTStore.deletePhoto(p).catch(function () {}); }); });
+    });
+  }
+  // Fotky, na ktoré neodkazuje žiadny nález (zmazanie prerušené zavretím appky), sa odstránia pri štarte.
+  function sweepPhotos() {
+    var used = {};
+    UT.photoIds(state).forEach(function (id) { used[id] = 1; });
+    return UTStore.photoKeys().then(function (keys) {
+      return Promise.all(keys.filter(function (k) { return !used[k]; }).map(function (k) { return UTStore.deletePhoto(k); }));
+    }).catch(function () {});
   }
 
   // Prehliadač fotky s priblížením (dva prsty, dvojité ťuknutie, koliesko).
@@ -860,8 +1093,9 @@
     var now = new Date();
     draft = f ? JSON.parse(JSON.stringify(f)) : {
       id: null, cat: (preset && preset.cat) || getPref('lastCat') || state.cats[0].id, title: '', date: UT.isoDate(now), time: UT.hhmm(now),
-      lat: null, lon: null, acc: null, alt: null, qty: '', rating: 0, note: '', fav: false, gone: false, photos: []
+      lat: null, lon: null, acc: null, alt: null, qty: '', rating: 0, note: '', fav: false, gone: false, tags: [], photos: []
     };
+    draft.tags = UT.cleanTags(draft.tags);
     if (!findCatOk(draft.cat)) draft.cat = state.cats[0].id;
     draft.photos = (f ? f.photos : []).map(function (p) { return { id: p, src: '', dirty: false }; });
     draft.origPhotos = f ? f.photos.slice() : [];
@@ -908,13 +1142,32 @@
       }).join('') + '</div></fieldset>' +
       '<label class="check-row"><input type="checkbox" name="fav"' + (d.fav ? ' checked' : '') + '> ' + esc(t('fFav')) + '</label>' +
       '<label class="check-row"><input type="checkbox" name="gone"' + (d.gone ? ' checked' : '') + '> ' + esc(t('fGone')) + '</label>' +
+      '<label>' + esc(t('fTags')) + '<input name="tags" maxlength="240" value="' + esc(d.tags.join(', ')) + '" placeholder="' + esc(t('fTagsPh')) + '" autocomplete="off" autocapitalize="none"></label>' +
+      tagSuggestHtml() +
       '<label>' + esc(t('fNote')) + '<textarea name="note" maxlength="4000" placeholder="' + esc(t('fNotePh')) + '">' + esc(d.note) + '</textarea></label>';
     var isNew = !d.id;
     photoIdx = -1; photoFresh = false;
     // Návrat z úpravy fotky nezastaví prebiehajúce meranie polohy.
     openDialog(isNew ? t('newFind') : t('editFind'), html, { kind: 'editor', guard: editorDirty, onSubmit: submitEditor, onClose: function () { stopGps(); }, keepWork: dlg.open && dlg.dataset.kind === 'editor' });
     dlgBody.querySelector('#f-coords').addEventListener('change', onCoordsInput);
-    dlgBody.querySelector('#f-coords').addEventListener('input', function (e) { if (e.isTrusted) coordsTyped = true; });
+    dlgBody.querySelector('#f-coords').addEventListener('input', function () { coordsTyped = true; });
+  }
+  // Už použité štítky ako rýchla voľba pod poľom Štítky (ťuknutie štítok pridá alebo odoberie).
+  function tagSuggestHtml() {
+    var tags = UT.allTags(state.finds).slice(0, 16);
+    if (!tags.length) return '';
+    return '<div class="chips tag-pick" id="tag-pick">' + tags.map(function (x) {
+      return '<button type="button" class="chip' + (UT.hasTag(draft, x.tag) ? ' on' : '') + '" data-add-tag="' + esc(x.tag) + '">#' + esc(x.tag) + '</button>';
+    }).join('') + '</div>';
+  }
+  function toggleTag(tag) {
+    var inp = dlgForm.elements.tags;
+    if (!inp) return;
+    var cur = UT.cleanTags(inp.value), k = UT.fold(tag);
+    var next = cur.some(function (g) { return UT.fold(g) === k; }) ? cur.filter(function (g) { return UT.fold(g) !== k; }) : cur.concat([tag]);
+    draft.tags = UT.cleanTags(next);
+    inp.value = draft.tags.join(', ');
+    dlgBody.querySelectorAll('[data-add-tag]').forEach(function (b) { b.classList.toggle('on', UT.hasTag(draft, b.dataset.addTag)); });
   }
   function photoStripHtml() {
     var d = draft;
@@ -931,7 +1184,7 @@
   function editorSig() {
     var d = draft;
     if (!d) return '';
-    return JSON.stringify([d.cat, d.title, d.date, d.time, d.qty, d.rating, d.note, !!d.fav, !!d.gone,
+    return JSON.stringify([d.cat, d.title, d.date, d.time, d.qty, d.rating, d.note, !!d.fav, !!d.gone, d.tags,
       d.id ? [d.lat, d.lon] : 0, d.photos.map(function (p) { return p.id + (p.dirty ? '*' : ''); })]);
   }
   function editorDirty() {
@@ -950,6 +1203,7 @@
     draft.note = el.note.value;
     draft.fav = el.fav.checked;
     draft.gone = el.gone.checked;
+    draft.tags = UT.cleanTags(el.tags.value);
   }
   function gpsLine() {
     var d = draft;
@@ -1042,7 +1296,7 @@
       var old = findById(id);
       var rec = UT.cleanFind({
         id: id, cat: d.cat, title: d.title, date: d.date, time: d.time, lat: d.lat, lon: d.lon, acc: d.acc, alt: d.alt,
-        qty: d.qty, rating: d.rating, note: d.note, fav: d.fav, gone: d.gone, photos: keep, visits: old ? old.visits : [], created: old ? old.created : now, updated: now
+        qty: d.qty, rating: d.rating, note: d.note, fav: d.fav, gone: d.gone, tags: d.tags, photos: keep, visits: old ? old.visits : [], created: old ? old.created : now, updated: now
       }, state.cats.map(function (c) { return c.id; }));
       if (old) state.finds[state.finds.indexOf(old)] = rec; else state.finds.push(rec);
       setPref('lastCat', d.cat);
@@ -1328,24 +1582,25 @@
   var mapV = null;           // { cx, cy, world }
   var mapSel = null;         // id vybraného nálezu
   var mapGps = null;         // id sledovania polohy na mape
-  var mapCanvas = null, mapPts = [];
+  var mapCanvas = null, mapPts = [], mapClusters = [];
+  var mover = null;            // presun nálezu na mape: { id, pos: { lat, lon } | null }
+  var CLUSTER_R = 34;          // nálezy bližšie ako toľko px sa na mape spoja do krúžku s počtom
   var mapNav = null;         // navigácia na mape { f: cieľ, follow: mapa sleduje mňa a cieľ }
   var MIN_WORLD = 256, MAX_WORLD = 256 * Math.pow(2, 22);
 
   function renderMap() {
     main.innerHTML = '<div class="map-wrap" id="map-wrap"><canvas id="map-c"></canvas>' +
-      '<div class="map-top">' + catChips(false) + '</div>' +
+      '<div class="map-top"><button type="button" class="map-search" data-map="search">' + icon('search') + ' ' + esc(t('searchTitle')) + '</button>' + catChips(false) + '</div>' +
       '<div class="map-ctrl">' +
       '<button type="button" class="btn" data-map="in" aria-label="' + esc(t('zoomIn')) + '">+</button>' +
       '<button type="button" class="btn" data-map="out" aria-label="' + esc(t('zoomOut')) + '">−</button>' +
-      '<button type="button" class="btn" data-map="search" aria-label="' + esc(t('searchTitle')) + '" title="' + esc(t('searchTitle')) + '">' + icon('search') + '</button>' +
       '<button type="button" class="btn" data-map="style" aria-label="' + esc(t('mapLayers')) + '" title="' + esc(t('mapLayers')) + '">' + icon('layers') + '</button>' +
       '<button type="button" class="btn" data-map="base" aria-label="' + esc(t('baseDownload')) + '" title="' + esc(t('baseDownload')) + '">' + icon('download') + '</button>' +
       '<button type="button" class="btn" data-map="fit" aria-label="' + esc(t('mapFit')) + '" title="' + esc(t('mapFit')) + '">' + icon('fit') + '</button>' +
       ((NATIVE || geoOk) ? '<button type="button" class="btn' + (rec ? ' rec' : '') + '" data-map="rec" aria-label="' + esc(rec ? t('trkStop') : t('trkRecord')) + '" title="' + esc(rec ? t('trkStop') : t('trkRecord')) + '">' + icon(rec ? 'stop' : 'route') + '</button>' : '') +
       (mapNav ? '<button type="button" class="btn' + (rotOn() ? ' on' : '') + '" data-map="rot" aria-pressed="' + rotOn() + '" aria-label="' + esc(t('mapRotate')) + '" title="' + esc(t('mapRotate')) + '">' + icon('compass') + '</button>' : '') +
       (geoOk ? '<button type="button" class="btn' + (mapGps != null ? ' on' : '') + '" data-map="me" aria-label="' + esc(t('mapMe')) + '" title="' + esc(t('mapMe')) + '">' + icon('locate') + '</button>' : '') +
-      '</div><div class="map-note" id="map-note"></div><div class="map-pop" id="map-pop" hidden></div>' + navBarHtml() + planBarHtml() + '</div>';
+      '</div><div class="map-note" id="map-note"></div><div class="map-pop" id="map-pop" hidden></div>' + navBarHtml() + planBarHtml() + moveBarHtml() + '</div>';
     mapCanvas = $('map-c');
     var wrap = $('map-wrap');
     wrap.classList.toggle('navigating', !!mapNav);
@@ -1361,6 +1616,16 @@
     sizeMap();
     renderPop();
     renderMapNote();
+  }
+  // Výška plávajúcej lišty (a lišty nahrávania) nad spodným okrajom mapy: mierka sa kreslí nad ňou.
+  function mapPadB() {
+    var top = Infinity;
+    [$('tabs'), $('rec-bar')].forEach(function (el) {
+      if (!el || el.hidden) return;
+      var r = el.getBoundingClientRect();
+      if (r.height > 0) top = Math.min(top, r.top);
+    });
+    return top === Infinity ? 0 : Math.max(0, Math.min(220, window.innerHeight - top));
   }
   function renderMapNote() {
     var withPos = state.finds.filter(hasPos).length;
@@ -1515,11 +1780,30 @@
     var list = mapFinds();
     mapPts = [];
     var showLabels = list.length <= 150 && mapV.world > 256 * Math.pow(2, 12);
+    var onScreen = [];
     list.forEach(function (f) {
       var p = toScreen(f.lat, f.lon);
       if (p.x < -40 || p.y < -40 || p.x > W + 40 || p.y > H + 40) return;
-      mapPts.push({ id: f.id, x: p.x, y: p.y });
+      // vybraný a presúvaný nález sa nezoskupuje
+      if (f.id === mapSel || (mover && f.id === mover.id)) mapPts.push({ id: f.id, x: p.x, y: p.y });
+      else onScreen.push({ id: f.id, x: p.x, y: p.y });
     });
+    // Zoskupenie blízkych nálezov: krúžok s počtom (farba kategórie, ak je v skupine len jedna); ťuknutie priblíži.
+    mapClusters = [];
+    UT.clusterPoints(onScreen, CLUSTER_R).forEach(function (cl) {
+      if (cl.items.length === 1) { mapPts.push(cl.items[0]); return; }
+      var sx = 0, sy = 0, cat0 = findById(cl.items[0].id).cat, same = true;
+      cl.items.forEach(function (it) { sx += it.x; sy += it.y; if (findById(it.id).cat !== cat0) same = false; });
+      var cx = sx / cl.items.length, cy = sy / cl.items.length, n = cl.items.length, rr = n < 10 ? 13 : n < 100 ? 15 : 18;
+      mapClusters.push({ x: cx, y: cy, r: rr, ids: cl.items.map(function (it) { return it.id; }) });
+      ctx.fillStyle = same ? catById(cat0).color : card; ctx.strokeStyle = same ? card : fg; ctx.lineWidth = 2.5;
+      ctx.beginPath(); ctx.arc(cx, cy, rr, 0, 2 * Math.PI); ctx.fill(); ctx.stroke();
+      ctx.font = '700 12px system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      if (same) { ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(0,0,0,.45)'; ctx.strokeText(String(n), cx, cy + 0.5); ctx.fillStyle = '#ffffff'; }
+      else ctx.fillStyle = fg;
+      ctx.fillText(String(n), cx, cy + 0.5);
+    });
+    drawMove(ctx);
     mapPts.forEach(function (p) {
       var f = findById(p.id), c = catById(f.cat), sel = p.id === mapSel;
       if (f.acc && sel) {
@@ -1546,7 +1830,7 @@
     ctx.setTransform(k, 0, 0, k, 0, 0);
     var sc = UT.niceStep(mpp * 110), px = sc / mpp;
     if (px > 150) { sc /= 2; px /= 2; }
-    var bx = 14, by = RH - 64;
+    var bx = 14, by = RH - 64 - mapPadB();
     ctx.strokeStyle = fg; ctx.lineWidth = 2;
     ctx.beginPath(); ctx.moveTo(bx, by - 5); ctx.lineTo(bx, by); ctx.lineTo(bx + px, by); ctx.lineTo(bx + px, by - 5); ctx.stroke();
     ctx.fillStyle = fg; ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
@@ -1571,7 +1855,7 @@
     var f = mapSel && findById(mapSel);
     $('btn-add').hidden = !fabOn();
     // pri plánovaní a meraní karta nálezu nezakryje lištu plánu
-    if (!f || !hasPos(f) || plan) { pop.hidden = true; pop.innerHTML = ''; return; }
+    if (!f || !hasPos(f) || plan || mover) { pop.hidden = true; pop.innerHTML = ''; return; }
     pop.hidden = false;
     pop.innerHTML = findRow(f) + '<div class="acts"><button type="button" class="btn small primary" data-act="navigate" data-id="' + esc(f.id) + '">' + icon('nav') + ' ' + esc(t('navigate')) + '</button>' +
       extMapLink(f).replace('class="btn"', 'class="btn small"') +
@@ -1679,6 +1963,8 @@
       else if (mapNav && (a === 'fit' || a === 'me')) { mapNav.follow = true; if (mapGps == null) { startMapGps(false); var mb = wrap.querySelector('[data-map="me"]'); if (mb) mb.classList.add('on'); } fitNav(); drawMap(); updateNavBar(); }
       else if (a === 'nav-end') stopMapNav();
       else if (a === 'rot') { setPref('navRotate', !rotOn()); b.classList.toggle('on', rotOn()); b.setAttribute('aria-pressed', String(rotOn())); if (mapNav && mapNav.follow) fitNav(); drawMap(); }
+      else if (a === 'move-cancel') moveEnd();
+      else if (a === 'move-save') moveSave();
       else if (a === 'plan-undo') planUndo();
       else if (a === 'plan-cancel') planCancel();
       else if (a === 'plan-save') planSave();
@@ -1696,11 +1982,83 @@
   function tapMap(x, y) {
     if (plan) { place = null; areaHi = null; planAdd(fromScreen(x, y)); return; }
     place = null; areaHi = null;
+    if (mover) { mover.pos = fromScreen(x, y); updateMoveBar(); drawMap(); return; }
     var best = null, bd = 24 * 24;
     mapPts.forEach(function (p) { var d = (p.x - x) * (p.x - x) + (p.y - y) * (p.y - y); if (d < bd) { bd = d; best = p; } });
+    // skupina nálezov: priblíženie na ňu; na najväčšom priblížení (nálezy na tom istom mieste) ich zoznam
+    var cl = null;
+    if (!best) mapClusters.forEach(function (c) { var d = (c.x - x) * (c.x - x) + (c.y - y) * (c.y - y); if (d < (c.r + 8) * (c.r + 8)) cl = c; });
+    if (cl) {
+      mapSel = null; renderPop();
+      if (mapV.world >= MAX_WORLD * 0.99) openClusterList(cl.ids); else zoomMap(3, cl.x, cl.y);
+      return;
+    }
     mapSel = best ? best.id : null;
     renderPop();
     drawMap();
+  }
+  function openClusterList(ids) {
+    var list = ids.map(findById).filter(Boolean);
+    openDialog(t('clusterTitle', { n: list.length }), '<div class="stack">' + list.map(findRow).join('') + '</div>', { kind: 'cluster' });
+    hydrate(dlgBody);
+  }
+  // ---------- Presun nálezu na mape ----------
+  // Z detailu nálezu: ťuknutie na mapu určí nové miesto (dá sa opakovať), Uložiť ho zapíše. Presnosť GPS sa tým zruší.
+  function startMove(id) {
+    var f = findById(id);
+    if (!f) return;
+    closeDialog();
+    if (mapNav) stopMapNav();
+    if (plan) planEnd();
+    mover = { id: id, pos: null };
+    mapSel = null; mapTrack = null; place = null;
+    if (hasPos(f)) { var p = UT.project(f.lat, f.lon); mapV = { cx: p.x, cy: p.y, world: Math.max(mapV ? mapV.world : 0, 256 * Math.pow(2, 16)) }; }
+    setView('map');
+  }
+  function moveBarHtml() {
+    if (!mover) return '';
+    var f = findById(mover.id);
+    return '<div class="map-plan" id="map-move"><div class="plan-info"><b id="mv-title">' + esc(f ? f.title || catName(f.cat) : '') + '</b><span id="mv-sub">' + esc(t('moveHint')) + '</span></div>' +
+      '<div class="plan-acts"><button type="button" class="btn small" data-map="move-cancel">' + icon('close') + ' ' + esc(t('cancel')) + '</button>' +
+      '<button type="button" class="btn small primary" data-map="move-save" disabled>' + icon('check') + ' ' + esc(t('save')) + '</button></div></div>';
+  }
+  function updateMoveBar() {
+    var sub = $('mv-sub'), bar = $('map-move'), f = mover && findById(mover.id);
+    if (!sub || !bar || !f) return;
+    var ok = !!mover.pos;
+    bar.querySelector('[data-map="move-save"]').disabled = !ok;
+    sub.textContent = !ok ? t('moveHint') : UT.fmtCoords(mover.pos.lat, mover.pos.lon, state.settings.coordFmt) + (hasPos(f) ? ' · ' + t('moveBy', { d: fmtDist(UT.distance(f, mover.pos)) }) : '');
+  }
+  function moveEnd() { mover = null; if (view === 'map') renderMap(); }
+  function moveSave() {
+    var f = mover && findById(mover.id);
+    if (!f || !mover.pos) return;
+    var old = { lat: f.lat, lon: f.lon, acc: f.acc, alt: f.alt, updated: f.updated }, id = f.id;
+    var h = demHeight(mover.pos.lat, mover.pos.lon);
+    f.lat = Math.round(mover.pos.lat * 1e7) / 1e7; f.lon = Math.round(mover.pos.lon * 1e7) / 1e7;
+    f.acc = null; f.alt = h == null ? null : Math.round(h); f.updated = Date.now();
+    mover = null; mapSel = id;
+    save(); render();
+    toast(t('moveDone'), t('undo'), function () {
+      var g = findById(id);
+      if (!g) return;
+      g.lat = old.lat; g.lon = old.lon; g.acc = old.acc; g.alt = old.alt; g.updated = Date.now();
+      save(); render();
+    });
+  }
+  function drawMove(ctx) {
+    var f = mover && findById(mover.id);
+    if (!f || !mover.pos) return;
+    var b = toScreen(mover.pos.lat, mover.pos.lon);
+    ctx.save();
+    if (hasPos(f)) {
+      var a = toScreen(f.lat, f.lon);
+      ctx.setLineDash([6, 6]); ctx.lineWidth = 2; ctx.strokeStyle = cssVar('--fg');
+      ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke(); ctx.setLineDash([]);
+    }
+    ctx.fillStyle = catById(f.cat).color; ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.arc(b.x, b.y, 11, 0, 2 * Math.PI); ctx.fill(); ctx.stroke();
+    ctx.restore();
   }
   // Smer pre šípku na mape: kompas (keď je zapnutá moja poloha na mape), inak smer pohybu z GPS.
   var mapHeading = null, mapHeadingAt = 0, mapHeadingDraw = 0;
@@ -1760,6 +2118,7 @@
   // route (voliteľne): { pts, to, name } – navigovať po trase až po miesto to (m od jej začiatku).
   function startMapNav(f, route) {
     closeDialog();
+    mover = null;
     mapNav = { f: f, follow: true, arrived: false, offer: route || null, offerTried: !!route, route: null };
     if (route) mapNav.route = makeRoute(route);
     mapSel = null;
@@ -1819,6 +2178,7 @@
   function startPlan() {
     if (!plan || plan.measure) {
       if (mapNav) stopMapNav();
+      mover = null;
       plan = { wps: [], legs: [], snap: getPref('planSnap') !== false };
       mapSel = null; mapTrack = null; place = null;
       toast(t('planHint'));
@@ -2525,25 +2885,25 @@
 
   function trackRow(tr, live) {
     var st = UT.trackStats(tr);
-    return '<div class="track-row' + (!live && tr.id === freshTrack ? ' fresh' : '') + '">' + (live ? '<span class="vis-box" aria-hidden="true"></span>' : '<label class="vis-box" title="' + esc(t('trkVisible')) + '"><input type="checkbox" data-track-vis="' + esc(tr.id) + '"' + (tr.hidden ? '' : ' checked') + ' aria-label="' + esc(t('trkVisible') + ': ' + trackName(tr)) + '"></label>') +
+    return '<div class="track-row' + (!live && tr.id === freshTrack ? ' fresh' : '') + (!live && sel && sel.kind === 'tracks' ? ' pick' + (sel.ids[tr.id] ? ' picked' : '') : '') + '">' + (live ? '<span class="vis-box" aria-hidden="true"></span>' : '<label class="vis-box" title="' + esc(t('trkVisible')) + '"><input type="checkbox" data-track-vis="' + esc(tr.id) + '"' + (tr.hidden ? '' : ' checked') + ' aria-label="' + esc(t('trkVisible') + ': ' + trackName(tr)) + '"></label>') +
       '<button type="button" class="track' + (live ? ' live' : '') + '" data-track="' + esc(tr.id) + '">' +
-      '<span class="ti">' + icon(live && rec && rec.paused ? 'pause' : 'route') + '</span><span class="info"><span class="t">' + esc(live ? (rec && rec.paused ? t('trkPausedTitle') : t('trkRecording')) : trackName(tr)) + '</span>' +
+      '<span class="ti"' + (!live && tr.color ? ' style="color:' + esc(tr.color) + '"' : '') + '>' + icon(live && rec && rec.paused ? 'pause' : 'route') + '</span><span class="info"><span class="t">' + esc(live ? (rec && rec.paused ? t('trkPausedTitle') : t('trkRecording')) : trackName(tr)) + '</span>' +
       '<span class="s">' + esc((tr.plan ? [t('planTag'), fmtDist(st.dist), '≈ ' + fmtDur(UT.walkTime(st.dist, st.up))] : [fmtDist(st.dist), fmtDur(st.dur)]).concat([st.up ? '↑ ' + t('unitM', { n: fmtNum(st.up, 0) }) : '']).filter(Boolean).join(' · ')) + '</span>' +
       (live ? '' : '<span class="s">' + esc(new Date(tr.start).toLocaleDateString(htmlLang(), { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' })) + '</span>') + '</span></button></div>';
   }
   function renderTracks() {
-    var head = '<div class="card"><div class="row"><h2>' + esc(t('tabTracks')) + '</h2>' +
+    var head = '<div class="card"><div class="row">' +
       (rec ? '<button type="button" class="btn small danger" data-act="rec-stop">' + icon('stop') + ' ' + esc(t('trkStop')) + '</button>'
-        : '<button type="button" class="btn small primary" data-act="rec-start">' + icon('route') + ' ' + esc(t('trkRecord')) + '</button>') + '</div>' +
-      (!tracks.length && !rec ? '<p class="muted" style="margin-top:8px">' + esc(t('trkEmptyText')) + '</p>' : '') +
-      '<div class="stack inline" style="margin-top:10px">' +
+        : '<button type="button" class="btn primary" data-act="rec-start">' + icon('route') + ' ' + esc(t('trkRecord')) + '</button>') +
+      '<div class="stack inline">' +
       (rec ? '<button type="button" class="btn small" data-act="rec-pause">' + icon(rec.paused ? 'play' : 'pause') + ' ' + esc(rec.paused ? t('trkResume') : t('trkPause')) + '</button>' : '') +
-      '<button type="button" class="btn small" data-act="back-dlg">' + icon('car') + ' ' + esc(t('backTitle')) + '</button></div>' +
+      '<button type="button" class="btn small" data-act="back-dlg">' + icon('car') + ' ' + esc(t('backTitle')) + '</button></div></div>' +
       (!trackPlugin() ? '<p class="muted small-note" style="margin-top:8px">' + esc(t('trkWebNote')) + '</p>' : '') + '</div>';
     var nVis = tracks.filter(function (x) { return !x.hidden; }).length;
     var all = tracks.length ? '<label class="check-row vis-all"><input type="checkbox" id="trk-all"' + (nVis === tracks.length ? ' checked' : '') + '> ' + esc(t('trkVisibleAll')) +
-      ' <span class="muted">(' + esc(nVis + ' / ' + tracks.length) + ')</span></label>' : '';
-    main.innerHTML = head + all + '<div class="stack">' + (rec ? trackRow(recTrack(), true) : '') + tracks.map(function (tr) { return trackRow(tr, false); }).join('') + '</div>';
+      ' <span class="muted">(' + esc(nVis + ' / ' + tracks.length) + ')</span></label>' +
+      (sel ? '' : '<button type="button" class="btn small sel-open" data-act="sel-tracks">' + icon('check') + ' ' + esc(t('selStart')) + '</button>') : '';
+    main.innerHTML = selBarHtml('tracks') + head + (!tracks.length && !rec ? '<div class="empty">' + emptyArt('tracks') + '<p class="muted">' + esc(t('trkEmptyText')) + '</p></div>' : '') + (all ? '<div class="vis-line">' + all + '</div>' : '') + '<div class="stack">' + (rec ? trackRow(recTrack(), true) : '') + tracks.map(function (tr) { return trackRow(tr, false); }).join('') + '</div>';
     var ab = $('trk-all');
     if (ab) ab.indeterminate = nVis > 0 && nVis < tracks.length;
   }
@@ -2559,6 +2919,9 @@
     openDialog(t('trkDetail'), '<label>' + esc(t('trkName')) + '<input name="tname" maxlength="80" value="' + esc(tr.name) + '" placeholder="' + esc(trackName({ start: tr.start, name: '' })) + '" autocomplete="off"></label>' +
       '<p class="muted">' + esc(new Date(tr.start).toLocaleString(htmlLang(), { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' })) + '</p>' +
       '<div class="stat-grid">' + cells.map(function (c) { return '<div><span>' + esc(c[0]) + '</span><b>' + esc(c[1]) + '</b></div>'; }).join('') + '</div>' +
+      '<fieldset><legend>' + esc(t('trkColor')) + '</legend><div class="swatches small">' + UT.TRACK_COLORS.map(function (c) {
+        return '<button type="button" data-tcolor="' + c + '" aria-label="' + c + '" aria-pressed="' + ((tr.color || TRACK_RED) === c) + '" style="background:' + c + '"></button>';
+      }).join('') + '</div></fieldset>' +
       '<label class="check-row"><input type="checkbox" data-track-vis="' + esc(tr.id) + '"' + (tr.hidden ? '' : ' checked') + '> ' + esc(t('trkVisible')) + '</label>' +
       '<div class="btn-row"><button type="button" class="btn primary" data-act="track-map" data-id="' + esc(tr.id) + '">' + icon('map') + ' ' + esc(t('showOnMap')) + '</button>' +
       '<button type="button" class="btn" data-act="track-gpx" data-id="' + esc(tr.id) + '">' + icon('download') + ' GPX</button></div>' +
@@ -2570,6 +2933,8 @@
       '<button type="button" class="btn danger" data-act="track-del" data-id="' + esc(tr.id) + '">' + icon('trash') + ' ' + esc(t('delete')) + '</button>',
     { kind: 'track', onSubmit: function () {
       tr.name = UT.str(dlgForm.elements.tname.value, 80);
+      var tcol = dlgBody.querySelector('[data-tcolor][aria-pressed="true"]');
+      tr.color = tcol && UT.TRACK_COLORS.indexOf(tcol.dataset.tcolor) > 0 ? tcol.dataset.tcolor : '';
       tr.updated = Date.now();
       return UTStore.putTrack(tr).then(function () { closeDialog(); render(); toast(t('saved')); return null; });
     } });
@@ -2765,12 +3130,25 @@
     if (!tr) return;
     confirmBox(t('trkConfirmDelete', { name: trackName(tr) })).then(function (ok) {
       if (!ok) return;
-      return UTStore.deleteTrack(id).then(function () {
-        tracks = tracks.filter(function (x) { return x.id !== id; });
-        if (mapTrack === id) mapTrack = null;
-        closeDialog(); render(); toast(t('deleted'));
-      });
+      closeDialog();
+      return removeTracks([tr]);
     }).catch(showError);
+  }
+  // Zmaže trasy; Vrátiť ich uloží späť.
+  function removeTracks(list) {
+    var ids = list.map(function (x) { return x.id; });
+    return Promise.all(ids.map(UTStore.deleteTrack)).then(function () {
+      tracks = tracks.filter(function (x) { return ids.indexOf(x.id) < 0; });
+      if (ids.indexOf(mapTrack) >= 0) mapTrack = null;
+      render();
+      toast(list.length > 1 ? t('deletedN', { n: list.length }) : t('deleted'), t('undo'), function () {
+        Promise.all(list.map(UTStore.putTrack)).then(function () {
+          list.forEach(function (x) { if (!tracks.some(function (y) { return y.id === x.id; })) tracks.push(x); });
+          tracks.sort(function (a, b) { return b.start - a.start; });
+          render();
+        }).catch(showError);
+      });
+    });
   }
   function trackOnMap(id) {
     var tr = tracks.filter(function (x) { return x.id === id; })[0];
@@ -2812,11 +3190,11 @@
       ctx.stroke();
       ctx.globalAlpha = 1;
     }
-    tracks.forEach(function (tr) { if (tr.id !== mapTrack && !tr.hidden) { line(tr, halo, 6, 0.35); line(tr, TRACK_RED, 3.5, 0.85); } });
+    tracks.forEach(function (tr) { if (tr.id !== mapTrack && !tr.hidden) { line(tr, halo, 6, 0.35); line(tr, tr.color || TRACK_RED, 3.5, 0.85); } });
     var sel = mapTrack && tracks.filter(function (x) { return x.id === mapTrack; })[0];
     if (sel && sel.pts.length) {
       line(sel, halo, 12, 0.9);
-      line(sel, TRACK_RED, 7, 1);
+      line(sel, sel.color || TRACK_RED, 7, 1);
       var a = toScreen(sel.pts[0][0], sel.pts[0][1]), z = toScreen(sel.pts[sel.pts.length - 1][0], sel.pts[sel.pts.length - 1][1]);
       ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 3;
       // začiatok: zelený krúžok, koniec: tmavý štvorček (oba s bielym lemom)
@@ -3841,7 +4219,7 @@
   function renderCats() {
     var counts = {};
     state.finds.forEach(function (f) { counts[f.cat] = (counts[f.cat] || 0) + 1; });
-    main.innerHTML = '<div class="card"><div class="row"><h2>' + esc(t('catsTitle')) + '</h2>' +
+    main.innerHTML = '<div class="card"><div class="row"><p class="muted">' + esc(t('catsTitle')) + '</p>' +
       '<button type="button" class="btn small primary" data-act="cat-new">' + icon('plus') + ' ' + esc(t('catNew')) + '</button></div>' +
       '<p class="muted" style="margin:4px 0 8px">' + esc(t('catsHint')) + '</p><div>' + state.cats.map(function (c) {
         return '<div class="cat-row' + (c.hidden ? ' off' : '') + '" style="--cc:' + esc(c.color) + '"><span class="ci">' + icon(c.icon) + '</span>' +
@@ -3908,22 +4286,98 @@
     toast(t('fileDownloaded', { name: name }));
     return Promise.resolve();
   }
-  function exportBackup() {
+  // Text zálohy (nálezy, fotky, trasy); s nastaveným heslom zálohy zašifrovaný.
+  function buildBackup() {
     var photos = {};
     var ids = UT.photoIds(state);
-    toast(t('exportWorking'));
     return Promise.all(ids.map(function (id) {
       return UTStore.getPhoto(id).then(function (r) {
         if (r && r.blob) return blobToB64(r.blob).then(function (b) { photos[id] = b; });
       }).catch(function () { /* chýbajúca fotka sa vynechá */ });
-    })).then(function () {
-      return UTStore.listTracks().then(function (list) {
-        return saveFile('spitalik-tracker-' + today() + '.json', 'application/json', UT.exportJSON(state, photos, list));
-      });
+    })).then(function () { return UTStore.listTracks(); }).then(function (list) {
+      var text = UT.exportJSON(state, photos, list), kd = backupKd();
+      return kd ? UT.encryptBackup(text, kd) : text;
+    });
+  }
+  function exportBackup() {
+    toast(t('exportWorking'));
+    return buildBackup().then(function (text) {
+      return saveFile('spitalik-tracker-' + today() + '.json', 'application/json', text);
     }).then(function () {
       state.settings.lastExport = today(); save();
       if (dlg.dataset.kind === 'settings') openSettings();
     }).catch(showError);
+  }
+  // ---------- Heslo zálohy ----------
+  // Heslo sa neukladá: v predvoľbách je len soľ a odvodený kľúč (PBKDF2), aby sa dali šifrovať aj automatické zálohy.
+  // Chráni súbor zálohy mimo appky; údaje v appke nešifruje.
+  var B64K_RE = /^[A-Za-z0-9+/]+={0,2}$/;
+  function backupKd() {
+    var k = getPref('bkey');
+    return k && typeof k === 'object' && typeof k.salt === 'string' && k.salt.length === 24 && B64K_RE.test(k.salt) &&
+      typeof k.key === 'string' && k.key.length === 44 && B64K_RE.test(k.key) ? { salt: k.salt, key: k.key } : null;
+  }
+  function openBackupPass() {
+    if (!cryptoOk()) { toast(t('errGeneric')); return; }
+    openDialog(t('bpassTitle'), '<p class="muted">' + esc(t('bpassInfo')) + '</p>' +
+      '<label>' + esc(t('bpassNew')) + '<input type="password" name="bp1" autocomplete="new-password" maxlength="100"></label>' +
+      '<label>' + esc(t('bpassAgain')) + '<input type="password" name="bp2" autocomplete="new-password" maxlength="100"></label>' +
+      (backupKd() ? '<button type="button" class="btn danger" data-act="bpass-off">' + esc(t('bpassOff')) + '</button>' : ''),
+    { kind: 'bpass', onSubmit: function () {
+      var a = dlgForm.elements.bp1.value, b = dlgForm.elements.bp2.value;
+      if (a.length < 6) return t('bpassShort');
+      if (a !== b) return t('bpassMismatch');
+      return UT.backupKey(a).then(function (kd) { setPref('bkey', kd); toast(t('bpassOn')); openSettings(); return null; });
+    } });
+  }
+  function backupPassOff() {
+    confirmBox(t('bpassOffConfirm'), t('bpassOff')).then(function (ok) {
+      if (!ok) return;
+      setPref('bkey', null); toast(t('bpassOffDone')); openSettings();
+    });
+  }
+  // Zašifrovaná záloha: najprv zapamätaný kľúč (záloha z tohto zariadenia), inak sa appka opýta na heslo.
+  function openEncrypted(text, name) {
+    UT.decryptBackup(text, null, backupKd()).then(function (plain) { handleImport(plain, name, true); }, function (e) {
+      if (!e || e.message !== 'bad-pass') { showError(e); return; }
+      openDialog(t('bpassAskTitle'), '<p class="muted">' + esc(t('bpassAsk')) + '</p>' +
+        '<label>' + esc(t('bpassLabel')) + '<input type="password" name="bp" autocomplete="off" maxlength="100"></label>',
+      { kind: 'bpass', guard: false, saveText: t('bpassOpen'), onSubmit: function () {
+        var p = dlgForm.elements.bp.value;
+        if (!p) return t('bpassWrong');
+        return UT.decryptBackup(text, p).then(function (plain) { handleImport(plain, name, true); return null; },
+          function (e2) { return e2 && e2.message === 'bad-pass' ? t('bpassWrong') : t('errGeneric'); });
+      } });
+    });
+  }
+  // ---------- Automatická záloha (len natívna appka) ----------
+  // Raz za zvolený počet dní sa záloha potichu uloží do Documents/SpitalikTracker; ostávajú posledné 3 automatické.
+  var AUTO_DAYS = [0, 1, 7, 30], AUTO_KEEP = 3, AUTO_RE = /^spitalik-tracker-auto-\d{4}-\d{2}-\d{2}\.json$/;
+  var autoBusy = false;
+  function autoDays() { var d = getPref('autoBackup'); return AUTO_DAYS.indexOf(d) >= 0 ? d : 7; }
+  function autoBackup() {
+    var FS = fsPlugin(), days = autoDays();
+    if (!FS || !days || autoBusy || locked || (!state.finds.length && !tracks.length)) return;
+    var last = UT.parseISO(getPref('autoLast') || '');
+    if (last && (UT.parseISO(today()) - last) / 86400000 < days) return;
+    // Minulý pokus sa nedokončil (napr. málo pamäte pri veľa fotkách): vypne sa, aby appka nepadala pri každom štarte.
+    if (getPref('autoTry')) { setPref('autoTry', null); setPref('autoBackup', 0); toast(t('autoFailedOff')); return; }
+    autoBusy = true;
+    Promise.resolve().then(function () { return FS.checkPermissions ? FS.checkPermissions() : null; }).then(function (p) {
+      if (p && p.publicStorage && p.publicStorage !== 'granted') return null;      // bez povolenia potichu nič (pýta sa len ručná záloha)
+      setPref('autoTry', today());
+      return buildBackup().then(function (text) {
+        return FS.writeFile({ path: BACKUP_DIR + '/spitalik-tracker-auto-' + today() + '.json', directory: 'DOCUMENTS', recursive: true, data: text, encoding: 'utf8' });
+      }).then(function () {
+        setPref('autoLast', today()); setPref('autoTry', null);
+        state.settings.lastExport = today(); save();
+        return FS.readdir({ path: BACKUP_DIR, directory: 'DOCUMENTS' });
+      }).then(function (r) {
+        var old = (r.files || []).map(function (x) { return typeof x === 'string' ? x : x && x.name; })
+          .filter(function (n) { return typeof n === 'string' && AUTO_RE.test(n); }).sort().reverse().slice(AUTO_KEEP);
+        return Promise.all(old.map(function (n) { return FS.deleteFile({ path: BACKUP_DIR + '/' + n, directory: 'DOCUMENTS' }).catch(function () {}); }));
+      });
+    }).catch(function (e) { console.error(e); setPref('autoTry', null); }).then(function () { autoBusy = false; });
   }
   function exportGpx() {
     var list = visibleOrAll().filter(hasPos), trs = anyFilter() ? [] : tracks;
@@ -3932,9 +4386,9 @@
   }
   function exportCsv() {
     var rows = visibleOrAll().map(function (f) {
-      return [catName(f.cat), f.title, f.date, f.time, f.lat, f.lon, f.acc, f.alt, f.qty, f.rating || '', f.fav ? '1' : '', f.note, f.photos.length, f.visits.length, f.visits.length ? f.visits[0].date : ''];
+      return [catName(f.cat), f.title, f.date, f.time, f.lat, f.lon, f.acc, f.alt, f.qty, f.rating || '', f.fav ? '1' : '', (f.tags || []).join(', '), f.note, f.photos.length, f.visits.length, f.visits.length ? f.visits[0].date : ''];
     });
-    var head = ['csvCat', 'fTitle', 'fDate', 'fTime', 'csvLat', 'csvLon', 'fAccuracy', 'fAltitude', 'fQty', 'fRating', 'fFav', 'fNote', 'fPhotos', 'visitsTitle', 'csvLastVisit'].map(function (k) { return t(k); });
+    var head = ['csvCat', 'fTitle', 'fDate', 'fTime', 'csvLat', 'csvLon', 'fAccuracy', 'fAltitude', 'fQty', 'fRating', 'fFav', 'fTags', 'fNote', 'fPhotos', 'visitsTitle', 'csvLastVisit'].map(function (k) { return t(k); });
     saveFile('spitalik-tracker-' + today() + '.csv', 'text/csv', '﻿' + UT.toCSV(head, rows)).catch(showError);
   }
   function visibleOrAll() { return anyFilter() ? visibleFinds() : state.finds; }
@@ -3983,7 +4437,8 @@
     });
   }
   var pending = null;
-  function handleImport(text, name) {
+  function handleImport(text, name, decrypted) {
+    if (!decrypted && UT.isEncBackup(text)) { openEncrypted(text, name); return; }
     if (UT.isBackup(text)) {
       try { pending = UT.importJSON(text); } catch (e) { showError(e); return; }
       var np = Object.keys(pending.photos).length;
@@ -4144,6 +4599,7 @@
     locked = false;
     setPref('lockFails', 0);
     if (lockDlg.open) lockDlg.close();
+    setTimeout(autoBackup, 3000);
   }
   // Po 5 chybných pokusoch sa čaká 30 s (aj po reštarte appky).
   var lockWaiting = false;
@@ -4243,6 +4699,11 @@
       '<button type="button" class="btn" data-act="restore">' + icon('upload') + ' ' + esc(t('importBtnLong')) + '</button>' +
       '<div class="two"><button type="button" class="btn" data-act="export-gpx">' + icon('map') + ' GPX</button><button type="button" class="btn" data-act="export-csv">' + icon('download') + ' CSV</button></div>' +
       '<p class="muted small-note">' + esc(t('exportHint')) + '</p>' +
+      '<button type="button" class="btn" data-act="bpass">' + icon('lock') + ' ' + esc(backupKd() ? t('bpassChange') : t('bpassSet')) + '</button>' +
+      '<p class="muted small-note">' + esc(backupKd() ? t('bpassStateOn') : t('bpassStateOff')) + '</p>' +
+      (fsPlugin() ? '<label>' + esc(t('autoBackup')) + '<select id="s-autobackup">' + AUTO_DAYS.map(function (d) {
+        return '<option value="' + d + '"' + (d === autoDays() ? ' selected' : '') + '>' + esc(d === 1 ? t('everyDay') : d ? t('everyDays', { n: d }) : t('off')) + '</option>';
+      }).join('') + '</select></label><p class="muted small-note">' + esc(t('autoBackupHint', { dir: t('docsDir', { dir: BACKUP_DIR }), n: AUTO_KEEP })) + '</p>' : '') +
       '<label>' + esc(t('backupRemind')) + '<select id="s-backupevery">' + BACKUP_EVERY.map(function (d) {
         return '<option value="' + d + '"' + (d === backupEvery() ? ' selected' : '') + '>' + esc(d ? t('everyDays', { n: d }) : t('off')) + '</option>';
       }).join('') + '</select></label>' +
@@ -4266,8 +4727,9 @@
       sosSettingsHtml() +
       lockSettingsHtml() +
       '<h3 class="sec">' + esc(t('privacyTitle')) + '</h3>' +
-      '<div class="legal"><ul><li>' + esc(t('priv1')) + '</li><li>' + esc(t('priv2') + ' ' + t('sosPriv')) + '</li><li>' + esc(t('priv3')) + '</li><li>' + esc(t('priv4') + ' ' + t('demPrivacy') + ' ' + t('ortoPrivacy')) + '</li><li>' + esc(t('priv6')) + '</li><li>' + esc(t('priv7')) + '</li><li>' + esc(t('priv5')) + '</li></ul>' +
+      '<div class="legal"><ul><li>' + esc(t('priv1')) + '</li><li>' + esc(t('priv2') + ' ' + t('sosPriv')) + '</li><li>' + esc(t('priv3')) + '</li><li>' + esc(t('priv4') + ' ' + t('demPrivacy') + ' ' + t('ortoPrivacy')) + '</li><li>' + esc(t('priv6')) + '</li><li>' + esc(t('priv7')) + '</li><li>' + esc(t('privBackup')) + '</li><li>' + esc(t('priv5')) + '</li></ul>' +
       '<p style="margin-top:6px">' + esc(t('aboutText')) + ' <a href="THIRD-PARTY-NOTICES.txt" target="_blank" rel="noopener">' + esc(t('licenses')) + '</a> · <a href="LICENSE" target="_blank" rel="noopener">' + esc(t('appLicense')) + '</a></p></div>';
+    html += '<button type="button" class="btn" data-act="intro">' + esc(t('introAgain')) + '</button>';
     openDialog(t('settings'), html, { kind: 'settings' });
     showBioOption();
     storageInfo();
@@ -4492,6 +4954,7 @@
   $('btn-sos').addEventListener('click', openSos);
   $('lock-sos').addEventListener('click', openSos);
   $('sos-close').addEventListener('click', closeSos);
+  $('sos-cancel').addEventListener('click', closeSos);
   sosDlg.addEventListener('click', function (e) {
     var b = e.target.closest('[data-sos]');
     if (!b) return;
@@ -4668,6 +5131,7 @@
       menuBtn('edit', id, 'edit', t('edit')) +
       menuBtn('share-find', id, 'share', t('shareFind')) +
       (pos ? menuBtn('copy-coords', id, 'copy', t('copyCoords')) : '') +
+      menuBtn('sel-one', id, 'check', t('selStart')) +
       menuBtn('delete', id, 'trash', t('delete'), 'danger') + '</div>', { kind: 'menu' });
   }
   function openTrackMenu(id) {
@@ -4682,6 +5146,7 @@
       menuBtn('track-maps', id, 'external', t('openInMaps')) +
       menuBtn('track-gpx', id, 'download', 'GPX') +
       menuBtn('track-edit', id, 'scissors', t('trkEdit')) +
+      menuBtn('sel-one-track', id, 'check', t('selStart')) +
       menuBtn('track-del', id, 'trash', t('delete'), 'danger') + '</div>', { kind: 'menu' });
   }
   // Dlhé podržanie (550 ms bez posunu prsta) otvorí menu; klik, ktorý po ňom prehliadač pošle, sa zahodí.
@@ -4699,6 +5164,7 @@
     function fire(tg) {
       swallowUntil = Date.now() + 900;
       try { if (navigator.vibrate) navigator.vibrate(25); } catch (e) { /* bez vibrácie */ }
+      if (sel) { if (sel.kind === (tg.kind === 'find' ? 'finds' : 'tracks')) selToggle(tg.id); return; }
       if (tg.kind === 'find') openFindMenu(tg.id); else openTrackMenu(tg.id);
     }
     function cancel() { clearTimeout(timer); timer = null; start = null; }
@@ -4756,9 +5222,14 @@
     // Filtre kategórií (zoznam aj mapa)
     if (el.closest('main') && el.closest('.chips') && onChipClick(e)) return;
     var open = el.closest('[data-open]');
+    if (open && sel && sel.kind === 'finds' && open.closest('main')) { selToggle(open.dataset.open); return; }
     if (open) { openFind(open.dataset.open); return; }
     var vp = el.closest('[data-view-photo]');
     if (vp) { openGallery(dlg.dataset.find, Number(vp.dataset.viewPhoto)); return; }
+    var at = el.closest('[data-add-tag]');
+    if (at) { toggleTag(at.dataset.addTag); return; }
+    var tc = el.closest('[data-tcolor]');
+    if (tc) { dlgBody.querySelectorAll('[data-tcolor]').forEach(function (b) { b.setAttribute('aria-pressed', String(b === tc)); }); return; }
     var pc = el.closest('[data-pick-cat]');
     if (pc) {
       draft.cat = pc.dataset.pickCat;
@@ -4799,6 +5270,7 @@
     var bd = el.closest('[data-backup-del]');
     if (bd) { deleteBackupFile(bd.dataset.backupDel); return; }
     var trk = el.closest('[data-track]');
+    if (trk && sel && sel.kind === 'tracks' && !trk.classList.contains('live')) { selToggle(trk.dataset.track); return; }
     if (trk) { openTrack(trk.dataset.track); return; }
     var act = el.closest('[data-act]');
     if (!act) return;
@@ -4806,12 +5278,24 @@
     // z menu podržania: akcie bez vlastného okna menu najprv zavrú
     if (dlg.open && dlg.dataset.kind === 'menu' && /^(copy-coords|track-gpx|track-maps|delete|track-del)$/.test(a)) closeDialog();
     if (a === 'add') openEditor(null);
+    else if (a === 'sel-finds') selStart('finds');
+    else if (a === 'sel-tracks') selStart('tracks');
+    else if (a === 'sel-one') { closeDialog(); selStart('finds', id); }
+    else if (a === 'sel-one-track') { closeDialog(); selStart('tracks', id); }
+    else if (a === 'sel-all') selAll();
+    else if (a === 'sel-done') selEnd();
+    else if (a === 'sel-del') selDelete();
+    else if (a === 'sel-gpx') selGpx();
+    else if (a === 'sel-cat') selCat();
+    else if (a === 'intro') openIntro(0);
+    else if (a === 'intro-next') { if (Number(id) < 0) closeDialog(); else openIntro(Number(id)); }
     else if (a === 'open') openFind(id);
     else if (a === 'edit') openEditor(id);
     else if (a === 'delete') deleteFind(id);
     else if (a === 'fav') { var f = findById(id); if (f) { f.fav = !f.fav; f.updated = Date.now(); save(); openFind(id); render(); } }
     else if (a === 'navigate') openNavigate(id);
     else if (a === 'show-on-map') showOnMap(id);
+    else if (a === 'move-find') startMove(id);
     else if (a === 'copy-coords') { var fc = findById(id); if (fc) copyText(coordsText(fc)); }
     else if (/^place-/.test(a)) placeAct(a);
     else if (a === 'areas-open') openAreas();
@@ -4820,6 +5304,8 @@
     else if (a === 'track-base') openRouteBase(id);
     else if (a === 'areas-del-sel') deleteAreas(areasSelected());
     else if (a === 'areas-del-all') deleteAreas(areas.map(function (x) { return x.id; }));
+    else if (a === 'filter') openFilter();
+    else if (a === 'filter-reset') filterReset();
     else if (a === 'locate-list') { locateOnce(false).then(function (p) { if (p) { if (filt.sort === 'date') filt.sort = 'dist'; render(); } }); }
     else if (a === 'cat-new') openCat(null);
     else if (a === 'cat-edit') openCat(id);
@@ -4827,6 +5313,8 @@
     else if (a === 'cat-show') { filt.cats = [id]; filt.fav = false; setView('list'); }
     else if (a === 'export') exportBackup();
     else if (a === 'export-gpx') exportGpx();
+    else if (a === 'bpass') openBackupPass();
+    else if (a === 'bpass-off') backupPassOff();
     else if (a === 'export-csv') exportCsv();
     else if (a === 'restore') openRestore();
     else if (a === 'pick-file') pickFile();
@@ -4885,7 +5373,9 @@
     else if (el.id === 's-areakm') setPref('areaKm', Number(el.value));
     else if (el.id === 'f-year') { filt.year = Number(el.value) || 0; render(); }
     else if (el.id === 'f-month') { filt.month = Number(el.value) || 0; render(); }
+    else if (el.id === 'f-rate') { filt.minRate = Number(el.value) || 0; render(); }
     else if (el.id === 's-backupevery') setPref('backupEvery', Number(el.value));
+    else if (el.id === 's-autobackup') { setPref('autoBackup', Number(el.value)); setPref('autoTry', null); }
     else if (el.id === 's-near') { setPref('nearAlert', el.checked); syncNear(); }
     else if (el.id === 's-arrive') setPref('arriveAlert', el.checked);
     else if (el.id === 's-recint') setPref('recInt', Number(el.value));
@@ -4921,7 +5411,7 @@
       hydrate(box);
     }
   });
-  document.querySelectorAll('#tabs button').forEach(function (b) { b.addEventListener('click', function () { setView(b.dataset.tab); }); });
+  document.querySelectorAll('#tabs button[data-tab]').forEach(function (b) { b.addEventListener('click', function () { setView(b.dataset.tab); }); });
   $('btn-add').addEventListener('click', function () { if (view === 'tracks') startPlan(); else openEditor(null); });
   $('rec-stop').addEventListener('click', stopRecording);
   $('rec-add').addEventListener('click', function () { openEditor(null, { quick: true }); });
@@ -4996,6 +5486,13 @@
       return Promise.all([loadTracks(), loadAreas()]).catch(function (e) { console.error(e); }).then(resumeRecording).catch(function (e) { console.error(e); });
     }).then(function () {
       render();
+      sweepPhotos();
+      setTimeout(autoBackup, 6000);
+      // Úvod len pri úplne prvom spustení prázdnej appky (nie pri otvorení skratkou alebo zdieľaním).
+      if (!getPref('intro')) {
+        if (!state.finds.length && !tracks.length && !locked && !location.search && !dlg.open) openIntro(0);
+        else if (state.finds.length || tracks.length) setPref('intro', 1);
+      }
       // Miesto zdieľané do appky pri jej spustení (Android cez plugin, PWA cez share_target v manifeste).
       checkShared();
       sharedFromUrl();

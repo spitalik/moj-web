@@ -844,4 +844,30 @@ test('sw.js: všetky ASSETS existujú a CACHE je aktuálna', () => {
   assert.strictEqual(bc.currentCache(), bc.expectedCache(), 'spusti node tools/bump_cache.js');
 });
 
+test('štítky, farba trasy a zoskupenie bodov: čistenie a nepriateľské vstupy', () => {
+  assert.deepStrictEqual(UT.cleanTags('po daždi, Pri potoku;PO DAZDI,,#x'), ['po daždi', 'Pri potoku', 'x']);
+  assert.deepStrictEqual(UT.cleanTags([1, null, {}, 'a'.repeat(100)]), ['a'.repeat(24)]);
+  assert.strictEqual(UT.cleanTags(Array.from({ length: 50 }, (x, i) => 't' + i)).length, UT.MAX_TAGS);
+  assert.deepStrictEqual(UT.cleanTags({ length: 3 }), []);
+  const f = UT.cleanFind({ id: 'f1', tags: ['<img src=x onerror=alert(1)>', 'ok'] }, ['other']);
+  // text štítka sa neupravuje (do HTML ide len cez esc(), kontroluje test okien), len skráti na 24 znakov
+  assert.deepStrictEqual(f.tags, ['<img src=x onerror=alert', 'ok']);
+  assert.deepStrictEqual(UT.allTags([{ tags: ['a', 'B'] }, { tags: ['b'] }, {}]).map(x => [x.tag, x.n]), [['B', 2], ['a', 1]]);
+  assert.strictEqual(UT.filterFinds([f, UT.cleanFind({ id: 'f2' }, ['other'])], { tag: 'OK' }).length, 1);
+  assert.strictEqual(UT.filterFinds([f], { q: 'ok' }).length, 1, 'hľadanie nájde aj štítok');
+  const tr = { id: 't1', start: 1, pts: [[48, 17, 0], [48.001, 17, 10]] };
+  assert.strictEqual(UT.cleanTrack(Object.assign({ color: '#1C7ED6' }, tr)).color, '#1c7ed6');
+  ['red', '#123456', 'url(x)', 7, null, '"><script>'].forEach(c => assert.strictEqual(UT.cleanTrack(Object.assign({ color: c }, tr)).color, ''));
+  const cl = UT.clusterPoints([{ x: 0, y: 0 }, { x: 5, y: 5 }, { x: 100, y: 0 }, { x: NaN, y: 1 }, null], 20);
+  assert.deepStrictEqual(cl.map(c => c.items.length), [2, 1]);
+  assert.deepStrictEqual(UT.clusterPoints('zlé', 20), []);
+  assert.deepStrictEqual(UT.clusterPoints([{ x: 1, y: 1 }], 0), []);
+  // susedné bunky mriežky: body tesne cez hranicu bunky sa spoja
+  assert.strictEqual(UT.clusterPoints([{ x: 19, y: 19 }, { x: 21, y: 21 }], 20).length, 1);
+});
+
+// Testy okien (jsdom) a šifrovanej zálohy bežia v samostatnom súbore, lebo sú asynchrónne.
+const ui = require('child_process').spawnSync(process.execPath, [path.join(__dirname, 'test-ui.js')], { stdio: 'inherit' });
+if (ui.status) process.exitCode = 1;
+
 console.log('\n' + passed + ' testov prešlo' + (process.exitCode ? ', niektoré ZLYHALI' : ''));

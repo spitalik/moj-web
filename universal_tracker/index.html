@@ -52,10 +52,6 @@ header.top {
   padding: 12px 14px 10px; position: sticky; top: 0; z-index: 5; background: var(--bg); border-bottom: 1px solid var(--line);
 }
 header.top .brand { background: none; border: 0; color: var(--fg); padding: 4px; border-radius: 10px; line-height: 1.15; text-align: center; justify-self: center; font-weight: 700; }
-header.top .brand span { display: block; white-space: nowrap; }
-header.top .brand .b1 { font-size: 16px; }
-header.top .brand .b2 { font-size: 12px; color: var(--accent); font-weight: 600; }
-header.top .tl { justify-self: start; display: flex; }
 header.top .tr { justify-self: end; display: flex; gap: 8px; align-items: center; }
 
 .btn {
@@ -75,7 +71,7 @@ main { flex: 1; padding: 14px 16px 110px; display: flex; flex-direction: column;
 main.map-view { max-width: none; padding: 0 0 calc(68px + env(safe-area-inset-bottom, 0px)); gap: 0; }
 .card { background: var(--card); border: 1px solid var(--line); border-radius: 18px; padding: 14px; box-shadow: var(--shadow); }
 .muted { color: var(--muted); font-size: 13px; }
-.small-note { font-size: 12.5px; }
+.small-note { font-size: 13px; }
 .stack { display: flex; flex-direction: column; gap: 8px; }
 .stack.inline { flex-direction: row; flex-wrap: wrap; gap: 6px; }
 .row { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
@@ -103,7 +99,7 @@ main.map-view { max-width: none; padding: 0 0 calc(68px + env(safe-area-inset-bo
 .find .info > span { display: block; }
 .find .t { font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .find .s { color: var(--muted); font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.find .d { flex: none; text-align: right; font-size: 12.5px; color: var(--muted); font-weight: 600; }
+.find .d { flex: none; text-align: right; font-size: 13px; color: var(--muted); font-weight: 600; }
 .find .d .arrow { display: inline-block; width: 16px; height: 16px; vertical-align: -3px; }
 .stars { color: var(--warn); letter-spacing: 1px; font-size: 12px; }
 .fav-mark { color: var(--warn); }
@@ -119,7 +115,7 @@ nav.tabs button { background: none; border: 0; color: var(--muted); font-size: 1
 nav.tabs button .ico { width: 22px; height: 22px; }
 nav.tabs button[aria-current="page"] { color: var(--accent); background: color-mix(in srgb, var(--accent) 16%, transparent); }
 .fab { position: fixed; right: 18px; bottom: calc(84px + env(safe-area-inset-bottom, 0px)); z-index: 7; width: 58px; height: 58px; border-radius: 50%; border: 0; background: var(--accent); color: var(--accent-ink); display: grid; place-items: center; box-shadow: 0 8px 22px rgba(0,0,0,.35); }
-.fab .ico { width: 28px; height: 28px; stroke-width: 2.4; }
+.fab .ico { width: 26px; height: 26px; stroke-width: 2; }
 
 /* Mapa */
 .map-wrap { position: relative; flex: 1; min-height: 300px; overflow: hidden; background: var(--bg); touch-action: none; }
@@ -129,7 +125,7 @@ nav.tabs button[aria-current="page"] { color: var(--accent); background: color-m
 .map-ctrl { position: absolute; right: 10px; top: 56px; z-index: 2; display: flex; flex-direction: column; gap: 8px; }
 .map-ctrl .btn { width: 44px; height: 44px; padding: 0; border-radius: 12px; box-shadow: var(--shadow); font-size: 20px; }
 .map-ctrl .btn.on { color: var(--me); border-color: var(--me); }
-.map-note { position: absolute; left: 10px; bottom: 8px; z-index: 2; max-width: calc(100% - 20px); font-size: 11.5px; color: var(--muted); background: color-mix(in srgb, var(--card) 85%, transparent); padding: 4px 8px; border-radius: 8px; }
+.map-note { position: absolute; left: 10px; bottom: 8px; z-index: 2; max-width: calc(100% - 20px); font-size: 12px; color: var(--muted); background: color-mix(in srgb, var(--card) 85%, transparent); padding: 4px 8px; border-radius: 8px; }
 .map-pop { position: absolute; left: 10px; right: 10px; bottom: 64px; z-index: 3; }
 .map-pop .find { box-shadow: 0 10px 30px rgba(0,0,0,.35), inset 4px 0 0 var(--cc, var(--accent)); }
 .map-pop .acts { display: flex; gap: 8px; margin-top: 8px; flex-wrap: wrap; }
@@ -154,11 +150,11 @@ nav.tabs button[aria-current="page"] { color: var(--accent); background: color-m
 /* Navigácia (kompas) */
 .compass { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 6px 0; }
 .compass .dial { position: relative; width: 220px; height: 220px; border-radius: 50%; border: 2px solid var(--line); background: var(--card-2); }
-.compass .dial .n { position: absolute; left: 50%; top: 6px; transform: translateX(-50%); font-weight: 800; color: var(--danger); }
+.compass .dial .n { position: absolute; left: 50%; top: 6px; transform: translateX(-50%); font-weight: 700; color: var(--danger); }
 .compass .rose { position: absolute; inset: 0; transition: transform .25s linear; }
 .compass .needle { position: absolute; inset: 0; transition: transform .25s linear; }
 .compass .needle svg, .compass .rose svg { width: 100%; height: 100%; }
-.compass .dist { font-size: 34px; font-weight: 800; font-variant-numeric: tabular-nums; }
+.compass .dist { font-size: 34px; font-weight: 700; font-variant-numeric: tabular-nums; }
 .compass .sub { color: var(--muted); font-size: 13px; text-align: center; }
 
 /* Dialóg */
@@ -195,7 +191,7 @@ legend { padding: 0; margin-bottom: 6px; font-size: 13px; color: var(--muted); f
 .photo-strip { display: flex; flex-wrap: wrap; gap: 8px; }
 .photo-strip .ph { position: relative; width: 84px; height: 84px; border-radius: 12px; overflow: hidden; border: 1px solid var(--line); padding: 0; background: var(--card-2); }
 .photo-strip .ph img { width: 100%; height: 100%; object-fit: cover; display: block; }
-.photo-strip .ph .cover { position: absolute; left: 4px; top: 4px; background: var(--accent); color: var(--accent-ink); font-size: 10px; font-weight: 800; border-radius: 6px; padding: 1px 5px; }
+.photo-strip .ph .cover { position: absolute; left: 4px; top: 4px; background: var(--accent); color: var(--accent-ink); font-size: 10px; font-weight: 700; border-radius: 6px; padding: 1px 5px; }
 .photo-strip label.add { width: 84px; height: 84px; border-radius: 12px; border: 1.5px dashed var(--line); display: grid; place-items: center; text-align: center; font-size: 11px; cursor: pointer; padding: 4px; }
 .photo-strip label.add .ico { width: 24px; height: 24px; display: block; margin: 0 auto 2px; }
 .photo-edit .prev { position: relative; overflow: hidden; touch-action: none; border-radius: 12px; background: var(--card-2); user-select: none; -webkit-user-select: none; }
@@ -251,7 +247,7 @@ h3.sec { margin-top: 6px; }
 .area-pick input { width: 20px; height: 20px; padding: 0; flex: none; }
 .area-pick .a-txt { display: flex; flex-direction: column; gap: 2px; min-width: 0; font-size: 14px; }
 .area-pick .a-txt b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.area-pick .a-txt .muted { font-size: 12.5px; }
+.area-pick .a-txt .muted { font-size: 13px; }
 .area-btn { flex: none; width: 44px; border: 1px solid var(--line); border-radius: 12px; background: var(--card-2); color: var(--fg); }
 .area-btn.del { color: var(--danger); }
 .area-acts { display: flex; flex-wrap: wrap; gap: 8px; margin: 4px 0 8px; }
@@ -273,6 +269,30 @@ dialog.confirm p { margin-bottom: 14px; font-weight: 600; }
 .base-set { margin: 0; }
 /* vyčerpané nálezisko („už nič“) */
 .find.gone .thumb, .find.gone .t { opacity: .55; }
+.toast { display: flex; align-items: center; gap: 12px; }
+.toast[hidden] { display: none; }
+.toast-act { flex: none; border: 0; background: none; color: var(--accent); font: inherit; font-weight: 700; padding: 6px 4px; min-height: 36px; cursor: pointer; text-transform: uppercase; letter-spacing: .02em; }
+.sel-bar { position: sticky; top: 0; z-index: 5; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 10px 12px; margin-bottom: 10px; border-radius: 16px; background: var(--card-2); border: 1px solid var(--accent); box-shadow: var(--shadow); }
+.sel-bar b { flex: 1 1 auto; }
+.sel-acts { display: flex; flex-wrap: wrap; gap: 6px; }
+.find.pick .thumb { position: relative; }
+.find.pick .thumb::after { content: ""; position: absolute; right: 2px; bottom: 2px; width: 18px; height: 18px; border-radius: 50%; background: var(--card); border: 2px solid var(--muted); }
+.find.pick.picked { border-color: var(--accent); background: var(--card-2); }
+.find.pick.picked .thumb::after { background: var(--accent); border-color: var(--accent); }
+.track-row.pick .track { border-style: dashed; }
+.track-row.pick.picked .track { border-style: solid; border-color: var(--accent); background: var(--card-2); }
+.vis-line { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.vis-line .sel-open { margin: 0 0 10px; }
+.tag-chips { margin-top: 6px; }
+.tag-pick { flex-wrap: wrap; overflow: visible; margin-top: -4px; }
+.swatches.small button { width: 32px; height: 32px; }
+.intro { text-align: center; display: flex; flex-direction: column; gap: 12px; align-items: center; padding: 6px 0; }
+.intro .big .ico { width: 56px; height: 56px; color: var(--accent); }
+.intro p { color: var(--muted); line-height: 1.5; }
+.intro-dots { display: flex; gap: 6px; }
+.intro-dots i { width: 8px; height: 8px; border-radius: 50%; background: var(--line); }
+.intro-dots i.on { background: var(--accent); }
+.intro .btn.block { width: 100%; }
 /* štatistiky: stĺpce podľa mesiacov */
 .stat-cat { border-left: 4px solid var(--cc, var(--accent)); padding: 4px 0 4px 10px; }
 .stat-h { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
@@ -286,7 +306,7 @@ dialog.confirm p { margin-bottom: 14px; font-weight: 600; }
 .mbar.best i { color: var(--fg); font-weight: 700; }
 /* hľadanie v mape */
 .srch-res .menu-item span { display: flex; flex-direction: column; min-width: 0; }
-.srch-res .menu-item small { font-size: 12.5px; }
+.srch-res .menu-item small { font-size: 13px; }
 .warn-note { color: var(--warn); font-weight: 600; margin: 8px 0 6px; }
 /* výškový profil plánu trasy */
 .map-wrap .map-plan .plan-prof { position: static; inset: auto; flex: 1 1 100%; order: 1; width: 100%; height: 44px; display: block; }
@@ -303,7 +323,6 @@ dialog.confirm p { margin-bottom: 14px; font-weight: 600; }
 .rec-bar .rec-info span { color: var(--muted); font-variant-numeric: tabular-nums; }
 .rec-dot { width: 12px; height: 12px; border-radius: 50%; background: var(--danger); flex: none; animation: recblink 1.4s ease-in-out infinite; }
 @keyframes recblink { 50% { opacity: .25; } }
-body.recording .fab { bottom: calc(140px + env(safe-area-inset-bottom, 0px)); }
 body.recording main { padding-bottom: 170px; }
 body.recording main.map-view { padding-bottom: calc(122px + env(safe-area-inset-bottom, 0px)); }
 body.recording .toast { bottom: calc(210px + env(safe-area-inset-bottom, 0px)); }
@@ -339,7 +358,7 @@ a.menu-item { text-decoration: none; }
 .map-nav .nav-info { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.25; }
 .map-nav .nav-t { font-size: 13px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .map-nav b { font-size: 22px; font-variant-numeric: tabular-nums; }
-.map-nav #mn-sub { font-size: 12.5px; color: var(--muted); }
+.map-nav #mn-sub { font-size: 13px; color: var(--muted); }
 .map-nav .nav-acts { flex: none; display: flex; flex-direction: column; gap: 6px; }
 .map-nav.arrived { border-color: var(--accent); }
 .map-nav.arrived #mn-sub { color: var(--accent); font-weight: 600; }
@@ -362,7 +381,7 @@ a.menu-item { text-decoration: none; }
 .style-opt:has(input:checked) { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent) inset; }
 .style-opt input { width: 20px; height: 20px; padding: 0; flex: none; }
 .style-opt .st-txt { display: flex; flex-direction: column; gap: 2px; font-size: 14px; }
-.style-opt .st-txt .muted { font-size: 12.5px; }
+.style-opt .st-txt .muted { font-size: 13px; }
 .sw { flex: none; width: 46px; height: 46px; border-radius: 10px; border: 1px solid var(--line); }
 .sw-std { background: linear-gradient(160deg, transparent 46%, #f2c14e 46% 52%, transparent 52%), linear-gradient(20deg, #cde3c0 0 40%, #b9d6ef 40% 55%, #ece8dc 55%); }
 .sw-hike { background: repeating-linear-gradient(115deg, transparent 0 7px, #b8402a 7px 9px, transparent 9px 18px), linear-gradient(20deg, #8fc48a 0 60%, #cfe3c4 60%); }
@@ -370,8 +389,6 @@ a.menu-item { text-decoration: none; }
 .sw-night { background: linear-gradient(160deg, transparent 46%, #b08a3c 46% 52%, transparent 52%), linear-gradient(20deg, #1c2a24 0 40%, #1c3346 40% 55%, #10161b 55%); }
 .sw-air { background: linear-gradient(160deg, transparent 46%, #f2f2f2 46% 50%, transparent 50%), radial-gradient(circle at 30% 35%, #4d6b3a 0 18%, transparent 19%), radial-gradient(circle at 70% 70%, #3f5a30 0 22%, transparent 23%), linear-gradient(20deg, #6f7f4a 0 40%, #a69a6a 40% 60%, #55703f 60%); }
 .map-ctrl .btn.rec { color: var(--danger); border-color: var(--danger); }
-@media (min-width: 900px) { .fab { right: calc(50% - 340px); } main.map-view ~ .fab { right: 18px; } }
-main.map-view ~ .fab { bottom: calc(150px + env(safe-area-inset-bottom, 0px)); width: 50px; height: 50px; right: 13px; }
 .rec-bar .btn.icon { width: 38px; min-height: 38px; flex: none; }
 body.rec-paused .rec-dot { background: var(--warn); animation: none; }
 /* Tipy v zozname (sezóna, záloha) */
@@ -402,7 +419,7 @@ dialog.lock form { max-width: 340px; margin: 0 auto; min-height: 100%; justify-c
 dialog.lock .lock-ico { width: 54px; height: 54px; color: var(--accent); align-self: center; stroke-width: 1.5; }
 dialog.lock input { text-align: center; font-size: 26px; letter-spacing: 8px; }
 /* SOS: tlačidlo v hlavičke a na zámku, celá obrazovka nad všetkým (aj nad zámkom) */
-.btn.sos-btn { background: #c62828; border-color: #c62828; color: #fff; font-weight: 800; letter-spacing: .06em; min-width: 52px; }
+.btn.sos-btn { background: #c62828; border-color: #c62828; color: #fff; font-weight: 700; letter-spacing: .06em; min-width: 52px; }
 dialog.lock .sos-lock { color: #fff; background: #c62828; border-color: #c62828; font-weight: 700; margin-top: 8px; }
 dialog.sos { width: 100vw; height: 100dvh; max-width: none; max-height: none; margin: 0; border: 0; border-radius: 0; background: var(--bg); }
 dialog.sos::backdrop { background: var(--bg); }
@@ -412,45 +429,147 @@ dialog.sos .sos-head h2 { flex: 1; color: #e53935; font-size: 22px; line-height:
 dialog.sos .sos-head .btn.icon { width: 44px; height: 44px; flex: none; }
 #sos-title:focus, #gal-title:focus { outline: none; }
 dialog.sos .sos-pos { border: 1px solid var(--line); border-radius: 16px; background: var(--card); padding: 14px; text-align: center; }
-dialog.sos .sos-coords { font-size: 24px; font-weight: 800; font-variant-numeric: tabular-nums; user-select: text; -webkit-user-select: text; word-break: break-word; }
+dialog.sos .sos-coords { font-size: 24px; font-weight: 700; font-variant-numeric: tabular-nums; user-select: text; -webkit-user-select: text; word-break: break-word; }
 dialog.sos .sos-dm { font-size: 15px; margin-top: 4px; user-select: text; -webkit-user-select: text; }
 dialog.sos .sos-meta { color: var(--muted); font-size: 14px; margin-top: 6px; }
 dialog.sos .sos-near { font-weight: 600; margin-top: 6px; }
 dialog.sos a.btn { text-decoration: none; justify-content: center; }
-dialog.sos .sos-call { background: #c62828; border-color: #c62828; color: #fff; font-size: 20px; font-weight: 800; min-height: 64px; }
+dialog.sos .sos-call { background: #c62828; border-color: #c62828; color: #fff; font-size: 20px; font-weight: 700; min-height: 64px; }
 dialog.sos .sos-mr { border-color: #c62828; font-weight: 700; min-height: 52px; }
 dialog.sos .sos-sms { font-weight: 700; min-height: 52px; }
 dialog.sos .sos-note { color: var(--muted); font-size: 13px; }
+dialog.sos .sos-cancel { margin-top: auto; min-height: 50px; flex: none; }
 .link-btn { background: none; border: 0; color: var(--muted); text-decoration: underline; padding: 8px; font-size: 13px; }
+/* ===== Vzhľad 2: pokojné plochy bez rámikov, plávajúca lišta, okná vysúvané zdola ===== */
+:root { --navh: calc(78px + env(safe-area-inset-bottom, 0px)); --rech: 0px; --float: 0 6px 20px rgba(0,0,0,.26); }
+body.recording { --rech: 62px; }
+.card, .find, .track { border: 0; box-shadow: none; border-radius: 20px; }
+.find, .track { padding: 8px 12px 8px 8px; transition: transform .12s ease, background .15s ease; }
+.track { padding: 10px 12px 10px 10px; }
+.btn, .chip { transition: transform .12s ease, background .15s ease; }
+.find:active, .track:active, .btn:active, .chip:active { transform: scale(.98); }
+.find .thumb { width: 64px; height: 64px; border-radius: 16px; background: color-mix(in srgb, var(--cc, var(--accent)) 20%, var(--card-2)); }
+.find .s .cdot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--cc, var(--accent)); margin-right: 6px; vertical-align: 1px; }
+.find .d { font-size: 12px; font-weight: 500; line-height: 1.35; }
+.find .d b { display: block; font-size: 15px; font-weight: 700; color: var(--fg); font-variant-numeric: tabular-nums; }
+.find.pick.picked, .track-row.pick.picked .track { box-shadow: inset 0 0 0 2px var(--accent); }
+.track-row.pick .track { border: 0; }
+.track.live { box-shadow: inset 0 0 0 2px var(--danger); }
+.track-row.fresh .track { box-shadow: inset 0 0 0 2px var(--accent); }
+.track .ti { border-radius: 14px; }
+/* tlačidlá a polia: tónované plochy namiesto rámikov */
+.btn { border-color: transparent; background: var(--card-2); border-radius: 999px; }
+.btn:hover { background: var(--line); }
+.btn.primary { background: var(--accent); border-color: var(--accent); }
+.btn.danger-fill { background: var(--danger); }
+.btn.sos-btn, .btn.sos-btn:hover { background: #c62828; min-height: 34px; min-width: 0; padding: 4px 13px; font-size: 12px; }
+input, select, textarea { border-color: transparent; border-radius: 14px; }
+.toolbar input[type="search"] { border-radius: 999px; padding-left: 16px; background: var(--card); }
+.filt-btn { flex: none; background: var(--card); }
+.filt-btn.on { color: var(--accent); box-shadow: inset 0 0 0 2px var(--accent); }
+.chip { border: 0; padding: 7px 13px; }
+.chip.on { background: color-mix(in srgb, var(--cc, var(--accent)) 26%, var(--card)); box-shadow: inset 0 0 0 1.5px var(--cc, var(--accent)); }
+dialog .chip { background: var(--card-2); }
+dialog .chip.on { background: color-mix(in srgb, var(--cc, var(--accent)) 26%, var(--card-2)); }
+/* jeden riadok filtrov: kategórie a štítky sa posúvajú spolu */
+.chips-row { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; margin: 0 -16px; padding: 0 16px 2px; }
+.chips-row::-webkit-scrollbar { display: none; }
+.chips-row .chips { display: contents; }
+.count-line .btn.small { background: transparent; color: var(--muted); padding: 5px 8px; }
+/* hlavička: veľký nadpis karty vľavo */
+header.top { display: flex; justify-content: space-between; border-bottom: 0; padding: 14px 16px 6px; max-width: 720px; width: 100%; margin: 0 auto; }
+header.top .brand { text-align: left; font-size: 26px; font-weight: 700; letter-spacing: -.01em; padding: 0 2px; font-family: var(--f-display, inherit); }
+header.top .tr .btn.icon { background: transparent; }
+body.on-map header.top { position: fixed; left: 0; right: 0; top: env(safe-area-inset-top, 0px); max-width: none; background: transparent; pointer-events: none; padding: 10px 10px 0; }
+body.on-map header.top .brand { visibility: hidden; }
+body.on-map header.top .tr > * { pointer-events: auto; box-shadow: var(--float); }
+body.on-map header.top .tr .btn.icon { background: var(--card); }
+/* spodná lišta pláva nad obsahom, tlačidlo + je v nej */
+main { padding-bottom: calc(var(--navh) + var(--rech) + 24px); }
+body.recording main { padding-bottom: calc(var(--navh) + var(--rech) + 24px); }
+main.map-view, body.recording main.map-view { padding: 0; }
+nav.tabs { left: 12px; right: 12px; bottom: calc(10px + env(safe-area-inset-bottom, 0px)); display: flex; align-items: center; gap: 2px; max-width: 520px; margin: 0 auto;
+  border: 1px solid var(--line); border-radius: 999px; padding: 6px; box-shadow: var(--float); }
+nav.tabs button[data-tab] { flex: 1 1 0; min-width: 0; border-radius: 999px; padding: 7px 0 6px; transition: background .2s ease, color .2s ease; }
+nav.tabs button[data-tab] span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+nav.tabs .fab { position: static; flex: none; width: 50px; height: 50px; margin: 0 4px; padding: 0; display: grid; border-radius: 50%; background: var(--accent); color: var(--accent-ink); box-shadow: none; transition: transform .12s ease; }
+nav.tabs .fab:active { transform: scale(.94); }
+.rec-bar { left: 12px; right: 12px; bottom: calc(var(--navh) + 2px); max-width: 520px; margin: 0 auto; border: 0; border-radius: 18px; box-shadow: var(--float); }
+.toast, body.recording .toast { bottom: calc(var(--navh) + var(--rech) + 14px); border: 0; border-radius: 16px; }
+/* mapa na celú plochu */
+.map-top { display: flex; flex-direction: column; gap: 8px; }
+.map-top .chips .chip { box-shadow: var(--float); }
+.map-search { align-self: flex-start; max-width: calc(100% - 112px); height: 40px; border: 0; border-radius: 999px; background: var(--card); color: var(--muted); box-shadow: var(--float);
+  padding: 0 16px 0 12px; display: inline-flex; align-items: center; gap: 8px; font-weight: 500; white-space: nowrap; overflow: hidden; }
+.map-ctrl { top: 106px; gap: 0; padding: 4px; border-radius: 18px; background: var(--card); box-shadow: var(--float); }
+.map-ctrl .btn { width: 42px; height: 42px; border: 0; border-radius: 14px; background: transparent; box-shadow: none; }
+.map-ctrl .btn.on { color: var(--me); background: color-mix(in srgb, var(--me) 16%, transparent); }
+.map-ctrl .btn.rec { color: var(--danger); background: color-mix(in srgb, var(--danger) 14%, transparent); }
+@media (pointer: coarse) { .map-ctrl [data-map="in"], .map-ctrl [data-map="out"] { display: none; } }
+.map-note { bottom: calc(var(--navh) + var(--rech) + 6px); }
+body.on-map .toast { bottom: calc(var(--navh) + var(--rech) + 150px); }
+dialog .toast { bottom: 96px; }
+.map-nav, .map-plan { bottom: calc(var(--navh) + var(--rech) + 58px); }
+.map-pop { left: 8px; right: 8px; bottom: calc(var(--navh) + var(--rech) + 6px); background: var(--card); border-radius: 22px; padding: 6px 8px 10px; box-shadow: 0 8px 28px rgba(0,0,0,.32); animation: sheet-up .2s ease-out; }
+.map-pop::before { content: ""; display: block; width: 36px; height: 4px; border-radius: 2px; background: var(--line); margin: 2px auto 4px; }
+.map-pop .find { background: transparent; box-shadow: none; }
+.map-pop .acts { margin-top: 4px; }
+.map-pop .acts .btn { box-shadow: none; }
+.map-pop .acts .btn.primary { flex: 1; }
+.map-wrap.navigating .map-pop { bottom: calc(var(--navh) + var(--rech) + 170px); }
+/* okno: tlačidlá Zrušiť a Uložiť ostávajú na dosah dole */
+dialog { border: 0; border-radius: 24px; }
+.dlg-grab { display: none; }
+#dlg-actions { position: sticky; bottom: -18px; z-index: 1; margin: 0 -18px -18px; padding: 10px 18px 14px; background: var(--card); }
+@media (max-width: 640px) {
+  dialog#dlg { margin: auto 0 0; width: 100%; max-width: 100%; border-radius: 24px 24px 0 0; max-height: 94dvh; }
+  dialog#dlg form { max-height: 94dvh; padding-top: 0; }
+  dialog#dlg[open] { animation: sheet-up .22s cubic-bezier(.2, .8, .2, 1); }
+  .dlg-grab { display: block; flex: none; position: sticky; top: 0; z-index: 2; height: 22px; margin: 0 -18px -8px; background: var(--card); touch-action: none; cursor: grab; }
+  .dlg-grab::before { content: ""; position: absolute; left: 50%; top: 9px; width: 40px; height: 4px; margin-left: -20px; border-radius: 2px; background: var(--line); }
+  #dlg-title { touch-action: none; }
+  dialog#dlg .dlg-x { top: 20px; }
+  #dlg-actions { padding-bottom: calc(14px + env(safe-area-inset-bottom, 0px)); }
+  #dlg-actions .btn { flex: 1; min-height: 46px; }
+}
+@keyframes sheet-up { from { transform: translateY(48px); opacity: 0; } }
+@keyframes view-in { from { opacity: 0; transform: translateY(6px); } }
+main.enter:not(.map-view) > * { animation: view-in .18s ease-out; }
+@media (prefers-reduced-motion: reduce) {
+  dialog#dlg[open], main.enter > *, .map-pop { animation: none !important; }
+  .find, .track, .btn, .chip, nav.tabs .fab { transition: none; }
+}
+/* prázdne stavy: kresba a jedno tlačidlo */
+.empty .art { display: block; width: 176px; height: 120px; margin: 0 auto 10px; fill: none; stroke: var(--muted); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.empty .art .hl { stroke: var(--accent); fill: color-mix(in srgb, var(--accent) 22%, transparent); }
+.empty .art .dash { stroke-dasharray: 2 8; }
+.empty h2 { font-size: 20px; }
+.empty .btn.primary { min-height: 46px; padding: 10px 22px; }
 </style>
 </head>
 <body>
 <header class="top">
-  <div class="tl">
-    <button class="btn icon" id="btn-settings" data-i18n-aria="settings" data-i18n-title="settings">
-      <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>
-    </button>
-  </div>
-  <button class="brand" id="btn-home" data-i18n-aria="homeAria"><span class="b1">Spitalik</span><span class="b2">Universal Tracker</span></button>
+  <button class="brand" id="btn-home" data-i18n-aria="homeAria"><span id="top-title"></span></button>
   <div class="tr">
     <button class="btn small" id="btn-install" hidden data-i18n="install">Install</button>
+    <button class="btn icon" id="btn-settings" data-i18n-aria="settings" data-i18n-title="settings"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
     <button class="btn small sos-btn" id="btn-sos" data-i18n-aria="sosTitle" data-i18n-title="sosTitle">SOS</button>
   </div>
 </header>
 
 <main id="view" data-tab="list"></main>
 
-<button class="fab" id="btn-add" data-i18n-aria="addFind" data-i18n-title="addFind"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
-
 <nav class="tabs" id="tabs" data-i18n-aria="navAria">
   <button data-tab="list"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 6h13M8 12h13M8 18h13"/><circle cx="3.5" cy="6" r="1"/><circle cx="3.5" cy="12" r="1"/><circle cx="3.5" cy="18" r="1"/></svg><span data-i18n="tabList">Finds</span></button>
   <button data-tab="map"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2z"/><path d="M9 4v14M15 6v14"/></svg><span data-i18n="tabMap">Map</span></button>
+  <button class="fab" id="btn-add" data-i18n-aria="addFind" data-i18n-title="addFind"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
   <button data-tab="tracks"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="19" r="2"/><circle cx="19" cy="5" r="2"/><path d="M7 19h8.5a3.5 3.5 0 0 0 0-7h-7a3.5 3.5 0 0 1 0-7H17"/></svg><span data-i18n="tabTracks">Tracks</span></button>
   <button data-tab="cats"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/></svg><span data-i18n="tabCats">Categories</span></button>
 </nav>
 
 <dialog id="dlg">
   <form id="dlg-form" method="dialog" novalidate>
+    <div class="dlg-grab" id="dlg-grab" aria-hidden="true"></div>
     <button type="button" class="dlg-x" id="dlg-x" data-i18n-aria="close"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
     <h2 id="dlg-title"></h2>
     <div id="dlg-body" class="stack"></div>
@@ -510,6 +629,7 @@ dialog.sos .sos-note { color: var(--muted); font-size: 13px; }
       <button type="button" class="btn icon" id="sos-close" data-i18n-aria="close" data-i18n-title="close"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
     </div>
     <div id="sos-body"></div>
+    <button type="button" class="btn block sos-cancel" id="sos-cancel" data-i18n="cancel">Cancel</button>
   </div>
 </dialog>
 
