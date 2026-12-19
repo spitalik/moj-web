@@ -2290,6 +2290,32 @@ async function asyncTests() {
     assert.ok(land, 'chýba rozloženie na šírku');
     ['.tabbar { grid-column: 1', '.night-stop', 'safe-area-inset-left'].forEach(x => assert.ok(land.split('\n}')[0].includes(x), 'na šírku chýba ' + x));
   });
+
+  await at('vzhľad: posledná noc ako veľké číslo so stĺpcami a štítkami, plávajúca lišta, podvrhnutá noc', async () => {
+    const N = (date, duration, latency) => ({ date, quality: 3, duration, latency, wakes: 1, energy: 4 });
+    setData({ nights: [N('2026-11-01', 6.5, 10), N('2026-11-02', 8, 15), N('2026-11-03', 7.5, 20)] });
+    click({ tab: 'today' });
+    let v = view();
+    const hero = v.slice(v.indexOf('Posledná noc'));
+    assert.ok(/<div class="hero-num">[^<]*7[^<]*<\/div>/.test(hero), 'dĺžka spánku ako veľké číslo');
+    assert.strictEqual((hero.match(/<rect/g) || []).length, 3, 'stĺpec za každú noc');
+    assert.strictEqual((hero.match(/<rect class="on"/g) || []).length, 1, 'zvýraznená je len posledná noc');
+    assert.ok(hero.includes('<span class="tag"><b>20 min</b>') && hero.includes('<b>1×</b>') && hero.includes('<b>4/5</b>'), 'zaspávanie, budenia a energia ako štítky');
+    assert.ok(!hero.includes('class="stats"'), 'stará mriežka čísel ostala');
+    // jedna noc: stĺpce by nič neukázali
+    setData({ nights: [N('2026-11-03', 7.5, 20)] });
+    assert.ok(view().includes('hero-num') && !view().includes('class="mini"'), 'stĺpce pri jedinej noci');
+    // podvrhnuté údaje zo zálohy sa do karty nedostanú ako HTML
+    setData({ nights: [N('2026-11-02', 8, 15), { date: '2026-11-03', quality: 3, duration: '<img src=x onerror=alert(1)>', latency: '"><script>x</script>', wakes: 1, energy: 4 }] });
+    v = view();
+    assert.ok(!v.includes('<img') && !v.includes('<script') && !v.includes('onerror'), 'podvrhnutá noc sa vypísala ako HTML');
+    setData({});
+    const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
+    assert.ok(/\.tabbar \{[^}]*border-radius: 28px/.test(html) && !/\.tabbar \{[^}]*border-top: 1px/.test(html), 'spodná lišta nie je plávajúca');
+    assert.ok(html.includes('.tab[aria-current="page"] svg { background: var(--lamp)'), 'aktívna záložka nemá vyplnenú pilulku');
+    assert.ok(/\.q > h2 \{ margin-bottom: auto/.test(html), 'ranný záznam: možnosti a Ďalej nie sú dole');
+    assert.ok(/prefers-reduced-motion: no-preference\) \{\s*\.btn, \.chip/.test(html), 'prechody musia rešpektovať obmedzenie pohybu');
+  });
   console.log(ok + ' testov prešlo');
 }
 asyncTests();

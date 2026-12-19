@@ -30,7 +30,7 @@
   const TOLS = [3, 5, 10, 15, 20];
   const GATE = { low: -42, medium: -52, high: -62 };   // od akej hlasitosti (dBFS) appka tón hľadá
   // notation "sk" = stredoeurópske názvy (H a B), "en" = anglické (B a B♭)
-  const defaults = () => ({ theme: "dark", lang: I18.DEFAULT, inst: "guitar", tuning: "std", a4: 440, notation: "sk", accidental: "sharp",
+  const defaults = () => ({ theme: "dark", lang: I18.detect(), inst: "guitar", tuning: "std", a4: 440, notation: "sk", accidental: "sharp",
     tol: 10, gate: "medium", transpose: "c", custom: [], installDismissed: false,
     stringMode: "auto", views: {}, temper: "equal", temperKey: 0, bpm: 100, beats: 4,
     capo: {}, harm: {}, sub: 1, accent: "2111", click: "beep", trOn: false, trStep: 5, trBars: 4, trTarget: 140, drone: 0,
@@ -208,7 +208,7 @@
   function applyTheme() {
     document.documentElement.setAttribute("data-theme", SET.theme);
     const light = SET.theme === "light" || (SET.theme === "system" && lightQuery.matches);
-    $("#theme-color").setAttribute("content", light ? "#f3f5fa" : "#141a2d");
+    $("#theme-color").setAttribute("content", light ? "#f6f7fb" : "#05060a");
   }
   lightQuery.addEventListener("change", applyTheme);
 
@@ -222,20 +222,18 @@
   function resetTuned() { UI.tuned = {}; UI.lock = null; if (L) { L.tracker.reset(); L.inTune = null; } resetVis(); }
 
   // ---------- Ladiť ----------
-  // Ručička: ±50 centov = ±60°. Stred kruhu (160, 170), polomer 140.
-  const CX = 160, CY = 170, R = 140, DEG = 1.2;
-  const pt = (deg, r) => { const a = deg * Math.PI / 180; return [(CX + r * Math.sin(a)).toFixed(1), (CY - r * Math.cos(a)).toFixed(1)]; };
+  // Stupnica: vodorovná, ±50 centov = ±140 bodov okolo stredu 160; kapsula (#t-needle) sa posúva do strán.
+  const SX = 160, SPC = 2.8;
   function gaugeSvg() {
-    let h = '<svg viewBox="0 0 320 180" aria-hidden="true">';
-    const z = SET.tol * DEG, [x1, y1] = pt(-z, R), [x2, y2] = pt(z, R);
-    h += '<path class="zone" d="M' + x1 + " " + y1 + " A" + R + " " + R + " 0 0 1 " + x2 + " " + y2 + '"/>';
+    let h = '<svg class="scale" viewBox="0 0 320 76" aria-hidden="true">';
+    const z = SET.tol * SPC;
+    h += '<rect class="zone" x="' + (SX - z).toFixed(1) + '" y="6" width="' + (2 * z).toFixed(1) + '" height="48" rx="10"/>';
     for (let c = -50; c <= 50; c += 5) {
-      const major = c % 25 === 0, [a, b] = pt(c * DEG, R - (major ? 22 : 12)), [e, f] = pt(c * DEG, R - 4);
-      h += '<line class="tick' + (major ? " major" : "") + '" x1="' + a + '" y1="' + b + '" x2="' + e + '" y2="' + f + '"/>';
-      if (major) { const [lx, ly] = pt(c * DEG, R + 14); h += '<text class="lbl" x="' + lx + '" y="' + ly + '">' + (c > 0 ? "+" + c : c < 0 ? "−" + -c : "0") + "</text>"; }
+      const major = c % 25 === 0, x = SX + c * SPC, hh = major ? 30 : 16;
+      h += '<rect class="tick' + (major ? " major" : "") + '" x="' + (x - 1).toFixed(1) + '" y="' + (30 - hh / 2) + '" width="2" height="' + hh + '" rx="1"/>';
+      if (major) h += '<text class="lbl" x="' + x.toFixed(1) + '" y="74">' + (c > 0 ? "+" + c : c < 0 ? "−" + -c : "0") + "</text>";
     }
-    // ručička je len pri stupnici, stred ostáva pre veľký názov tónu
-    h += '<g class="needle" id="t-needle"><line x1="' + CX + '" y1="' + (CY - R + 48) + '" x2="' + CX + '" y2="' + (CY - R - 4) + '"/><circle cx="' + CX + '" cy="' + (CY - R - 4) + '" r="5"/></g>';
+    h += '<g class="needle" id="t-needle"><g class="cap"><rect class="body" x="146" y="4" width="28" height="52" rx="14"/><rect class="core" x="158.5" y="14" width="3" height="32" rx="1.5"/></g></g>';
     return h + "</svg>";
   }
   function stringsHtml(active) {
@@ -250,7 +248,7 @@
       if (UI.lock === i) cls.push("lock");
       if (UI.tuned[i]) cls.push("ok");
       const aria = T((grid ? "noteAria" : "stringAria") + (UI.tuned[i] ? "Tuned" : ""), { n: n - i, note: noteText(m) });
-      h += '<button class="' + cls.join(" ") + '" data-str="' + i + '" type="button" aria-pressed="' + (UI.lock === i) + '" aria-label="' + esc(aria) + '">' +
+      h += '<button class="' + cls.join(" ") + '" data-str="' + i + '" type="button" aria-pressed="' + (UI.lock === i) + '" aria-label="' + esc(aria) + '"' + (UI.just === i ? " data-just" : "") + ">" +
         (grid ? "" : '<span class="num">' + (n - i) + ".</span>") + "<b>" + noteHtml(m) + "</b></button>";
     });
     return h + "</div>";
@@ -694,6 +692,14 @@
     x.fillStyle = "rgba(127,127,127,.55)"; x.fillRect(w / 2 - 1, y0 - 6, 2, rh * 3 + gap * 2 + 12);
   }
 
+  // ikony zobrazení a kapodastra (čiary v štýle ikon lišty)
+  const svgI = d => '<svg viewBox="0 0 24 24" aria-hidden="true">' + d + "</svg>";
+  const VIEW_ICONS = {
+    instrument: svgI('<path d="M15 3l6 6"/><path d="M13.5 10.5l4-4"/><path d="M11 9.5c-1.7-.9-4-.5-5.3.8-.9.9-.9 2-1.5 2.6-1.3 1.2-1.6 2.7-.5 4.3 1.6 1.9 4 1.7 5.2.5.6-.6 1.7-.6 2.6-1.5 1.3-1.3 1.7-3.6.8-5.3"/><path d="M8 13.5l2.5 2.5"/>'),
+    gauge: svgI('<path d="M3 15h18"/><path d="M6 12v6M9 13.5v3M15 13.5v3M18 12v6"/><rect x="10.5" y="7" width="3" height="12" rx="1.5"/>'),
+    strobe: svgI('<path d="M3 6h3M9 6h3M15 6h3M5 12h3M11 12h3M17 12h3M3 18h3M9 18h3M15 18h3"/>')
+  };
+  const CAPO_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true" width="16" height="16" style="stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round"><path d="M4 9h16"/><path d="M6 5v14M12 5v14M18 5v14"/></svg>';
   function viewTune() {
     const ins = curInst(), tu = curTuning();
     // tune-a / tune-b: na výšku sa nezobrazia (display: contents), na šírku sú pravý stĺpec vedľa ladičky
@@ -702,16 +708,17 @@
       (temperLabel() ? " · " + esc(temperLabel()) : "") + (capoOf() ? " · " + esc(T("capoN", { n: capoOf() })) : "") + (harmOf() ? " · " + esc(T("harmShort" + harmOf())) : "") +
       '</span></span><span class="chev">›</span></button>';
     const iv = canvasView(), cur = curView(), vs = viewsFor();
-    // prepínač zobrazenia pre tento nástroj
+    // prepínač zobrazenia pre tento nástroj (ikony, názov pre čítačku a ako tip)
     h += '<div class="view-row"><div class="seg view-seg" role="group" aria-label="' + esc(T("viewLabel")) + '" style="--n:' + vs.length + '">' +
-      vs.map(v => '<button data-view="' + v + '" type="button" aria-pressed="' + (cur === v) + '">' + T({ instrument: "viewInstrument", gauge: "viewGauge", strobe: "viewStrobe" }[v]) + "</button>").join("") + "</div>";
+      vs.map(v => { const t = T({ instrument: "viewInstrument", gauge: "viewGauge", strobe: "viewStrobe" }[v]);
+        return '<button data-view="' + v + '" type="button" aria-pressed="' + (cur === v) + '" title="' + esc(t) + '">' + VIEW_ICONS[v] + '<span class="sr">' + t + "</span></button>"; }).join("") + "</div>";
     // kapodaster priamo pri nástroji: tlačidlo otvorí výber pražca
     if (CAPO_INST.includes(SET.inst) && tu) h += '<button class="capo-btn" data-act="capoPick" type="button" aria-pressed="' + (capoOf() > 0) + '" aria-label="' +
-      esc(capoOf() ? T("capoN", { n: capoOf() }) : T("capoOff")) + " – " + esc(T("capoLabel")) + '">' + T("capoShort") + " " + (capoOf() || "–") + "</button>";
+      esc(capoOf() ? T("capoN", { n: capoOf() }) : T("capoOff")) + " – " + esc(T("capoLabel")) + '">' + CAPO_ICON + T("capoShort") + " " + (capoOf() || "–") + "</button>";
     h += "</div></div>";
-    h += '<div class="card gauge' + (iv ? " instview" : "") + (cur === "strobe" ? " strobe" : "") + '" id="t-gauge" data-state="' + (L ? "listen" : "idle") + '">' + (iv ? '<div class="iv-top">' : gaugeSvg()) +
+    h += '<div class="gauge' + (iv ? " instview" : "") + (cur === "strobe" ? " strobe" : "") + '" id="t-gauge" data-state="' + (L ? "listen" : "idle") + '">' + (iv ? '<div class="iv-top">' : "") +
       '<div class="note" id="t-note">–</div>' + (iv ? "<div>" : "") +
-      '<div class="readout"><span id="t-cents"></span><span id="t-hz"></span></div>' +
+      '<div class="readout"><span id="t-cents"></span><span id="t-hz"></span></div>' + (iv ? "" : gaugeSvg()) +
       '<p class="status" id="t-status" aria-live="polite">' + T(L ? (tu ? "playString" : "playNote") : "tapStart") + "</p>" + (iv ? "</div></div>" : "") +
       '<p class="heard" id="t-heard"></p>' +
       (L && !iv ? traceSvg() : "") +
@@ -840,6 +847,14 @@
     else show(s, db, now);
   }
 
+  // Farba celej obrazovky podľa ladenia (ok / low / high); inak pozadie bez farby
+  function tint(state) {
+    const ph = $("#phone");
+    if (!ph) return;
+    const v = state === "ok" || state === "low" || state === "high" ? state : "";
+    if ((ph.dataset.tune || "") === v) return;
+    if (v) ph.dataset.tune = v; else delete ph.dataset.tune;
+  }
   const setTxt = (sel, t) => { const e = $(sel); if (e && e.textContent !== t) e.textContent = t; };
   let lastStrKey = "";
   function show(s, db, now) {
@@ -894,7 +909,8 @@
     g.setAttribute("data-state", state);
     if (canvasView()) feedInst(s, db, active, c, Math.abs(c) <= SET.tol);
     const nd = $("#t-needle");
-    if (nd) nd.style.transform = "rotate(" + (s ? Math.max(-50, Math.min(50, c)) * DEG : 0).toFixed(1) + "deg)";
+    if (nd) nd.style.transform = "translateX(" + (s ? Math.max(-50, Math.min(50, c)) * SPC : 0).toFixed(1) + "px)";
+    tint(state);
     const ne = $("#t-note");
     if (ne && ne.innerHTML !== note) ne.innerHTML = note;
     setTxt("#t-cents", centsTxt); setTxt("#t-hz", hzTxt); setTxt("#t-status", status); setTxt("#t-heard", heard);
@@ -905,6 +921,7 @@
       if (st) {
         const old = st.querySelector(".strings"), top = old ? old.scrollTop : 0;
         st.innerHTML = stringsHtml(active);
+        UI.just = null;
         // cimbal: mriežka tónov sa posúva, posun zachováme a znejúci tón ukážeme
         const g = st.querySelector(".strings.grid"), on = g && g.querySelector(".str.on");
         if (g) {
@@ -917,6 +934,7 @@
   }
   function markTuned(i, tu) {
     UI.tuned[i] = true;
+    UI.just = i;     // krátke „pulznutie“ práve naladenej struny (len pri najbližšom prekreslení strún)
     buzz();
     const same = tu.notes.map((m, j) => m === tu.notes[i] ? j : -1).filter(j => j >= 0);
     same.forEach(j => { UI.tuned[j] = true; });   // rovnaké struny (napr. balalajka) naraz
@@ -1489,7 +1507,7 @@
   function viewMetro() {
     let h = '<div class="head"><span class="eyebrow">' + T("rhythm") + "</span><h2>" + T("metronome") + "</h2></div>";
     h += '<div class="card metro"><div class="bpm"><button class="btn ghost" data-act="bpm" data-d="-1" type="button" aria-label="' + esc(T("bpmDown")) + '">−</button>' +
-      '<div><b id="m-bpmv">' + SET.bpm + '</b><span class="small muted">BPM · <span id="m-tempo">' + tempoName(SET.bpm) + "</span></span></div>" +
+      '<div class="bpm-drag"><b id="m-bpmv">' + SET.bpm + '</b><span class="small muted">BPM · <span id="m-tempo">' + tempoName(SET.bpm) + "</span></span></div>" +
       '<button class="btn ghost" data-act="bpm" data-d="1" type="button" aria-label="' + esc(T("bpmUp")) + '">+</button></div>' +
       '<input type="range" id="m-bpm" min="' + BPM_MIN + '" max="' + BPM_MAX + '" step="1" value="' + SET.bpm + '" aria-label="' + esc(T("tempo")) + '">' +
       '<div class="beats" id="m-dots">' + dotsHtml(-1) + "</div></div>";
@@ -1653,6 +1671,7 @@
   function render() {
     const v = { tune: viewTune, inst: viewInst, tones: viewTones, metro: viewMetro }[UI.tab] || viewTune;
     $("#view").innerHTML = v();
+    if (UI.tab !== "tune" || !L || UI.mode !== "tune") tint(null);
     if (UI.tab === "tune" && canvasView()) { if (!L) resetVis(); drawCanvas(); animStart(); }
     lastStrKey = "";
     document.querySelectorAll(".tab").forEach(t => t.setAttribute("aria-current", t.dataset.tab === UI.tab ? "page" : "false"));
@@ -1818,6 +1837,37 @@
     }
   });
   $("#modal").addEventListener("click", e => { if (e.target.id === "modal") closeModal(); });
+  // Ťahanie prstom: po veľkom čísle tempa (hore/doprava = rýchlejšie, 6 bodov = 1 BPM)
+  // a po spodnom paneli okna nadol (od 90 bodov sa zavrie, ako ťuknutie vedľa okna).
+  let drag = null;
+  document.addEventListener("pointerdown", e => {
+    const t = e.target && e.target.closest ? e.target : null;
+    if (!t) return;
+    const bpm = t.closest(".bpm-drag"), card = t.closest(".modal-card");
+    if (bpm) { drag = { kind: "bpm", el: bpm, x: e.clientX, y: e.clientY, v: SET.bpm }; bpm.classList.add("drag"); }
+    else if (card && !t.closest("button, input, select, textarea, a")) drag = { kind: "sheet", el: card, y: e.clientY, dy: 0 };
+    else return;
+    try { drag.el.setPointerCapture(e.pointerId); } catch (err) { /* nič */ }
+  });
+  document.addEventListener("pointermove", e => {
+    if (!drag) return;
+    if (drag.kind === "bpm") {
+      const v = drag.v + Math.round((drag.y - e.clientY + e.clientX - drag.x) / 6);
+      if (v !== SET.bpm) { setBpm(v, false); const r = $("#m-bpm"); if (r) r.value = String(SET.bpm); }
+    } else {
+      drag.dy = Math.max(0, e.clientY - drag.y);
+      drag.el.classList.add("drag");
+      drag.el.style.transform = drag.dy ? "translateY(" + drag.dy + "px)" : "";
+    }
+  });
+  const dragEnd = () => {
+    if (!drag) return;
+    const d = drag; drag = null;
+    d.el.classList.remove("drag");
+    if (d.kind === "sheet") { if (d.dy > 90) closeModal(); else d.el.style.transform = ""; }
+  };
+  document.addEventListener("pointerup", dragEnd);
+  document.addEventListener("pointercancel", dragEnd);
   document.addEventListener("change", e => {
     const t = e.target;
     if (t.id === "import-file") { importFile(t.files && t.files[0]); return; }

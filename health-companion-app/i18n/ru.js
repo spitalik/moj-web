@@ -958,4 +958,12 @@ HCI18N.add('ru', {
   ctxOpen: "Показать подробности",
   ctxClose: "Скрыть подробности",
   ctxNewVisit: "Новый визит",
+  tabMore: "Ещё",
+  takeBtn: "Принять",
+  partMorning: "Утро",
+  partAfternoon: "День",
+  partEvening: "Вечер",
+  partNight: "Ночь",
+  filtersBtn: "Фильтры",
+  filterRemove: "Убрать фильтр",
 });

@@ -958,4 +958,12 @@ HCI18N.add('ko', {
   ctxOpen: "자세히 보기",
   ctxClose: "자세히 숨기기",
   ctxNewVisit: "새 진료",
+  tabMore: "더보기",
+  takeBtn: "복용",
+  partMorning: "아침",
+  partAfternoon: "오후",
+  partEvening: "저녁",
+  partNight: "밤",
+  filtersBtn: "필터",
+  filterRemove: "필터 해제",
 });

@@ -43,7 +43,7 @@ function el(name) {
     querySelector(q) { return /button|data-act/.test(q) ? { focus() {} } : null; } };
 }
 const els = {};
-['#view', '#sheet', '#modal', '#toast', '#theme-color', '#t-gauge', '#t-level', '#t-needle', '#t-note', '#t-cents', '#t-hz',
+['#view', '#sheet', '#modal', '#toast', '#theme-color', '#phone', '#t-gauge', '#t-level', '#t-needle', '#t-note', '#t-cents', '#t-hz',
   '#t-status', '#t-heard', '#t-strings', '#t-trace', '#t-hint', '#cal-hz', '#ion-hz', '#m-bpmv', '#m-tempo', '#m-dots'].forEach(s => { els[s] = el(s); });
 let importClicked = 0;
 els['#import-file'] = Object.assign(el('import'), { value: '', click() { importClicked++; } });
@@ -171,16 +171,18 @@ t('naladená struna A2 sa označí ✓', () => {
   assert.ok(/110,\d Hz/.test(l.hz), l.hz);
   assert.ok(/class="str on ok" data-str="1"/.test(l.strings), 'A struna označená');
   assert.ok(!/data-str="0"[^>]*naladená/.test(l.strings));
+  assert.strictEqual(els['#phone'].dataset.tune, 'ok', 'obrazovka zozelenie');
 });
 
 t('nízka struna D3 (−20 ¢): pritiahni', () => {
+  // (farba obrazovky: oranžová pri nízkom tóne, po odchode z Ladiť bez farby – kontroluje sa nižšie)
   play(50, -20);
   const l = live();
   assert.strictEqual(l.state, 'low');
   assert.strictEqual(l.status, 'Nízko – pritiahni strunu');
   assert.ok(/^−(19|20|21) ¢$/.test(l.cents), l.cents);
   assert.ok(l.note.startsWith('D<sub>3'));
-  assert.ok(els['#t-needle'].style.transform.startsWith('rotate(-2'), els['#t-needle'].style.transform);
+  assert.ok(/^translateX\(-5[3-9]\.\dpx\)$/.test(els['#t-needle'].style.transform), els['#t-needle'].style.transform);
 });
 
 t('vysoká struna H3 (+15 ¢): povoľ', () => {
@@ -211,7 +213,7 @@ t('ručný výber struny: A2 hrané na 6. strune (E2) je o 5 poltónov vysoko', 
   assert.ok(l.note.startsWith('E<sub>2'), l.note);
   assert.strictEqual(l.cents, '+5,0 poltóna');
   assert.strictEqual(l.status, 'Vysoko – povoľ strunu');
-  assert.ok(els['#t-needle'].style.transform === 'rotate(60.0deg)');
+  assert.ok(els['#t-needle'].style.transform === 'translateX(140.0px)');
   click({ str: '0' });
   assert.ok(view().includes('rozpozná strunu sama'));
 });
@@ -670,6 +672,14 @@ t('kapodaster: posunie cieľové tóny gitary, neplatné hodnoty sa zahodia', as
   assert.deepStrictEqual(settings().capo, { guitar: 5 });
   assert.ok(view().includes('Kapo 5'));
   click({ act: 'capoPick' }); click({ act: 'modalCancel' });
+  // spodný panel sa zavrie aj potiahnutím nadol (krátke potiahnutie ho nechá otvorený)
+  const card = { classList: { add() {}, remove() {} }, style: {}, setPointerCapture() {} };
+  const grab = { closest: q => q === '.modal-card' ? card : null };
+  click({ act: 'capoPick' });
+  listeners.pointerdown({ target: grab, clientX: 0, clientY: 300 }); listeners.pointermove({ clientX: 0, clientY: 340 }); listeners.pointerup({});
+  assert.ok(!modal().hidden && card.style.transform === '', 'krátke potiahnutie');
+  listeners.pointerdown({ target: grab, clientX: 0, clientY: 300 }); listeners.pointermove({ clientX: 0, clientY: 420 }); listeners.pointerup({});
+  assert.ok(modal().hidden, 'potiahnutie nadol zavrie okno');
   assert.ok(modal().hidden);
   click({ act: 'capoPick' }); click({ capo: '2' });
   assert.ok(!view().includes('data-act="inton"'), 'intonácia sa s kapodastrom nekontroluje');
@@ -775,6 +785,19 @@ t('výmena strún: zápis dátumu, pripomienka po nastavených týždňoch, odkl
 
 t('metronóm: prízvuky, delenie doby, zvuk a tréner tempa', () => {
   click({ tab: 'metro' });
+  assert.ok(!els['#phone'].dataset.tune, 'mimo Ladiť obrazovka bez farby');
+  // tempo ťahaním po veľkom čísle: 60 bodov nahor = +10 BPM, ťahanie mimo neho nič nemení
+  const bpmD = settings().bpm, cls = { add() {}, remove() {} };
+  const bpmEl = { classList: cls, setPointerCapture() {} };
+  listeners.pointerdown({ target: { closest: q => q === '.bpm-drag' ? bpmEl : null }, clientX: 0, clientY: 100, pointerId: 1 });
+  listeners.pointermove({ clientX: 0, clientY: 40 });
+  listeners.pointerup({});
+  assert.strictEqual(settings().bpm, bpmD + 10);
+  listeners.pointermove({ clientX: 0, clientY: -500 });
+  assert.strictEqual(settings().bpm, bpmD + 10);
+  // tempo naspäť
+  for (let i = 0; i < 10; i++) click({ act: 'bpm', d: '-1' });
+  assert.strictEqual(settings().bpm, bpmD);
   click({ set: 'beats', v: '4' });
   assert.strictEqual(settings().accent, '2111');
   click({ acc: '1' });                                // doba → ticho

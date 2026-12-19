@@ -958,4 +958,12 @@ HCI18N.add('sk', {
   ctxOpen: "Zobraziť podrobnosti",
   ctxClose: "Skryť podrobnosti",
   ctxNewVisit: "Nová návšteva",
+  tabMore: "Viac",
+  takeBtn: "Užiť",
+  partMorning: "Ráno",
+  partAfternoon: "Popoludní",
+  partEvening: "Večer",
+  partNight: "Noc",
+  filtersBtn: "Filtre",
+  filterRemove: "Zrušiť filter",
 });

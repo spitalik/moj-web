@@ -958,4 +958,12 @@ HCI18N.add('fr', {
   ctxOpen: "Afficher les détails",
   ctxClose: "Masquer les détails",
   ctxNewVisit: "Nouvelle consultation",
+  tabMore: "Plus",
+  takeBtn: "Prendre",
+  partMorning: "Matin",
+  partAfternoon: "Après-midi",
+  partEvening: "Soir",
+  partNight: "Nuit",
+  filtersBtn: "Filtres",
+  filterRemove: "Retirer le filtre",
 });

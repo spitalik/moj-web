@@ -958,4 +958,12 @@ HCI18N.add('tr', {
   ctxOpen: "Ayrıntıları göster",
   ctxClose: "Ayrıntıları gizle",
   ctxNewVisit: "Yeni ziyaret",
+  tabMore: "Diğer",
+  takeBtn: "Al",
+  partMorning: "Sabah",
+  partAfternoon: "Öğleden sonra",
+  partEvening: "Akşam",
+  partNight: "Gece",
+  filtersBtn: "Filtreler",
+  filterRemove: "Filtreyi kaldır",
 });

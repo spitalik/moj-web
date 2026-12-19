@@ -958,4 +958,12 @@ HCI18N.add('zh', {
   ctxOpen: "显示详情",
   ctxClose: "隐藏详情",
   ctxNewVisit: "新就诊",
+  tabMore: "更多",
+  takeBtn: "服用",
+  partMorning: "早上",
+  partAfternoon: "下午",
+  partEvening: "晚上",
+  partNight: "夜间",
+  filtersBtn: "筛选",
+  filterRemove: "移除筛选",
 });

@@ -958,4 +958,12 @@ HCI18N.add('it', {
   ctxOpen: "Mostra dettagli",
   ctxClose: "Nascondi dettagli",
   ctxNewVisit: "Nuova visita",
+  tabMore: "Altro",
+  takeBtn: "Prendi",
+  partMorning: "Mattina",
+  partAfternoon: "Pomeriggio",
+  partEvening: "Sera",
+  partNight: "Notte",
+  filtersBtn: "Filtri",
+  filterRemove: "Rimuovi filtro",
 });

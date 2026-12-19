@@ -261,16 +261,18 @@ main[data-tab="checkups"] { --sec: var(--c-checkups); }
 
 nav.tabs {
   position: fixed; left: 0; right: 0; bottom: 0; z-index: 6;
-  display: grid; grid-template-columns: repeat(6, 1fr);
-  background: var(--card); border-top: 1px solid var(--line);
+  display: grid; grid-template-columns: repeat(5, 1fr);
+  background: var(--card);
   padding: 6px 4px calc(8px + env(safe-area-inset-bottom, 0px));
 }
 nav.tabs button {
-  background: none; border: 0; color: var(--muted); font-size: 10.5px; font-weight: 600;
-  display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 6px 0; border-radius: 12px;
+  background: none; border: 0; color: var(--muted); font-size: 11.5px; font-weight: 600;
+  display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 4px 0; border-radius: 12px;
 }
 nav.tabs button svg { width: 22px; height: 22px; stroke: currentColor; fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
-nav.tabs button[aria-current="page"] { color: var(--accent); background: color-mix(in srgb, var(--accent) 16%, transparent); }
+nav.tabs button svg { box-sizing: content-box; padding: 4px 18px; border-radius: 999px; transition: background .2s ease; }
+nav.tabs button[aria-current="page"] { color: var(--fg); }
+nav.tabs button[aria-current="page"] svg { color: var(--accent); background: color-mix(in srgb, var(--accent) 22%, transparent); }
 nav.tabs button { transition: background .2s ease, color .2s ease; }
 .chart polyline.ln { stroke-dasharray: 1; stroke-dashoffset: 1; animation: draw 1s ease forwards; }
 @keyframes draw { to { stroke-dashoffset: 0; } }
@@ -488,20 +490,102 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
 .report-paper ul, .report-paper ol { margin: 4px 0; padding-left: 20px; }
 .report-paper p { margin: 3px 0; }
 .report-paper .muted { color: var(--muted); font-size: 12px; }
-@media (min-width: 720px) { main { padding-bottom: 110px; } }
+/* ---- Dizajn 2: pokojnejšie plochy bez rámčekov, zoskupené zoznamy, spodné panely ---- */
+body { font-size: 16px; }
+main { padding-bottom: 156px; }
+.card { border: 1px solid transparent; border-radius: 20px; padding: 16px; box-shadow: none; }
+.card.ice { box-shadow: none; }
+.card.hero { background: var(--card); border-color: transparent; box-shadow: none; }
+.btn { border-color: transparent; background: var(--card-2); }
+.btn:hover { background: var(--line); }
+.btn.primary { background: var(--accent); border-color: var(--accent); }
+.ice-btn { background: none; border-color: var(--danger); }
+.alarm-perm { border-color: currentColor; background: none; }
+.btn.danger-fill { background: var(--danger); border-color: var(--danger); }
+input, select, textarea { border-color: transparent; border-radius: 12px; }
+.log-search { border-radius: 999px; padding-left: 16px; padding-right: 16px; background: var(--card); }
+main > .filter-line select, main > .filter-line input { background: var(--card); }
+.badge { background: none; padding: 0; font-size: 12.5px; font-weight: 600; }
+.chip { border-color: transparent; }
+.chip.on { background: color-mix(in srgb, var(--accent) 24%, var(--card)); border-color: transparent; color: var(--fg); font-weight: 700; }
+.day-chip span { border-color: transparent; }
+.btn-round { width: 38px; height: 38px; box-shadow: none; background: color-mix(in srgb, var(--accent) 20%, transparent); color: var(--accent); }
+.btn-round svg { width: 20px; height: 20px; }
+.section-head.tools { justify-content: flex-end; margin-top: 0; }
+/* Hlavička: názov obrazovky vľavo, ikony bez rámčekov vpravo */
+header.top { grid-template-columns: minmax(0, 1fr) auto; border-bottom: 0; padding: 12px 12px 8px 16px; }
+header.top .top-h { min-width: 0; font-size: 22px; }
+header.top .brand { justify-self: start; text-align: left; font-size: inherit; max-width: 100%; padding: 4px 2px; }
+header.top .brand .brand-t { display: block; color: var(--fg); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+header.top .brand .brand-1 { font-size: 17px; }
+header.top .top-actions { gap: 2px; }
+header.top .btn.icon { border: 0; background: none; }
+header.top .btn.icon:hover { background: var(--card-2); }
+/* Zoznam ako jedna karta: riadky oddelené tenkou čiarou */
+.glist { background: var(--card); border-radius: 20px; overflow: hidden; }
+.glist > .card { background: none; border: 0; border-radius: 0; padding: 14px 16px; }
+.glist > .card + .card { border-top: 1px solid var(--line); }
+.glist > .card.flash { animation-name: flash-in; }
+@keyframes flash-in { 0%, 40% { box-shadow: inset 0 0 0 3px var(--sec, var(--accent)); } 100% { box-shadow: inset 0 0 0 3px transparent; } }
+.tile { flex: none; width: 40px; height: 40px; border-radius: 14px; display: flex; flex-direction: column; align-items: center; justify-content: center;
+  background: color-mix(in srgb, var(--sec, var(--accent)) 18%, transparent); color: var(--sec, var(--accent)); font-weight: 700; font-size: 14px; line-height: 1; }
+.tile .ico { width: 20px; height: 20px; }
+.tile.round { border-radius: 50%; }
+.tile.date { font-size: 15px; gap: 2px; }
+.tile.date small { font-size: 9.5px; font-weight: 700; text-transform: uppercase; }
+.med-thumb { width: 40px; height: 40px; border: 0; border-radius: 14px; }
+/* Plávajúce tlačidlo Pridať */
+.fab { position: fixed; right: max(16px, calc(50vw - 304px)); bottom: calc(88px + env(safe-area-inset-bottom, 0px)); z-index: 6;
+  display: inline-flex; align-items: center; gap: 8px; min-height: 52px; padding: 0 20px 0 16px; border: 0; border-radius: 18px;
+  background: var(--accent); color: var(--accent-ink); font-weight: 700; box-shadow: 0 6px 16px rgba(0, 0, 0, .28); }
+.fab .ico { width: 22px; height: 22px; }
+.fab:hover { filter: brightness(1.08); }
+.toast { bottom: calc(156px + env(safe-area-inset-bottom, 0px)); }
+/* Filtre pod jedným tlačidlom, aktívne ako štítky */
+.fbar { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.fbar .chip { display: inline-flex; align-items: center; gap: 5px; background: var(--card); cursor: pointer; }
+.fbar .chip .ico { width: 14px; height: 14px; margin: 0; vertical-align: 0; }
+.fbar .fchip { color: var(--fg); max-width: 100%; }
+.fbar .fchip span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fpanel { padding: 12px 14px; }
+.fpanel .filter-line:last-child { margin-bottom: 0; }
+.fpanel .log-filters { gap: 0 12px; }
+/* Dnes: kruh plnenia a dávky podľa časti dňa */
+.ring-row { display: flex; align-items: center; gap: 16px; }
+.ring-row .info { flex: 1; min-width: 0; }
+.ring { width: 72px; height: 72px; flex: none; }
+.ring circle { fill: none; stroke-width: 7; }
+.ring .ring-bg { stroke: var(--card-2); }
+.ring .ring-fg { stroke: var(--accent); stroke-linecap: round; }
+.ring text { fill: var(--fg); font-size: 15px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.group-title.part { margin: 12px 0 0; }
+.group-title.part + .dose { border-top: 0; }
+.check.take:not(.on) { width: auto; border: 0; border-radius: 999px; padding: 0 14px; background: var(--accent); color: var(--accent-ink); font-weight: 700; font-size: 14px; }
+.dose .skip, .dose .snooze { width: 32px; height: 32px; border: 0; background: var(--card-2); }
+.dose .skip.on { background: var(--danger); }
+.dose-btns { align-items: center; }
+/* Telefón: formuláre a kontextové menu sa vysúvajú zdola */
+@media (max-width: 640px) {
+  dialog#dlg, dialog.ctx-menu { margin: auto 0 0; width: 100%; max-width: 100%; border: 0; border-radius: 24px 24px 0 0; }
+  dialog#dlg { padding-bottom: env(safe-area-inset-bottom, 0px); }
+  dialog.ctx-menu { padding: 8px 0 calc(8px + env(safe-area-inset-bottom, 0px)); }
+  dialog#dlg[open], dialog.ctx-menu[open] { animation: sheet-up .22s ease-out; }
+  dialog#dlg form::before, dialog.ctx-menu::before { content: ""; display: block; flex: none; width: 36px; height: 4px; border-radius: 999px; background: var(--line); margin: 0 auto 2px; }
+}
+@keyframes sheet-up { from { transform: translateY(28px); opacity: 0; } to { transform: none; opacity: 1; } }
 /* Telefón na šírku: navigácia ako zvislý pás vľavo (zhora nadol), obsah vedľa nej. */
 @media (orientation: landscape) and (max-height: 600px) {
   body { --rail: calc(88px + env(safe-area-inset-left, 0px)); padding-left: var(--rail); }
   nav.tabs {
     top: 0; right: auto; width: var(--rail);
     display: flex; flex-direction: column; justify-content: center; gap: 2px; overflow-y: auto;
-    border-top: 0; border-right: 1px solid var(--line);
     padding: calc(6px + env(safe-area-inset-top, 0px)) 6px calc(6px + env(safe-area-inset-bottom, 0px)) calc(6px + env(safe-area-inset-left, 0px));
   }
   nav.tabs button { flex: 0 0 auto; padding: 5px 2px; }
   nav.tabs button { font-size: 10px; }
   nav.tabs button span { max-width: 100%; text-align: center; line-height: 1.15; hyphens: auto; }
-  main { padding-bottom: 24px; }
+  main { padding-bottom: 84px; }
+  .fab { bottom: calc(16px + env(safe-area-inset-bottom, 0px)); }
   .toast { left: calc(50% + var(--rail) / 2); bottom: calc(16px + env(safe-area-inset-bottom, 0px)); }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -524,12 +608,7 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
 </head>
 <body>
 <header class="top">
-  <div class="top-left">
-    <button class="btn icon" id="btn-data" data-i18n-aria="settingsAria" data-i18n-title="settingsAria">
-      <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>
-    </button>
-  </div>
-  <button class="brand" id="btn-home" data-i18n-aria="homeAria"><span class="brand-1">Spitalik</span> <span class="brand-2">Medication &amp; Visits Tracker</span></button>
+  <h1 class="top-h"><button class="brand" id="btn-home" data-i18n-aria="homeAria"><span class="brand-1">Spitalik</span> <span class="brand-2">Medication &amp; Visits Tracker</span></button></h1>
   <div class="top-actions">
     <button class="btn small" id="btn-install" hidden data-i18n="install">Nainštalovať</button>
     <button class="btn icon" id="btn-search" data-i18n-aria="searchTitle" data-i18n-title="searchTitle">
@@ -537,6 +616,9 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
     </button>
     <button class="btn icon" id="btn-info" data-i18n-aria="infoAria" data-i18n-title="infoAria">
       <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5"/><circle cx="12" cy="7.5" r="0.6" fill="currentColor"/></svg>
+    </button>
+    <button class="btn icon" id="btn-data" data-i18n-aria="settingsAria" data-i18n-title="settingsAria">
+      <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>
     </button>
   </div>
 </header>
@@ -548,9 +630,9 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
   <button data-tab="meds"><svg viewBox="0 0 24 24"><rect x="3" y="9" width="18" height="6" rx="3" transform="rotate(-45 12 12)"/><path d="M8.5 8.5l7 7"/></svg><span data-i18n="tabMeds">Lieky</span></button>
   <button data-tab="doctor"><svg viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="16" rx="2"/><path d="M8 3v4M16 3v4M4 10h16"/></svg><span data-i18n="tabDoctor">Lekár</span></button>
   <button data-tab="symptoms"><svg viewBox="0 0 24 24"><path d="M3 12h4l2-5 4 10 2-5h6"/></svg><span data-i18n="tabSymptoms">Zdravie</span></button>
-  <button data-tab="measure"><svg viewBox="0 0 24 24"><path d="M4 19V5M4 19h16M8 15l3-4 3 2 5-6"/></svg><span data-i18n="tabMeasure">Merania</span></button>
-  <button data-tab="checkups"><svg viewBox="0 0 24 24"><path d="M9 11l3 3 8-8"/><path d="M20 12v7a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h9"/></svg><span data-i18n="tabCheckups">Prehliadky</span></button>
+  <button data-tab="more" aria-haspopup="dialog"><svg viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.4"/><circle cx="12" cy="12" r="1.4"/><circle cx="19" cy="12" r="1.4"/></svg><span data-i18n="tabMore">Viac</span></button>
 </nav>
+<button type="button" id="fab" class="fab" hidden></button>
 
 <dialog id="dlg">
   <form id="dlg-form" method="dialog">
@@ -1107,6 +1189,7 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
     timer: '<circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2M9 2h6"/>',
     rotate: '<path d="M20 12a8 8 0 1 1-2.34-5.66L20 8.5"/><path d="M20 3.5v5h-5"/>',
     alarm: '<circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2M5 3 2 6M19 3l3 3"/>',
+    filter: '<path d="M4 6h16M7 12h10M10 18h4"/>',
     more: '<circle cx="5" cy="12" r="1.2"/><circle cx="12" cy="12" r="1.2"/><circle cx="19" cy="12" r="1.2"/>',
     download: '<path d="M12 4v11M7 10l5 5 5-5M5 20h14"/>',
     medical: '<path d="M9 3h6v6h6v6h-6v6H9v-6H3V9h6z"/>',
@@ -1865,6 +1948,57 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
     return '<button type="button" class="btn-round" data-act="' + act + '" aria-label="' + esc(label) + '" title="' + esc(label) + '">' + icon('plus') + '</button>';
   }
 
+  // Dlaždice v riadkoch zoznamov: ikona, iniciály lekára, deň návštevy.
+  function tile(ico) { return '<span class="tile" aria-hidden="true">' + icon(ico) + '</span>'; }
+  function initials(name) {
+    var w = String(name || '').split(/\s+/).filter(function (x) { return x && !/\.$/.test(x); });
+    if (!w.length) w = String(name || '').split(/\s+/).filter(Boolean);
+    return (w.length > 1 ? w[0].charAt(0) + w[w.length - 1].charAt(0) : (w[0] || '?').slice(0, 2)).toUpperCase();
+  }
+  function personTile(name) { return '<span class="tile round" aria-hidden="true">' + esc(initials(name)) + '</span>'; }
+  function dateTile(iso) {
+    var d = HC.parseISO(iso);
+    if (!d) return tile('medical');
+    return '<span class="tile date" aria-hidden="true">' + d.getDate() + '<small>' + esc(d.toLocaleDateString(I18N.info(I18N.lang()).htmlLang, { month: 'short' }).replace('.', '')) + '</small></span>';
+  }
+  // Filtre zoznamu pod jedným tlačidlom; aktívne filtre sú štítky, ktoré sa dajú zrušiť.
+  var filtersOpen = {};
+  function dateRangeLabel(r) { return (r.from ? fmtDate(r.from) : '…') + ' – ' + (r.to ? fmtDate(r.to) : '…'); }
+  function filterBox(k, controls, active) {
+    if (!controls) return '';
+    var open = !!filtersOpen[k];
+    if (sortOld(k)) active.push({ f: 'sort', label: t('sortOldest') });
+    return '<div class="fbar"><button type="button" class="chip fbtn' + (open ? ' on' : '') + '" data-act="toggle-filters" data-key="' + k + '" aria-expanded="' + open + '">' + icon('filter') + esc(t('filtersBtn')) +
+      (active.length ? '<span class="cnt">(' + active.length + ')</span>' : '') + '</button>' +
+      active.map(function (a) {
+        return '<button type="button" class="chip fchip" data-act="clear-filter" data-key="' + k + '" data-f="' + a.f + '" aria-label="' + esc(t('filterRemove') + ': ' + a.label) + '" title="' + esc(t('filterRemove')) + '"><span>' + esc(a.label) + '</span>' + icon('close') + '</button>';
+      }).join('') + '</div>' + (open ? '<div class="card fpanel">' + controls + '</div>' : '');
+  }
+  function contactLabel(id) { var c = findBy(state.contacts, id); return c ? c.name : ''; }
+  function visitFilterLabel(f) { if (f === '__none') return t('noVisit'); var v = findBy(state.visits, f); return v ? visitLabel(v) : ''; }
+  // Časť dňa podľa času dávky.
+  function dayPart(tm) { var h = Number(String(tm).slice(0, 2)); return h >= 5 && h < 12 ? 'partMorning' : h >= 12 && h < 17 ? 'partAfternoon' : h >= 17 && h < 22 ? 'partEvening' : 'partNight'; }
+  // Názov obrazovky v hlavičke (na Dnes názov aplikácie) a plávajúce tlačidlo Pridať.
+  function viewTitle() {
+    var m = { meds: 'tabMeds', doctor: 'tabDoctor', symptoms: 'tabSymptoms', measure: 'tabMeasure', checkups: 'tabCheckups', activity: 'logTitle', report: 'report' };
+    return m[view] ? t(m[view]) : '';
+  }
+  function fabFor() {
+    if (view === 'meds') return ['add-med', t('addMed')];
+    if (view === 'doctor') return docTab === 'questions' ? ['add-question', t('addQuestion')] : docTab === 'doctors' ? ['add-contact', t('addContact')] : docTab === 'att' ? ['add-att', t('addAtt')] : ['add-visit', t('addVisit')];
+    if (view === 'symptoms') return ['add-symptom', t('logSymptom')];
+    if (view === 'checkups') return ['add-checkup', t('add')];
+    if (view === 'measure') return measureType === 'basics' ? null : measureType === 'labs' ? ['add-lab', t('addLab')] : measureType === 'menses' ? ['add-menses', t('addMenses')] : ['add-measure', t('addMeasure')];
+    return null;
+  }
+  function updateChrome() {
+    var ttl = viewTitle(), home = document.getElementById('btn-home');
+    home.innerHTML = ttl ? '<span class="brand-t">' + esc(ttl) + '</span>' : '<span class="brand-1">Spitalik</span> <span class="brand-2">Medication &amp; Visits Tracker</span>';
+    var fab = document.getElementById('fab'), fa = fabFor();
+    fab.hidden = !fa;
+    if (fa) { fab.dataset.act = fa[0]; fab.innerHTML = icon('plus') + '<span>' + esc(String(fa[1]).replace(/^\+\s*/, '')) + '</span>'; }
+  }
+
   // Dnes: dávky, núdzová karta, upozornenia
   views.today = function () {
     var tod = today(), now = nowTime();
@@ -1897,12 +2031,15 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
         if (!sds.length || !sds.every(function (d) { return d.taken; })) break;
         streak++;
       }
-      html += '<section class="card hero"><div class="stack">' +
-        '<strong>' + (doneN === doses.length ? t('sumAllDone') : esc(t('sumDoses', { done: doneN, total: doses.length }))) + '</strong>' +
-        '<div class="progress" style="--p:' + Math.round(doneN / doses.length * 100) + '%"><i></i></div>' +
-        '<div class="meta muted"><span>' + (nextDose ? esc(t('sumNext', { time: nextDose.time, name: nextDose.name })) : '') + '</span>' +
-        (streak ? '<span>' + esc(t('sumStreak', { n: streak })) + '</span>' : '') + '</div>' +
-        '</div></section>';
+      var ringC = 2 * Math.PI * 26;
+      html += '<section class="card hero"><div class="ring-row">' +
+        '<svg class="ring" viewBox="0 0 64 64" aria-hidden="true"><circle class="ring-bg" cx="32" cy="32" r="26"/>' +
+        (doneN ? '<circle class="ring-fg" cx="32" cy="32" r="26" stroke-dasharray="' + (doneN / doses.length * ringC).toFixed(1) + ' ' + ringC.toFixed(1) + '" transform="rotate(-90 32 32)"/>' : '') +
+        '<text x="32" y="37" text-anchor="middle">' + doneN + '/' + doses.length + '</text></svg>' +
+        '<div class="info"><strong>' + (doneN === doses.length ? t('sumAllDone') : esc(t('sumDoses', { done: doneN, total: doses.length }))) + '</strong>' +
+        (nextDose ? '<div class="muted">' + esc(t('sumNext', { time: nextDose.time, name: nextDose.name })) + '</div>' : '') +
+        (streak ? '<div class="muted">' + esc(t('sumStreak', { n: streak })) + '</div>' : '') +
+        '</div></div></section>';
     }
 
     // Núdzové údaje: na Dnes len tlačidlo, údaje sa ukážu v samostatnom okne; hneď pod ním tiesňová linka.
@@ -1934,8 +2071,11 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
     } else if (!doses.length) {
       html += '<p class="muted">' + t(state.meds.every(HC.isPrn) ? 'noScheduledMeds' : 'noDosesToday') + '</p>';
     } else {
+      var lastPart = '';
       html += doses.map(function (d) {
         var med = findBy(state.meds, d.medId);
+        var part = dayPart(d.time), partHead = part !== lastPart ? '<h3 class="group-title part">' + esc(t(part)) + '</h3>' : '';
+        lastPart = part;
         var missed = !d.status && d.time < now;
         var rt = HC.reminderTime(d, state.snoozes, tod);
         var cls = 'dose' + (missed ? ' missed' : '') + (d.skipped ? ' skipped' : '');
@@ -1945,12 +2085,12 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
         var snooze = d.status ? '' : '<button class="snooze" data-act="snooze-dose" data-key="' + esc(d.key) + '" data-date="' + tod + '" aria-label="' + esc(t('snoozeBtn')) + '" title="' + esc(t('snoozeBtn')) + '">' +
           '<svg viewBox="0 0 24 24"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2 2M9 2h6"/></svg></button>';
         // Ťuknutie mimo tlačidiel presunie na liek na karte Lieky.
-        return '<div class="' + cls + '" data-act="goto-med" data-id="' + esc(d.medId) + '" role="button" tabindex="0" title="' + esc(t('tabMeds')) + '">' +
+        return partHead + '<div class="' + cls + '" data-act="goto-med" data-id="' + esc(d.medId) + '" role="button" tabindex="0" title="' + esc(t('tabMeds')) + '">' +
           '<div class="time">' + d.time + (d.alarm && !d.remindersOff ? '<span class="dose-alarm" title="' + esc(t('alarmToggle')) + '">' + icon('alarm') + '</span>' : '') + '</div>' +
           (med && med.photo ? '<img class="dose-thumb" src="' + esc(med.photo) + '" alt="">' : '') +
           '<div class="info"><div class="name">' + esc(d.name) + '</div><div class="muted">' + sub + '</div></div>' +
           '<div class="dose-btns">' +
-          '<button class="check' + (d.taken ? ' on' : '') + (justTaken === d.key + '|' + tod ? ' fresh' : '') + '" data-act="toggle-dose" data-key="' + esc(d.key) + '" data-date="' + tod + '" data-mode="taken" aria-pressed="' + d.taken + '" aria-label="' + esc(t('markTaken', { name: d.name, time: d.time })) + '">' + (d.taken ? CHECK_SVG : '') + '</button>' +
+          '<button class="check take' + (d.taken ? ' on' : '') + (justTaken === d.key + '|' + tod ? ' fresh' : '') + '" data-act="toggle-dose" data-key="' + esc(d.key) + '" data-date="' + tod + '" data-mode="taken" aria-pressed="' + d.taken + '" aria-label="' + esc(t('markTaken', { name: d.name, time: d.time })) + '">' + (d.taken ? CHECK_SVG : esc(t('takeBtn'))) + '</button>' +
           '<button class="skip' + (d.skipped ? ' on' : '') + '" data-act="toggle-dose" data-key="' + esc(d.key) + '" data-date="' + tod + '" data-mode="skipped" aria-pressed="' + d.skipped + '" aria-label="' + esc(t('markSkipped', { name: d.name, time: d.time })) + '">' + icon('close') + '</button>' +
           snooze +
           '</div></div>';
@@ -1977,7 +2117,7 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
 
     if (todayVisits.length) {
       html += '<section class="card"><h2>' + t('todayVisits') + '</h2><div class="stack">' + todayVisits.map(function (v) {
-        return visitLinkRow(v, '<div><strong>' + esc(v.doctor || v.specialty) + '</strong><div class="muted">' + esc(v.reason || '') + '</div></div>', '<span class="badge">' + (v.time ? esc(v.time) : fmtDate(v.date)) + '</span>');
+        return visitLinkRow(v, dateTile(v.date) + '<div class="info"><strong>' + esc(v.doctor || v.specialty) + '</strong><div class="muted">' + esc(v.reason || '') + '</div></div>', '<span class="badge">' + (v.time ? esc(v.time) : fmtDate(v.date)) + '</span>');
       }).join('') + '</div></section>';
     }
 
@@ -1996,7 +2136,7 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
     if (upcomingVisits.length) {
       html += '<section class="card"><h2>' + t('upcomingVisits') + '</h2><div class="stack">' + upcomingVisits.slice(0, 3).map(function (u) {
         var v = u.v;
-        return visitLinkRow(v, '<div><strong>' + esc(v.doctor || v.specialty) + '</strong><div class="muted">' + esc(fmtDate(u.date) + (u.time ? ' · ' + u.time : '')) +
+        return visitLinkRow(v, dateTile(u.date) + '<div class="info"><strong>' + esc(v.doctor || v.specialty) + '</strong><div class="muted">' + esc(fmtDate(u.date) + (u.time ? ' · ' + u.time : '')) +
           (u.planned && v.reason ? ' · ' + esc(v.reason) : '') + '</div></div>', u.planned ? '<span class="badge ok">' + t('nextVisitDone') + '</span>' : createVisitBtn(v));
       }).join('') + '</div></section>';
     }
@@ -2041,7 +2181,7 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
 
   // Lieky
   views.meds = function () {
-    var html = '<div class="section-head"><h1>' + t('tabMeds') + '</h1>' + roundAdd('add-med') + '</div>';
+    var html = '';
     if (!state.meds.length) return html + '<div class="empty">' + t('medsEmptyHint') + '</div>';
     var ru = getPref('remindUntil');
     if (NATIVE && ru && state.meds.some(function (m) { return !HC.isPrn(m) && !m.remindersOff && m.active !== false; })) {
@@ -2056,7 +2196,7 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
     var tod = today(), now = nowTime(), q = normText(medQ).trim();
     var list = state.meds.filter(function (m) { return !q || normText(m.name).indexOf(q) >= 0; });
     if (!list.length) return '<div class="empty">' + esc(t('searchNone')) + '</div>';
-    return list.map(function (m) {
+    return '<div class="glist">' + list.map(function (m) {
       var active = HC.medActiveOn(m, tod);
       var badge = m.active === false ? '<span class="badge">' + t('badgePaused') + '</span>' : active ? '<span class="badge ok">' + t('badgeActive') + '</span>' : (m.startDate > tod ? '<span class="badge">' + t('badgePlanned') + '</span>' : '<span class="badge">' + t('badgeEnded') + '</span>');
       var prn = HC.isPrn(m);
@@ -2075,7 +2215,7 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
         usage = '<div class="muted" style="margin-top:6px">' + t('adherenceLabel') + ' ' +
           (adh.percent === null ? t('adherenceNone') : '<strong>' + adh.percent + ' %</strong> · ' + t('adherenceDetail', { taken: adh.taken, skipped: adh.skipped, missed: adh.missed })) + '</div>';
       }
-      var thumb = m.photo ? '<button type="button" class="med-thumb" data-act="med-photo" data-id="' + esc(m.id) + '" aria-label="' + esc(t('fMedPhoto')) + '"><img src="' + esc(m.photo) + '" alt=""></button>' : '';
+      var thumb = m.photo ? '<button type="button" class="med-thumb" data-act="med-photo" data-id="' + esc(m.id) + '" aria-label="' + esc(t('fMedPhoto')) + '"><img src="' + esc(m.photo) + '" alt=""></button>' : tile('pill');
       // Rozbaľovacia karta ako pri lekároch: zatvorená ukáže názov, dávku, stav (a dochádzajúcu zásobu).
       var open = !!openMeds[m.id];
       var head = '<div class="row link fold' + (open ? ' open' : '') + '" data-act="toggle-med" data-id="' + esc(m.id) + '" role="button" tabindex="0" aria-expanded="' + open + '"><div class="med-head">' + thumb + '<div class="info"><h3>' + esc(m.name) + '</h3><div class="muted">' + esc(m.dose || t('noDose')) + '</div></div></div>' +
@@ -2093,12 +2233,12 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
         (prn && active ? '<button class="btn small primary" data-act="prn-take" data-id="' + esc(m.id) + '">' + esc(t('prnTakeNow')) + '</button>' : '') +
         '<button class="btn small" data-act="med-history" data-id="' + esc(m.id) + '">' + icon('timer') + ' ' + esc(t('histBtn')) + '</button>' +
         editDelBtns('med', m.id) + '</div></section>';
-    }).join('');
+    }).join('') + '</div>';
   }
 
   // Zdravie: príznaky + problémy
   views.symptoms = function () {
-    var html = '<div class="section-head"><h1>' + t('symptomsTitle') + '</h1></div>';
+    var html = '';
     html += '<div class="section-head"><h2>' + t('problemsTitle') + '</h2>' + roundAdd('add-problem') + '</div><section class="card">';
     if (!state.problems.length) html += '<p class="muted">' + t('problemsHint') + '</p>';
     html += state.problems.map(function (p) {
@@ -2126,7 +2266,7 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
         '<button class="btn small" data-act="add-symptom-like">' + icon('plus') + ' ' + esc(t('symAddBtn')) + '</button></section>';
     }
 
-    html += '<div class="section-head"><h2>' + t('symptomsLog') + '</h2>' + roundAdd('add-symptom', t('logSymptom')) + '</div>';
+    html += '<div class="section-head"><h2>' + t('symptomsLog') + '</h2></div>';
     var groups = symptomGroups();
     if (!groups.length) html += '<div class="empty">' + t('symptomsEmpty') + '</div>';
     html += groups.map(function (g) {
@@ -2237,9 +2377,8 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
     }).join('') + '</select>';
     var rangeP = '<div class="chart-sub"><span class="muted">' + rangeText + '</span>' + periodSel + '</div>';
     var rangeOnly = '<div class="chart-sub"><span class="muted">' + rangeText + '</span></div>';
-    var html = '<div class="section-head"><h1>' + t('measureTitle') + '</h1><div class="stack inline">' +
-      '<button type="button" class="btn icon" data-act="measure-menu" aria-label="' + esc(t('moreActions')) + '" title="' + esc(t('moreActions')) + '">' + icon('more') + '</button>' +
-      (measureType === 'basics' ? '' : measureType === 'labs' ? roundAdd('add-lab', t('addLab')) : measureType === 'menses' ? roundAdd('add-menses', t('addMenses')) : roundAdd('add-measure', t('addMeasure'))) + '</div></div>';
+    var html = '<div class="section-head tools">' +
+      '<button type="button" class="btn small" data-act="measure-menu">' + icon('more') + ' ' + esc(t('moreActions')) + '</button></div>';
     html += '<div class="stack inline">' +
       '<button class="chip' + (measureType === 'basics' ? ' on' : '') + '" data-act="set-mtype" data-type="basics">' + esc(t('mBasicsTab')) + '</button>' +
       // Hmotnosť a BMI hneď za Základnými údajmi (súvisia cez výšku), potom ostatné typy.
@@ -2470,7 +2609,7 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
   }
   function visitCard(v, planned) {
     var open = !!openVisits[v.id];
-    var info = '<div class="info"><strong>' + esc(v.doctor || v.specialty) + '</strong>' + (v.specialty && v.doctor ? ' <span class="muted">(' + esc(v.specialty) + ')</span>' : '') +
+    var info = dateTile(v.date) + '<div class="info"><strong>' + esc(v.doctor || v.specialty) + '</strong>' + (v.specialty && v.doctor ? ' <span class="muted">(' + esc(v.specialty) + ')</span>' : '') +
       '<div class="muted">' + fmtDate(v.date) + (v.time ? ' · ' + esc(v.time) : '') + (!open && (v.diagnosis || v.reason) ? ' · ' + esc(v.diagnosis || v.reason) : '') + '</div></div>';
     var head = '<div class="row link fold' + (open ? ' open' : '') + '" data-act="toggle-visit" data-id="' + esc(v.id) + '" role="button" tabindex="0" aria-expanded="' + open + '">' +
         info + '<span class="go">' + icon('chevron') + '</span></div>';
@@ -2490,17 +2629,21 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
   }
   function docVisits() {
     var td = today();
-    var html = '<div class="section-head"><h2>' + t('visitsTitle') + '</h2>' + roundAdd('add-visit', t('addVisit')) + '</div>';
+    var html = '';
     if (!state.visits.length) return html + '<div class="empty">' + t('visitsEmpty') + '</div>';
     if (vFilter && !findBy(state.contacts, vFilter)) vFilter = '';
+    var fc = '', fa = [];
     if (state.contacts.length) {
-      html += '<label class="filter-line">' + esc(t('filterDoctor')) + '<select data-change="vfilter">' +
+      fc += '<label class="filter-line">' + esc(t('filterDoctor')) + '<select data-change="vfilter">' +
         '<option value="">' + esc(t('filterAllDoctors')) + '</option>' +
         sortBy(state.contacts, 'name').map(function (c) { return '<option value="' + esc(c.id) + '"' + (vFilter === c.id ? ' selected' : '') + '>' + esc(c.name + (c.specialty ? ' – ' + c.specialty : '')) + '</option>'; }).join('') +
         '</select></label>';
     }
-    html += docDateBox('v', state.visits.map(function (v) { return v.date; }));
-    if (state.visits.length > 1) html += sortSel('v');
+    fc += docDateBox('v', state.visits.map(function (v) { return v.date; }));
+    if (state.visits.length > 1) fc += sortSel('v');
+    if (vFilter) fa.push({ f: 'doc', label: contactLabel(vFilter) });
+    if (datesOn('v')) fa.push({ f: 'dates', label: dateRangeLabel(docDates.v) });
+    html += filterBox('v', fc, fa);
     var vis = function (v) { return (!vFilter || visitContactId(v) === vFilter) && inDates(v.date, 'v'); };
     if ((vFilter || datesOn('v')) && !state.visits.some(vis)) return html + '<div class="empty">' + t('filterEmpty') + '</div>';
     var planned = state.visits.filter(vis).filter(function (v) { return v.date >= td; }).sort(function (x, y) { return visitKey(x) < visitKey(y) ? -1 : visitKey(x) > visitKey(y) ? 1 : 0; });
@@ -2508,11 +2651,11 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
     // Zoradenie platí v oboch skupinách (plánované aj minulé).
     if (vOld) past.reverse(); else planned.reverse();
     html += '<h3 class="group-title">' + t('visitsPlanned') + '</h3>';
-    html += planned.length ? planned.map(function (v) { return visitCard(v, true); }).join('') : '<p class="muted group-empty">' + t('visitsPlannedEmpty') + '</p>';
+    html += planned.length ? '<div class="glist">' + planned.map(function (v) { return visitCard(v, true); }).join('') + '</div>' : '<p class="muted group-empty">' + t('visitsPlannedEmpty') + '</p>';
     if (past.length) {
       // Od najstaršieho sa zobrazia všetky (orezanie by skrylo najnovšie).
       var shown = showAllPast || vOld ? past : past.slice(0, PAST_LIMIT);
-      html += '<h3 class="group-title">' + t('visitsPast') + '</h3>' + shown.map(function (v) { return visitCard(v, false); }).join('');
+      html += '<h3 class="group-title">' + t('visitsPast') + '</h3><div class="glist">' + shown.map(function (v) { return visitCard(v, false); }).join('') + '</div>';
       if (past.length > shown.length) html += '<button type="button" class="btn block" data-act="show-older">' + esc(t('showOlder', { n: past.length - shown.length })) + '</button>';
     }
     return html;
@@ -2577,14 +2720,17 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
       '<div class="form-actions q-actions">' + editDelBtns('question', q.id) + '</div></div></div>';
   }
   function docQuestions() {
-    var html = '<div class="section-head"><h2>' + t('questionsTitle') + '</h2><div class="stack inline"><button class="btn small" data-act="copy-questions">' + t('copy') + '</button>' + roundAdd('add-question', t('addQuestion')) + '</div></div>';
+    var html = '';
     if (!state.questions.length) return html + '<div class="empty">' + t('questionsEmpty') + '</div>';
     if (qDoc && !findBy(state.contacts, qDoc)) qDoc = '';
     qFilter = visitOfDoc(validFilter(qFilter), qDoc);
-    if (state.contacts.length) html += doctorFilterSel('qdfilter', qDoc);
-    html += visitFilterSel('qfilter', qFilter, qDoc);
-    html += docDateBox('q', state.questions.map(questionDate));
-    if (state.questions.length > 1) html += sortSel('q');
+    var fa = [];
+    if (qDoc) fa.push({ f: 'doc', label: contactLabel(qDoc) });
+    if (qFilter) fa.push({ f: 'visit', label: visitFilterLabel(qFilter) });
+    if (datesOn('q')) fa.push({ f: 'dates', label: dateRangeLabel(docDates.q) });
+    html += '<div class="section-head tools"><button class="btn small" data-act="copy-questions">' + t('copy') + '</button></div>';
+    html += filterBox('q', (state.contacts.length ? doctorFilterSel('qdfilter', qDoc) : '') + visitFilterSel('qfilter', qFilter, qDoc) +
+      docDateBox('q', state.questions.map(questionDate)) + (state.questions.length > 1 ? sortSel('q') : ''), fa);
     var list = sortByDate(state.questions, questionDate, sortOld('q')).filter(function (q) { return matchVisit(q, qFilter) && (!qDoc || questionContactId(q) === qDoc) && inDates(questionDate(q), 'q'); });
     if (!list.length) return html + '<div class="empty">' + t('filterEmpty') + '</div>';
     var open = list.filter(function (q) { return !q.done; });
@@ -2598,7 +2744,7 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
     return html;
   }
   function docDoctors() {
-    var html = '<div class="section-head"><h2>' + t('contactsTitle') + '</h2>' + roundAdd('add-contact', t('addContact')) + '</div>';
+    var html = '';
     if (!state.contacts.length) return html + '<div class="empty">' + t('contactsEmpty') + '</div>';
     if (state.contacts.length > 1) html += '<input type="search" id="doc-q" class="log-search" autocomplete="off" placeholder="' + esc(t('docSearchPh')) + '" aria-label="' + esc(t('docSearchPh')) + '" value="' + esc(docQ) + '">';
     return html + '<div id="doc-list">' + doctorListHtml() + '</div>';
@@ -2609,10 +2755,10 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
     var q = normText(docQ).trim();
     var list = sortBy(state.contacts, 'name').filter(function (c) { return !q || normText(c.name).indexOf(q) >= 0; });
     if (!list.length) return '<div class="empty">' + esc(t('searchNone')) + '</div>';
-    return list.map(function (c) {
+    return '<div class="glist">' + list.map(function (c) {
       var hasMore = c.phone || c.address || c.hours || c.notes || hasWeek(c.week);
       var open = !hasMore || !!openContacts[c.id];
-      var info = '<div class="info"><strong>' + esc(c.name) + '</strong>' + (c.specialty ? '<div class="muted">' + esc(c.specialty) + '</div>' : '') + '</div>';
+      var info = personTile(c.name) + '<div class="info"><strong>' + esc(c.name) + '</strong>' + (c.specialty ? '<div class="muted">' + esc(c.specialty) + '</div>' : '') + '</div>';
       var head = hasMore
         ? '<div class="row link fold' + (open ? ' open' : '') + '" data-act="toggle-contact" data-id="' + esc(c.id) + '" role="button" tabindex="0" aria-expanded="' + open + '">' + info + '<span class="go">' + icon('chevron') + '</span></div>'
         : '<div class="row">' + info + '</div>';
@@ -2630,20 +2776,22 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
           '<button class="btn small" data-act="doctor-history" data-id="' + esc(c.id) + '">' + icon('timer') + ' ' + esc(t('histBtn')) + '</button>' +
           editDelBtns('contact', c.id) + '</div>';
       return '<section class="card" id="contact-' + esc(c.id) + '" data-ctx="contact">' + head + body + '</section>';
-    }).join('');
+    }).join('') + '</div>';
   }
   function docAtts() {
-    var html = '<div class="section-head"><h2>' + t('attTitle') + '</h2>' + roundAdd('add-att', t('addAtt')) + '</div>';
+    var html = '';
     if (!state.attachments.length) return html + '<div class="empty">' + t('attEmpty') + '</div>';
     if (attDoc && !findBy(state.contacts, attDoc)) attDoc = '';
     attFilter = visitOfDoc(validFilter(attFilter), attDoc);
-    if (state.contacts.length) html += doctorFilterSel('adfilter', attDoc);
-    html += visitFilterSel('afilter', attFilter, attDoc);
-    html += docDateBox('a', state.attachments.map(function (x) { return x.date; }));
-    if (state.attachments.length > 1) html += sortSel('a');
+    var fa = [];
+    if (attDoc) fa.push({ f: 'doc', label: contactLabel(attDoc) });
+    if (attFilter) fa.push({ f: 'visit', label: visitFilterLabel(attFilter) });
+    if (datesOn('a')) fa.push({ f: 'dates', label: dateRangeLabel(docDates.a) });
+    html += filterBox('a', (state.contacts.length ? doctorFilterSel('adfilter', attDoc) : '') + visitFilterSel('afilter', attFilter, attDoc) +
+      docDateBox('a', state.attachments.map(function (x) { return x.date; })) + (state.attachments.length > 1 ? sortSel('a') : ''), fa);
     var atts = sortByDate(state.attachments, function (x) { return x.date; }, sortOld('a')).filter(function (x) { return matchVisit(x, attFilter) && (!attDoc || attContactId(x) === attDoc) && inDates(x.date, 'a'); });
     if (!atts.length) return html + '<div class="empty">' + t('attFilterEmpty') + '</div>';
-    return html + atts.map(function (x) {
+    return html + '<div class="glist">' + atts.map(function (x) {
       var v = findBy(state.visits, x.visitId);
       var dc = !v && x.contactId ? findBy(state.contacts, x.contactId) : null;
       // Náhľad: obrázok sa dočíta po vykreslení (fillAttThumbs), PDF má ikonu. Ťuknutie otvorí prílohu (ako Otvoriť).
@@ -2654,12 +2802,12 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
         '<div class="form-actions" style="margin-top:8px"><button class="btn small primary" data-act="open-att" data-id="' + esc(x.id) + '">' + t('attOpen') + '</button>' +
         '<button class="btn small" data-act="edit-att" data-id="' + esc(x.id) + '">' + t('edit') + '</button>' +
         '<button class="btn small danger" data-act="del-att" data-id="' + esc(x.id) + '">' + t('remove') + '</button></div></section>';
-    }).join('');
+    }).join('') + '</div>';
   }
   views.doctor = function () {
     var counts = { visits: state.visits.length, questions: state.questions.filter(function (q) { return !q.done; }).length, doctors: state.contacts.length, att: state.attachments.length };
     var labels = { visits: t('docTabVisits'), questions: t('docTabQuestions'), doctors: t('docTabDoctors'), att: t('attTitle') };
-    var html = '<div class="section-head"><h1>' + t('tabDoctor') + '</h1><button class="btn small" data-act="report">' + t('report') + '</button></div>';
+    var html = '<div class="section-head tools"><button class="btn small" data-act="report">' + icon('print') + ' ' + t('report') + '</button></div>';
     html += '<div class="stack inline subtabs" role="tablist">' + DOC_TABS.map(function (k) {
       return '<button type="button" class="chip' + (k === docTab ? ' on' : '') + '" data-act="doc-tab" data-key="' + k + '" role="tab" aria-selected="' + (k === docTab) + '">' + esc(labels[k]) +
         (counts[k] ? '<span class="cnt">(' + counts[k] + ')</span>' : '') + '</button>';
@@ -2671,7 +2819,7 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
   // Prehliadky a očkovania
   views.checkups = function () {
     var tod = today();
-    var html = '<div class="section-head"><h1>' + t('checkupsTitle') + '</h1><div class="stack inline"><button class="btn small" data-act="add-standard-checkups">' + t('addStandard') + '</button>' + roundAdd('add-checkup') + '</div></div>';
+    var html = '<div class="section-head tools"><button class="btn small" data-act="add-standard-checkups">' + t('addStandard') + '</button></div>';
     html += '<p class="muted">' + t('checkupsNote') + '</p>';
     if (!state.checkups.length) html += '<div class="empty">' + t('checkupsEmpty') + '</div>';
     var rank = { overdue: 0, soon: 1, unknown: 2, ok: 3 };
@@ -4631,17 +4779,21 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
     return '<div class="report-bar"><button type="button" class="btn small" data-act="log-back">' + icon('back') + esc(t('logBack')) + '</button>' +
       ((state.log || []).length ? '<span class="stack inline"><button type="button" class="btn small" data-act="log-csv">' + icon('download') + esc(t('logCsv')) + '</button>' +
         '<button type="button" class="btn small" data-act="log-mail">' + icon('share') + esc(t('logMail')) + '</button></span>' : '') + '</div>' +
-      '<div class="section-head"><h1>' + esc(t('logTitle')) + '</h1></div>' +
       '<p class="muted">' + esc(t('logIntro', { days: HC.LOG_DAYS })) + '</p>' +
       '<div class="stack inline subtabs" role="tablist">' + kinds.map(function (k) {
         return '<button type="button" class="chip' + (logF.kind === k[0] ? ' on' : '') + '" data-act="log-kind" data-key="' + k[0] + '" role="tab" aria-selected="' + (logF.kind === k[0]) + '">' + esc(t(k[1])) + '</button>';
       }).join('') + '</div>' +
       '<input type="search" id="log-q" class="log-search" autocomplete="off" placeholder="' + esc(t('logSearchPh')) + '" value="' + esc(logF.q) + '">' +
-      '<div class="log-filters">' +
+      filterBox('log', '<div class="log-filters">' +
         (sh.med && medOpts.length ? logSel('log-med', t('logFilterMed'), t('filterAll'), medOpts, logF.med) : '') +
         (sh.doc && docOpts.length ? logSel('log-doc', t('filterDoctor'), t('filterAllDoctors'), docOpts, logF.doc) : '') +
         (sh.visit && visOpts.length ? logSel('log-visit', t('filterVisit'), t('filterAll'), visOpts, logF.visit) : '') +
-      '</div>' + logDateFilter() + '<div id="log-list">' + logListHtml() + '</div>';
+      '</div>' + logDateFilter(), [
+        sh.med && logF.med ? { f: 'med', label: (medOpts.filter(function (o) { return o.value === logF.med; })[0] || {}).label || '' } : null,
+        sh.doc && logF.doc ? { f: 'doc', label: (docOpts.filter(function (o) { return o.value === logF.doc; })[0] || {}).label || '' } : null,
+        sh.visit && logF.visit ? { f: 'visit', label: (visOpts.filter(function (o) { return o.value === logF.visit; })[0] || {}).label || '' } : null,
+        logF.from || logF.to ? { f: 'dates', label: dateRangeLabel(logF) } : null
+      ].filter(function (a) { return a && a.label; })) + '<div id="log-list">' + logListHtml() + '</div>';
   };
 
   // Prehľad pre lekára: samostatná obrazovka (nie je v spodných záložkách).
@@ -4806,8 +4958,10 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
     main.dataset.tab = view;
     if (view === 'doctor') fillAttThumbs();
     justTaken = null; // animácia „fajky“ sa spustí len raz, po zmene
+    updateChrome();
+    var navTab = view === 'report' ? 'doctor' : view === 'measure' || view === 'checkups' ? 'more' : view;
     document.querySelectorAll('#tabs button').forEach(function (b) {
-      if (b.dataset.tab === (view === 'report' ? 'doctor' : view)) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
+      if (b.dataset.tab === navTab) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
     });
   }
 
@@ -4928,6 +5082,15 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
   document.getElementById('tabs').addEventListener('click', function (e) {
     var b = e.target.closest('button[data-tab]');
     if (!b) return;
+    // Viac: Merania a Prehliadky v ponuke.
+    if (b.dataset.tab === 'more') {
+      if (!profile || (profile.encrypted && !encKey)) return;
+      openSheet(t('tabMore'), [
+        { ico: 'target', label: t('tabMeasure'), run: function () { dlg.close(); setView('measure'); } },
+        { ico: 'check', label: t('tabCheckups'), run: function () { dlg.close(); setView('checkups'); } }
+      ]);
+      return;
+    }
     // Záložka Lekár sa zo spodnej lišty otvorí vždy na zozname lekárov (bez filtrov).
     if (b.dataset.tab === 'meds') medQ = '';
     if (b.dataset.tab === 'doctor') {
@@ -4935,6 +5098,7 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
     }
     setView(b.dataset.tab);
   });
+  document.getElementById('fab').addEventListener('click', function () { handleAct(this.dataset.act, undefined, this); });
   document.getElementById('btn-info').addEventListener('click', openInfo);
   document.getElementById('btn-search').addEventListener('click', function () { if (profile && !(profile.encrypted && !encKey)) openSearch(); });
   document.getElementById('btn-data').addEventListener('click', openData);
@@ -5192,6 +5356,20 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
       case 'toggle-med': openMeds[id] = !openMeds[id]; render(); break;
       case 'toggle-contact': openContacts[id] = !openContacts[id]; render(); break;
       case 'toggle-answered': showAnswered = !showAnswered; render(); break;
+      case 'toggle-filters': filtersOpen[el.dataset.key] = !filtersOpen[el.dataset.key]; render(); break;
+      case 'clear-filter': {
+        var cfk = el.dataset.key, cff = el.dataset.f;
+        if (cff === 'sort') { var cfs = getPref('listSort') || {}; delete cfs[cfk]; setPref('listSort', cfs); }
+        else if (cff === 'dates') { if (cfk === 'log') { logF.from = ''; logF.to = ''; } else docDates[cfk] = { from: '', to: '' }; }
+        else if (cfk === 'v') vFilter = '';
+        else if (cfk === 'q') { if (cff === 'doc') qDoc = ''; else qFilter = ''; }
+        else if (cfk === 'a') { if (cff === 'doc') attDoc = ''; else attFilter = ''; }
+        else if (cfk === 'log') logF[cff] = '';
+        if (cfk === 'v') showAllPast = false;
+        if (cfk === 'log') logF.limit = 200;
+        render();
+        break;
+      }
       case 'show-older': showAllPast = true; render(); break;
       case 'noop': break; // odkaz (napr. Zavolať) – nech neklikne na rozbaľovací riadok
       case 'open-visit':

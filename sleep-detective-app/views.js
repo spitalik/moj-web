@@ -11,6 +11,18 @@ function greeting() {
   return g + (SET.name ? ", " + esc(SET.name) : "");
 }
 function stat(v, l) { return '<div class="stat"><b>' + v + "</b><span>" + l + "</span></div>"; }
+const tag = (v, l) => '<span class="tag"><b>' + v + "</b> " + l + "</span>";
+// Malé stĺpce dĺžky spánku posledných nocí (najviac 7); posledná noc je zvýraznená. Len obraz čísel, bez hodnotenia.
+function miniBars(ns) {
+  if (ns.length < 2) return "";
+  const W = 280, H = 44, bw = W / 7, max = Math.max(1, ...ns.map(n => n.duration));
+  let s = '<svg class="mini" viewBox="0 0 ' + W + " " + H + '" role="img" aria-label="' + L("statSleep") + '">';
+  ns.forEach((n, i) => {
+    const bh = Math.max(3, n.duration / max * H);
+    s += "<rect" + (i === ns.length - 1 ? ' class="on"' : "") + ' x="' + (i * bw + 2).toFixed(1) + '" y="' + (H - bh).toFixed(1) + '" width="' + (bw - 4).toFixed(1) + '" height="' + bh.toFixed(1) + '"><title>' + short(n.date) + ": " + hmShort(n.duration) + "</title></rect>";
+  });
+  return s + "</svg>";
+}
 function nightCard() {
   const intro = SET.soundAudio ? (SET.soundFull ? "nightIntroFull" : "nightIntroClips") : "nightIntroNone";
   let h = '<div class="card"><div class="eyebrow">' + L("soundTitle") + "</div><h3>" + L("nightQ") + "</h3>" +
@@ -32,7 +44,7 @@ function viewToday() {
   h += installCard();
   // ranný check-in je hlavná akcia dňa: ide pred pripomienku zálohy
   if (!checked) {
-    h += '<div class="card lamp"><div class="eyebrow">' + L("ciEyebrow") + "</div><h3>" + L("ciQ") + '</h3><p class="small">' + L("ciHint") + '</p><button class="btn dark" data-act="checkin" type="button">' + L("btnCheckin") + "</button></div>";
+    h += '<div class="card"><div class="eyebrow">' + L("ciEyebrow") + "</div><h3>" + L("ciQ") + '</h3><p class="small muted">' + L("ciHint") + '</p><button class="btn" data-act="checkin" type="button">' + L("btnCheckin") + "</button></div>";
   }
   h += backupCard();
   const hr = new Date().getHours();
@@ -56,8 +68,8 @@ function viewToday() {
 
   const last = D.nights[D.nights.length - 1];
   h += '<div class="card"><div class="eyebrow">' + L("lastNight", { date: short(last.date) }) + "</div>" +
-    '<div class="stats">' + stat(hmShort(last.duration), L("statSleep")) + stat(L("unitMin", { n: last.latency }), L("statLatency")) +
-    stat(last.wakes + "×", L("statWakes")) + stat(last.energy + "/5", L("statEnergyMorning")) + "</div>" +
+    '<div class="hero-num">' + hmShort(last.duration) + "</div>" + miniBars(D.nights.slice(-7)) +
+    '<div class="tags">' + tag(L("unitMin", { n: last.latency }), L("statLatency")) + tag(last.wakes + "×", L("statWakes")) + tag(last.energy + "/5", L("statEnergyMorning")) + "</div>" +
     staleNote(last.date) + "</div>";
 
   if (list.length < MIN_NIGHTS) {

@@ -958,4 +958,12 @@ HCI18N.add('ja', {
   ctxOpen: "詳細を表示",
   ctxClose: "詳細を隠す",
   ctxNewVisit: "新しい受診",
+  tabMore: "その他",
+  takeBtn: "服用",
+  partMorning: "朝",
+  partAfternoon: "午後",
+  partEvening: "夕方",
+  partNight: "夜",
+  filtersBtn: "フィルター",
+  filterRemove: "フィルターを解除",
 });
