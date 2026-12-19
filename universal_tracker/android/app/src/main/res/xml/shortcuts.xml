@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Skratky po podržaní ikony appky na ploche. Appka ich prečíta v TrackRecorderPlugin.shortcutFrom(). -->
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:shortcutId="new_find"
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_find"
+        android:shortcutShortLabel="@string/shortcut_find"
+        android:shortcutLongLabel="@string/shortcut_find_long">
+        <intent
+            android:action="sk.universaltracker.app.NEW_FIND"
+            android:targetPackage="sk.universaltracker.app"
+            android:targetClass="sk.universaltracker.app.MainActivity" />
+    </shortcut>
+    <shortcut
+        android:shortcutId="record"
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_rec"
+        android:shortcutShortLabel="@string/shortcut_rec"
+        android:shortcutLongLabel="@string/shortcut_rec_long">
+        <intent
+            android:action="sk.universaltracker.app.RECORD"
+            android:targetPackage="sk.universaltracker.app"
+            android:targetClass="sk.universaltracker.app.MainActivity" />
+    </shortcut>
+    <shortcut
+        android:shortcutId="sos"
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_sos"
+        android:shortcutShortLabel="@string/shortcut_sos"
+        android:shortcutLongLabel="@string/shortcut_sos_long">
+        <intent
+            android:action="sk.universaltracker.app.SOS"
+            android:targetPackage="sk.universaltracker.app"
+            android:targetClass="sk.universaltracker.app.MainActivity" />
+    </shortcut>
+</shortcuts>

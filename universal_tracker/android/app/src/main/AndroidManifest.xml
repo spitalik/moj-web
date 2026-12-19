@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
 
     <!-- Polohy nálezísk neodchádzajú do zálohy Google ani pri prenose na nový telefón; používateľ si robí vlastné zálohy. -->
     <application
@@ -40,6 +41,8 @@
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="geo" />
             </intent-filter>
+            <!-- Skratky po podržaní ikony appky: nový nález, spustiť nahrávanie trasy -->
+            <meta-data android:name="android.app.shortcuts" android:resource="@xml/shortcuts" />
 
         </activity>
 
@@ -93,6 +96,8 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_LOCATION" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- Sezónne pripomienky (@capacitor/local-notifications) stačia nepresné budíky -->
+    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" tools:node="remove" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
     <!-- vibrácia pri upozornení na známe nálezisko -->
     <uses-permission android:name="android.permission.VIBRATE" />

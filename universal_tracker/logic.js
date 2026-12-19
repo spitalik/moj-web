@@ -89,6 +89,7 @@
       note: str(f.note, 4000),
       photos: Array.isArray(f.photos) ? f.photos.filter(function (p, i, a) { return typeof p === 'string' && ID_RE.test(p) && a.indexOf(p) === i; }).slice(0, MAX_PHOTOS) : [],
       fav: f.fav === true,
+      gone: f.gone === true,
       visits: cleanVisits(f.visits),
       created: num(f.created, 0, 4102444800000) || 0,
       updated: num(f.updated, 0, 4102444800000) || 0
@@ -395,6 +396,9 @@
     var list = finds.filter(function (f) {
       if (opts.cats && opts.cats.indexOf(f.cat) < 0) return false;
       if (opts.fav && !f.fav) return false;
+      // hodnotenie: aspoň minRate hviezdičiek; vyčerpané miesto („už nič“) sa vtedy neukáže
+      if (opts.minRate && (f.rating < opts.minRate || f.gone)) return false;
+      if (opts.noGone && f.gone) return false;
       // rok / mesiac: stačí nález alebo ktorákoľvek návšteva v tom období
       if (opts.year || opts.month) {
         var yy = opts.year ? String(opts.year) : '', mm = opts.month ? (opts.month < 10 ? '0' : '') + opts.month : '';
@@ -648,7 +652,10 @@
   // ro skaly/piesok, fo les, wa voda, bu budova. Čiary: ws potok, wr rieka, tk poľná cesta, pa chodník, r4 účelová,
   // r3 miestna, r2 hlavná, r1 diaľnica, rl železnica. Body: pk vrchol, pl sídlo.
   // Značené turistické trasy (relácie route=hiking/foot): hr červená, hb modrá, hg zelená, hy žltá, ho iná.
-  var BASE_ORDER = ['fa', 'ur', 'gr', 'sc', 'we', 'ro', 'fo', 'wa', 'bu', 'ws', 'wr', 'tk', 'pa', 'r4', 'r3', 'r2', 'r1', 'rl', 'ho', 'hy', 'hg', 'hb', 'hr', 'pk', 'pl'];
+  var BASE_ORDER = ['fa', 'ur', 'gr', 'sc', 'we', 'ro', 'fo', 'wa', 'bu', 'ws', 'wr', 'tk', 'pa', 'r4', 'r3', 'r2', 'r1', 'rl', 'ho', 'hy', 'hg', 'hb', 'hr', 'po', 'pk', 'pl'];
+  // Body záujmu (po): r = 1 chata, 2 prístrešok, 3 prameň, 4 vyhliadka.
+  var POI_KIND = { alpine_hut: 1, wilderness_hut: 1, viewpoint: 4 };
+  function poiType(tg) { return own(POI_KIND, tg.tourism) ? POI_KIND[tg.tourism] : tg.amenity === 'shelter' ? 2 : tg.natural === 'spring' ? 3 : 0; }
   var HIKE_KINDS = { hr: 1, hb: 1, hg: 1, hy: 1, ho: 1 };
   // Farba značky z osmc:symbol (prvé slovo, napr. „red:white:red_bar“) alebo z colour.
   function hikeKind(tg) {
@@ -683,6 +690,7 @@
       (big ? '' : 'way[building][building!=no];') +
       'node[place~"^(city|town|village|suburb|hamlet|neighbourhood|quarter|locality|isolated_dwelling)$"];' +
       'node[natural=peak];' +
+      'node[tourism~"^(alpine_hut|wilderness_hut|viewpoint)$"];node[amenity=shelter];node[natural=spring];' +
       ');out tags geom qt;' +
       // turistické trasy: geometria len vnútri výrezu (diaľkové trasy by inak mali stovky km)
       'relation[route~"^(hiking|foot)$"];out tags geom(' + [b.s, b.w, b.n, b.e].join(',') + ') qt;';
@@ -693,6 +701,8 @@
     if (type === 'node') {
       if (tg.place && own(PLACE_RANK, tg.place)) return 'pl';
       if (tg.natural === 'peak') return 'pk';
+      if (own(POI_KIND, tg.tourism)) return 'po';
+      if (tg.amenity === 'shelter' || tg.natural === 'spring') return 'po';
       return null;
     }
     if (type === 'relation' && (tg.route === 'hiking' || tg.route === 'foot')) return hikeKind(tg);
@@ -806,10 +816,10 @@
       if (!parts.length) continue;
       var f = { k: k, n: '', r: 0, p: parts.map(function (a) { pts += a.length / 2; return new Float64Array(a); }), b: null };
       f.b = featBounds(f.p);
-      if (k === 'pl' || k === 'pk') {
+      if (k === 'pl' || k === 'pk' || k === 'po') {
         f.n = str(e.tags.name, 60);
         if (!f.n && k === 'pl') continue;
-        f.r = k === 'pl' ? PLACE_RANK[e.tags.place] : (num(parseFloat(String(e.tags.ele || '').replace(',', '.')), -500, 9000) || 0);
+        f.r = k === 'pl' ? PLACE_RANK[e.tags.place] : k === 'po' ? poiType(e.tags) : (num(parseFloat(String(e.tags.ele || '').replace(',', '.')), -500, 9000) || 0);
       }
       feats.push(f);
     }
@@ -832,8 +842,86 @@
     if (dem) out.dem = dem;
     var orto = a.orto && cleanOrto(a.orto);
     if (orto) out.orto = orto;
+    // štvorec siete a skupina (jedno sťahovanie); hranice štvorca sa berú zo siete, nie z uložených čísel
+    var c = a.cell, n13 = Math.pow(2, CELL_Z);
+    if (c && typeof c === 'object' && Number.isInteger(c.x) && Number.isInteger(c.y) && c.x >= 0 && c.y >= 0 && c.x < n13 && c.y < n13) {
+      out.cell = { x: c.x, y: c.y };
+      var cb = cellBox(c.x, c.y);
+      out.s = cb.s; out.w = cb.w; out.n = cb.n; out.e = cb.e;
+    }
+    if (typeof a.grp === 'string' && ID_RE.test(a.grp)) out.grp = a.grp;
     return out;
   }
+  // ---------- Sieť štvorcov mapy okolia ----------
+  // Mapa sa sťahuje po štvorcoch pevnej siete (dlaždice Web Mercator so zoomom 13, na Slovensku asi 3,3 × 3,3 km),
+  // takže sa výrezy nikdy neprekrývajú a už stiahnuté štvorce sa nesťahujú znova.
+  var CELL_Z = 13, CELL_N = { 2: 1, 5: 2, 10: 3, 20: 6 };
+  function cellBox(x, y) {
+    var n = Math.pow(2, CELL_Z), a = unproject(x / n, y / n), b = unproject((x + 1) / n, (y + 1) / n);
+    return { s: b.lat, w: a.lon, n: a.lat, e: b.lon };
+  }
+  // Blok n × n štvorcov, ktorého stred je najbližšie k miestu (n podľa veľkosti výrezu).
+  function cellBlock(lat, lon, km) {
+    var k = CELL_N[km] || 2, n = Math.pow(2, CELL_Z), p = project(lat, lon);
+    var x0 = Math.max(0, Math.min(n - k, Math.round(p.x * n - k / 2))), y0 = Math.max(0, Math.min(n - k, Math.round(p.y * n - k / 2)));
+    var cells = [];
+    for (var y = y0; y < y0 + k; y++) for (var x = x0; x < x0 + k; x++) cells.push({ x: x, y: y });
+    return cells;
+  }
+  // Ohraničenie skupiny štvorcov.
+  function cellsBox(cells) {
+    var b = null;
+    cells.forEach(function (c) {
+      var q = cellBox(c.x, c.y);
+      b = !b ? q : { s: Math.min(b.s, q.s), w: Math.min(b.w, q.w), n: Math.max(b.n, q.n), e: Math.max(b.e, q.e) };
+    });
+    return b;
+  }
+  // Chýbajúce štvorce zlúčené do obdĺžnikov (riadky po sebe idúcich štvorcov, rovnaké riadky pod sebou spojené).
+  function cellRects(cells) {
+    var rows = {}, runs = [], rects = [];
+    cells.forEach(function (c) { (rows[c.y] = rows[c.y] || []).push(c.x); });
+    Object.keys(rows).map(Number).sort(function (a, b) { return a - b; }).forEach(function (y) {
+      var xs = rows[y].sort(function (a, b) { return a - b; }), st = xs[0];
+      for (var i = 1; i <= xs.length; i++) {
+        if (i === xs.length || xs[i] !== xs[i - 1] + 1) { runs.push({ x0: st, x1: xs[i - 1], y: y }); st = xs[i]; }
+      }
+    });
+    runs.forEach(function (r) {
+      var hit = rects.filter(function (q) { return q.x0 === r.x0 && q.x1 === r.x1 && q.y1 === r.y - 1; })[0];
+      if (hit) hit.y1 = r.y; else rects.push({ x0: r.x0, x1: r.x1, y0: r.y, y1: r.y });
+    });
+    return rects;
+  }
+  // Má uložený výrez a štvorec (x, y) v potrebnej podrobnosti? (menší výrez = podrobnejší; terén a letecká mapa, ak treba)
+  function cellDone(a, c, need) {
+    var box = cellBox(c.x, c.y);
+    if (a.cell ? a.cell.x !== c.x || a.cell.y !== c.y : !bboxInside(box, a)) return false;
+    return a.km <= need.km && (!need.dem || !!a.dem) && (!need.orto || !!a.orto || !ortoCovers(box));
+  }
+  // Výškový model orezaný na výrez b (z väčšieho modelu toho istého sťahovania).
+  function demCrop(d, b) {
+    var size = 256 * Math.pow(2, d.z), p1 = project(b.n, b.w), p2 = project(b.s, b.e);
+    var x0 = Math.max(d.x0, Math.floor(p1.x * size)), y0 = Math.max(d.y0, Math.floor(p1.y * size));
+    var x1 = Math.min(d.x0 + d.w, Math.ceil(p2.x * size)), y1 = Math.min(d.y0 + d.h, Math.ceil(p2.y * size));
+    var w = x1 - x0, h = y1 - y0;
+    if (w < 2 || h < 2) return null;
+    var data = new Float32Array(w * h), lo = Infinity, hi = -Infinity;
+    for (var y = 0; y < h; y++) {
+      for (var x = 0; x < w; x++) {
+        var v = d.data[(y + y0 - d.y0) * d.w + (x + x0 - d.x0)];
+        data[y * w + x] = v; if (v < lo) lo = v; if (v > hi) hi = v;
+      }
+    }
+    return { z: d.z, x0: x0, y0: y0, w: w, h: h, min: Math.round(lo), max: Math.round(hi), data: data };
+  }
+  // Dlaždice leteckej mapy jedného štvorca (zoom z ≥ 13 ich má presne 2^(z−13) × 2^(z−13)).
+  function ortoCellTiles(x, y, z) {
+    var f = Math.pow(2, z - CELL_Z), tiles = [];
+    for (var ty = y * f; ty < (y + 1) * f; ty++) for (var tx = x * f; tx < (x + 1) * f; tx++) tiles.push({ x: tx, y: ty, url: ORTO_URL + z + '/' + ty + '/' + tx });
+    return { z: z, x0: x * f, y0: y * f, w: f, h: f, tiles: tiles };
+  }
+
   // Leží výrez b celý vnútri výrezu a?
   function bboxInside(b, a) { return b.s >= a.s && b.n <= a.n && b.w >= a.w && b.e <= a.e; }
 
@@ -1297,6 +1385,187 @@
     return String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 30);
   }
 
+
+  // ---------- Štvorce pozdĺž trasy ----------
+  // Štvorce siete, ktorých sa trasa dotkne, aj tie, ku ktorým má bližšie ako buf metrov (zoradené po riadkoch).
+  function routeCells(pts, buf) {
+    var n = Math.pow(2, CELL_Z), seen = Object.create(null), out = [];
+    buf = buf || 0;
+    function add(x, y) {
+      if (x < 0 || y < 0 || x >= n || y >= n) return;
+      var k = x + ':' + y;
+      if (!(k in seen)) { seen[k] = 1; out.push({ x: x, y: y }); }
+    }
+    function at(lat, lon) {
+      var p = project(lat, lon), d = buf / mPerUnit(p.y);       // buf v premietnutých jednotkách
+      var x0 = Math.floor((p.x - d) * n), x1 = Math.floor((p.x + d) * n), y0 = Math.floor((p.y - d) * n), y1 = Math.floor((p.y + d) * n);
+      for (var y = y0; y <= y1; y++) for (var x = x0; x <= x1; x++) add(x, y);
+    }
+    for (var i = 0; i < (pts || []).length; i++) {
+      var q = pts[i];
+      if (!q || !isFinite(q[0]) || !isFinite(q[1])) continue;
+      var prev = i ? pts[i - 1] : null;
+      if (prev) {
+        // dlhý úsek: body každých ~200 m, aby sa nevynechal štvorec, cez ktorý len prechádza
+        var steps = Math.min(500, Math.floor(distance({ lat: prev[0], lon: prev[1] }, { lat: q[0], lon: q[1] }) / 200));
+        for (var k = 1; k < steps; k++) at(prev[0] + (q[0] - prev[0]) * k / steps, prev[1] + (q[1] - prev[1]) * k / steps);
+      }
+      at(q[0], q[1]);
+    }
+    return out.sort(function (a, b) { return a.y - b.y || a.x - b.x; });
+  }
+
+  // ---------- Hľadanie v offline mape ----------
+  // Pomenované body stiahnutých výrezov (sídla, vrcholy, chaty, prístrešky, pramene, vyhliadky), ktorých názov obsahuje
+  // všetky slová dopytu (bez diakritiky). Najprv názvy, ktoré dopytom začínajú, potom bližšie k pos. Rovnaký názov
+  // a druh do 300 m (ten istý bod v dvoch štvorcoch) len raz.
+  var SEARCH_KINDS = { pl: 1, pk: 1, po: 1 };
+  function searchPlaces(areas, q, pos, max) {
+    var words = fold(q).trim().split(/\s+/).filter(Boolean), out = [];
+    if (!words.length) return out;
+    (areas || []).forEach(function (a) {
+      (a.feats || []).forEach(function (f) {
+        if (!SEARCH_KINDS[f.k] || !f.n) return;
+        var name = fold(f.n);
+        if (words.some(function (w) { return name.indexOf(w) < 0; })) return;
+        var ll = unproject(f.p[0][0], f.p[0][1]);
+        var dup = out.some(function (o) { return o.k === f.k && o.name === f.n && distance(o, ll) < 300; });
+        if (dup) return;
+        out.push({ name: f.n, k: f.k, r: f.r, lat: round(ll.lat, 7), lon: round(ll.lon, 7), pre: name.indexOf(words[0]) === 0 || name.indexOf(' ' + words[0]) >= 0, d: pos ? distance(pos, ll) : null });
+      });
+    });
+    out.sort(function (a, b) { return (b.pre - a.pre) || (a.d != null && b.d != null ? a.d - b.d : 0) || (a.k === 'pl' && b.k === 'pl' ? a.r - b.r : 0) || a.name.localeCompare(b.name); });
+    return out.slice(0, max || 50);
+  }
+
+  // ---------- Štatistiky nálezov ----------
+  // Záznamy = nález a jeho návštevy (každý dátum raz). Vráti počty podľa kategórie, roka a mesiaca.
+  function findStats(finds) {
+    var cats = {}, years = {};
+    (finds || []).forEach(function (f) {
+      var c = cats[f.cat] || (cats[f.cat] = { finds: 0, n: 0, years: {}, months: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0] });
+      c.finds++;
+      findDates(f).forEach(function (d) {
+        var y = d.slice(0, 4), m = Number(d.slice(5, 7));
+        if (!(m >= 1 && m <= 12)) return;
+        c.n++; c.months[m - 1]++;
+        c.years[y] = (c.years[y] || 0) + 1;
+        years[y] = 1;
+      });
+    });
+    Object.keys(cats).forEach(function (k) {
+      var c = cats[k], best = 0;
+      for (var i = 1; i < 12; i++) if (c.months[i] > c.months[best]) best = i;
+      c.best = c.months[best] ? best + 1 : 0;
+    });
+    return { cats: cats, years: Object.keys(years).sort() };
+  }
+  // Sezónna pripomienka na deň `date` (Date): nálezy s dátumom v minulých rokoch najviac `days` dní od toho istého dňa v roku.
+  function seasonDigest(finds, date, days) {
+    var y = date.getFullYear(), out = [];
+    days = days == null ? 3 : days;
+    (finds || []).forEach(function (f) {
+      if (f.gone) return;
+      var hit = findDates(f).some(function (d) {
+        var p = parseISO(d);
+        if (!p || p.getFullYear() >= y) return false;
+        var same = new Date(y, p.getMonth(), p.getDate());
+        return Math.abs(Math.round((same - new Date(y, date.getMonth(), date.getDate())) / 86400000)) <= days;
+      });
+      if (hit) out.push(f);
+    });
+    return out;
+  }
+
+  // ---------- Meranie na mape ----------
+  // Plocha mnohouholníka [{lat, lon}] v m² (malé plochy: rovinná aproximácia okolo stredu).
+  function polyArea(pts) {
+    if (!pts || pts.length < 3) return 0;
+    var lat0 = 0;
+    pts.forEach(function (p) { lat0 += p.lat; });
+    lat0 /= pts.length;
+    var kx = rad(1) * R * Math.cos(rad(lat0)), ky = rad(1) * R, a = 0;
+    for (var i = 0; i < pts.length; i++) {
+      var p = pts[i], q = pts[(i + 1) % pts.length];
+      a += (p.lon * kx) * (q.lat * ky) - (q.lon * kx) * (p.lat * ky);
+    }
+    return Math.abs(a) / 2;
+  }
+  function pathLen(pts) {
+    var d = 0;
+    for (var i = 1; i < (pts || []).length; i++) d += distance(pts[i - 1], pts[i]);
+    return d;
+  }
+
+  // ---------- Núdzové volanie (SOS) ----------
+  // Tiesňové čísla podľa krajiny (ISO kód) – rovnaký zoznam ako v health-companion-app. Predvolené je 112 (EÚ).
+  // Čísla sú orientačné; appka používateľa vyzve, aby si ich overil.
+  var EMERGENCY_DEFAULT = '112';
+  var EMERGENCY_NUMBERS = {
+    AT: '112', BE: '112', BG: '112', CH: '112', CY: '112', CZ: '112', DE: '112', DK: '112', EE: '112',
+    ES: '112', FI: '112', FR: '112', GR: '112', HR: '112', HU: '112', IE: '112', IT: '112', LT: '112',
+    LU: '112', LV: '112', MT: '112', NL: '112', NO: '112', PL: '112', PT: '112', RO: '112', SE: '112',
+    SI: '112', SK: '112', IN: '112', RU: '112', UA: '112', TR: '112',
+    GB: '999', AU: '000', NZ: '111', US: '911', CA: '911', MX: '911', JP: '119', KR: '119', CN: '120', BR: '192'
+  };
+  // Horská záchranná služba tam, kde má vlastné krátke číslo (inak len tiesňová linka).
+  var MOUNTAIN_RESCUE = { SK: '18300', AT: '140' };
+  // Krajina podľa jazyka appky (jazyky bez jednej krajiny, napr. angličtina, nemajú záznam).
+  var LANG_COUNTRY = { sk: 'SK', de: 'DE', es: 'ES', pt: 'PT', fr: 'FR', it: 'IT', ru: 'RU', tr: 'TR', ja: 'JP', ko: 'KR', zh: 'CN' };
+
+  function own(o, k) { return typeof k === 'string' && Object.prototype.hasOwnProperty.call(o, k); }
+  // Vlastné číslo: číslice, +, *, # a medzery, 2–20 znakov; inak ''.
+  function cleanEmergency(v) {
+    v = String(v == null ? '' : v).replace(/\s+/g, ' ').trim();
+    return /^[0-9+*#][0-9*# ]{1,19}$/.test(v) && /[0-9]/.test(v) ? v : '';
+  }
+  // Krajina pre tiesňovú linku: zvolená v nastaveniach, inak podľa jazyka appky – región telefónu sa použije,
+  // len ak je v ňom ten istý jazyk (en-GB → GB, pt-BR → BR); bez zhody '' (112).
+  function emergencyCountry(code, appLang, phoneLangs) {
+    if (code === 'custom') return 'custom';
+    if (own(EMERGENCY_NUMBERS, code)) return code;
+    appLang = String(appLang || '').toLowerCase();
+    var list = Array.isArray(phoneLangs) ? phoneLangs : [];
+    for (var i = 0; i < list.length; i++) {
+      var m = /^([a-z]{2,3})(?:[-_][A-Za-z]{4})?[-_]([A-Za-z]{2})\b/.exec(String(list[i] || ''));
+      if (m && m[1].toLowerCase() === appLang && own(EMERGENCY_NUMBERS, m[2].toUpperCase())) return m[2].toUpperCase();
+    }
+    return own(LANG_COUNTRY, appLang) ? LANG_COUNTRY[appLang] : '';
+  }
+  // Číslo pre krajinu alebo vlastné číslo ('custom'); bez voľby alebo neznámy kód → 112.
+  function emergencyNumber(code, custom) {
+    if (code === 'custom') return cleanEmergency(custom) || EMERGENCY_DEFAULT;
+    return own(EMERGENCY_NUMBERS, code) ? EMERGENCY_NUMBERS[code] : EMERGENCY_DEFAULT;
+  }
+  function mountainRescue(code) { return own(MOUNTAIN_RESCUE, code) ? MOUNTAIN_RESCUE[code] : ''; }
+  // Odkaz na vytočenie čísla (len povolené znaky, # ako %23).
+  function telHref(num) {
+    num = cleanEmergency(num).replace(/ /g, '');
+    return num ? 'tel:' + num.replace(/#/g, '%23') : '';
+  }
+  // SMS s textom; bez čísla si príjemcu vyberie používateľ v appke Správy.
+  function smsHref(num, body) {
+    num = cleanEmergency(num).replace(/[ *#]/g, '');
+    return 'sms:' + num + '?body=' + encodeURIComponent(String(body || '').slice(0, 600));
+  }
+  // Najbližšie pomenované miesto (obec, vrch, chata…) v stiahnutých mapách do `maxM` m: { name, k, r, d, brg }.
+  function nearestPlace(areas, pos, maxM) {
+    if (!pos || !isFinite(pos.lat) || !isFinite(pos.lon)) return null;
+    var best = null, lim = maxM || 15000;
+    (Array.isArray(areas) ? areas : []).forEach(function (a) {
+      (a && Array.isArray(a.feats) ? a.feats : []).forEach(function (f) {
+        if (!f || !own(SEARCH_KINDS, f.k) || !f.n || !f.p || !f.p[0]) return;
+        var ll = unproject(f.p[0][0], f.p[0][1]), d = distance(pos, ll);
+        if (!(d <= lim)) return;
+        // obec má prednosť pred osamelou chatou v podobnej vzdialenosti
+        var score = d * (f.k === 'pl' ? 0.8 : 1);
+        if (!best || score < best.score) best = { name: String(f.n).slice(0, 80), k: f.k, r: f.r, d: Math.round(d), brg: Math.round(bearing(ll, pos)), score: score };
+      });
+    });
+    if (best) delete best.score;
+    return best;
+  }
+
   var api = {
     FORMAT: FORMAT, VERSION: VERSION, MAX_PHOTOS: MAX_PHOTOS, ICONS: ICONS, CAT_COLORS: CAT_COLORS, DEFAULT_CATS: DEFAULT_CATS, ID_RE: ID_RE,
     newId: newId, isoDate: isoDate, hhmm: hhmm, parseISO: parseISO, str: str,
@@ -1309,8 +1578,12 @@
     bboxAround: bboxAround, overpassQuery: overpassQuery, baseKind: baseKind, parseOverpass: parseOverpass, cleanArea: cleanArea, bboxInside: bboxInside,
     OVERPASS: OVERPASS, AREA_SIZES: AREA_SIZES, BASE_AREA: BASE_AREA,
     ROUTE_KINDS: ROUTE_KINDS, routeGraph: routeGraph, routeSnap: routeSnap, routeFind: routeFind, planLeg: planLeg, walkTime: walkTime,
+    CELL_Z: CELL_Z, CELL_N: CELL_N, cellBox: cellBox, cellBlock: cellBlock, cellsBox: cellsBox, cellRects: cellRects, cellDone: cellDone, demCrop: demCrop, ortoCellTiles: ortoCellTiles,
     ORTO_URL: ORTO_URL, ORTO_EXTENT: ORTO_EXTENT, ORTO_Z: ORTO_Z, ORTO_MAX_TILES: ORTO_MAX_TILES, ortoCovers: ortoCovers, ortoTiles: ortoTiles, imageKind: imageKind, cleanOrto: cleanOrto,
     DEM_URL: DEM_URL, DEM_Z: DEM_Z, DEM_MAX_TILES: DEM_MAX_TILES, demTiles: demTiles, terrarium: terrarium, demFromTiles: demFromTiles, cleanDem: cleanDem, demAt: demAt, hillshade: hillshade, contourBlock: contourBlock,
+    routeCells: routeCells, searchPlaces: searchPlaces, findStats: findStats, seasonDigest: seasonDigest, polyArea: polyArea, pathLen: pathLen,
+    EMERGENCY_NUMBERS: EMERGENCY_NUMBERS, EMERGENCY_DEFAULT: EMERGENCY_DEFAULT, MOUNTAIN_RESCUE: MOUNTAIN_RESCUE, cleanEmergency: cleanEmergency,
+    emergencyCountry: emergencyCountry, emergencyNumber: emergencyNumber, mountainRescue: mountainRescue, telHref: telHref, smsHref: smsHref, nearestPlace: nearestPlace,
     exportJSON: exportJSON, importJSON: importJSON, isBackup: isBackup, mergeState: mergeState, b64Mime: b64Mime, slug: slug
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;

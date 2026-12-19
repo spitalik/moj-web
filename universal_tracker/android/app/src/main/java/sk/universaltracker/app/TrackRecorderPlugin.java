@@ -39,8 +39,9 @@ import java.util.concurrent.Executor;
 
 /**
  * Most medzi appkou (JavaScript) a službou TrackService.
- *   TrackRecorder.start({ title, text, fresh }) – spustí nahrávanie trasy na pozadí (texty upozornenia v jazyku appky);
- *                                fresh = nová trasa (zmaže predchádzajúce body). Bez povolenia polohy skončí chybou "perm".
+ *   TrackRecorder.start({ title, text, fresh, interval }) – spustí nahrávanie trasy na pozadí (texty upozornenia v jazyku appky);
+ *                                fresh = nová trasa (zmaže predchádzajúce body), interval = ms medzi meraniami GPS (2000–10000).
+ *                                Bez povolenia polohy skončí chybou "perm".
  *   TrackRecorder.stop({ clear }) – zastaví službu; clear = zmaže body (appka si ich predtým vyzdvihne cez drain)
  *   TrackRecorder.status()       – { running, count, startedAt, error }
  *   TrackRecorder.drain({ from }) – merania od indexu from: { total, pts: [[lat, lon, ms, acc, alt|null]] }
@@ -56,6 +57,7 @@ import java.util.concurrent.Executor;
  *   TrackRecorder.bioCheck()     – { available }: či telefón má nastavený odtlačok prsta (alebo inú biometriu)
  *   TrackRecorder.bioAuth({ title, subtitle, cancel }) – systémové overenie odtlačkom; chyba pri zrušení / neúspechu
  *   TrackRecorder.takeShared()   – { text }: text alebo odkaz geo: zdieľaný z inej appky (Zdieľať → Tracker), raz; inak {}.
+ *                                { shortcut: "find" | "rec" }: skratka z ikony appky (podržanie ikony na ploche).
  *                                Keď príde nový počas behu appky, plugin pošle udalosť "shared".
  */
 @CapacitorPlugin(
@@ -70,23 +72,38 @@ public class TrackRecorderPlugin extends Plugin {
     // ---------- Miesto zdieľané z inej appky ----------
     private static final String TAKEN = "sk.universaltracker.sharedTaken";
     private String sharedText = null;
+    private String shortcut = null;
+    static final String SHORTCUT_FIND = "sk.universaltracker.app.NEW_FIND";
+    static final String SHORTCUT_REC = "sk.universaltracker.app.RECORD";
+    static final String SHORTCUT_SOS = "sk.universaltracker.app.SOS";
 
     @Override
     public void load() {
-        // spustenie appky zdieľaním (text) alebo odkazom geo:
+        // spustenie appky zdieľaním (text), odkazom geo: alebo skratkou z ikony
         Intent in = getActivity().getIntent();
-        String s = sharedFrom(in);
+        String s = sharedFrom(in), sc = shortcutFrom(in);
         if (s != null) { sharedText = s; in.putExtra(TAKEN, true); }
+        if (sc != null) { shortcut = sc; in.putExtra(TAKEN, true); }
     }
 
     @Override
     protected void handleOnNewIntent(Intent intent) {
         super.handleOnNewIntent(intent);
-        String s = sharedFrom(intent);
-        if (s == null) return;
+        String s = sharedFrom(intent), sc = shortcutFrom(intent);
+        if (s == null && sc == null) return;
         intent.putExtra(TAKEN, true);
-        sharedText = s;
+        if (s != null) sharedText = s;
+        if (sc != null) shortcut = sc;
         notifyListeners("shared", new JSObject());
+    }
+
+    // Skratka z ikony appky (shortcuts.xml): nový nález, spustenie nahrávania alebo SOS.
+    private static String shortcutFrom(Intent in) {
+        if (in == null || in.getBooleanExtra(TAKEN, false)) return null;
+        if (SHORTCUT_FIND.equals(in.getAction())) return "find";
+        if (SHORTCUT_REC.equals(in.getAction())) return "rec";
+        if (SHORTCUT_SOS.equals(in.getAction())) return "sos";
+        return null;
     }
 
     // Text zo SEND (predmet + text) alebo adresa geo: z VIEW; najviac 4000 znakov.
@@ -111,6 +128,7 @@ public class TrackRecorderPlugin extends Plugin {
     public void takeShared(PluginCall call) {
         JSObject r = new JSObject();
         if (sharedText != null) { r.put("text", sharedText); sharedText = null; }
+        if (shortcut != null) { r.put("shortcut", shortcut); shortcut = null; }
         call.resolve(r);
     }
 
@@ -148,7 +166,8 @@ public class TrackRecorderPlugin extends Plugin {
         Intent i = new Intent(getContext(), TrackService.class)
             .putExtra("title", call.getString("title", "Track"))
             .putExtra("text", call.getString("text", ""))
-            .putExtra("fresh", call.getBoolean("fresh", false));
+            .putExtra("fresh", call.getBoolean("fresh", false))
+            .putExtra("interval", (long) Math.max(2000, Math.min(10000, call.getInt("interval", 2000))));
         try {
             ContextCompat.startForegroundService(getContext(), i);
         } catch (Exception e) {

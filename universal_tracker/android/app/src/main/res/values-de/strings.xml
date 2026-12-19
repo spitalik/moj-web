@@ -1,0 +1,10 @@
+<?xml version='1.0' encoding='utf-8'?>
+<!-- Texty skratiek z ikony appky -->
+<resources>
+    <string name="shortcut_find">Neuer Fund</string>
+    <string name="shortcut_find_long">Neuer Fund an dieser Stelle</string>
+    <string name="shortcut_rec">Route aufzeichnen</string>
+    <string name="shortcut_rec_long">Routenaufzeichnung starten</string>
+    <string name="shortcut_sos">SOS</string>
+    <string name="shortcut_sos_long">SOS – meine Position</string>
+</resources>

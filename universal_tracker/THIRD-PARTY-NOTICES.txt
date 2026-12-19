@@ -7,7 +7,8 @@ used under its own license, reproduced in full below.
   Component                                   License
   ------------------------------------------  ---------------------------
   Capacitor (core, android, app,              MIT
-    filesystem, status-bar)
+    filesystem, status-bar,
+    local-notifications)
   Feather Icons (some interface icons are     MIT
     adapted from Feather)
   Bricolage Grotesque (font)                  SIL Open Font License 1.1
@@ -69,6 +70,8 @@ Terrain data (downloaded by the user together with the area map, optional):
 ==============================================================================
 1. Capacitor
    https://github.com/ionic-team/capacitor
+   https://github.com/ionic-team/capacitor-plugins (incl. local-notifications,
+   Copyright 2020-present Ionic, same MIT License)
 ==============================================================================
 
 MIT License

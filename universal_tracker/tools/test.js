@@ -486,6 +486,125 @@ test('plánovanie trasy: smerovanie po cestách, priamy úsek, plánovaná trasa
   assert.strictEqual(UT.cleanTrack({ id: 'abcd1234', start: 1700000000000, pts: [], plan: 'áno' }).plan, false);
 });
 
+test('mapa pozdĺž trasy: štvorce, ktorými trasa prechádza, aj susedné do vzdialenosti', () => {
+  const n = Math.pow(2, UT.CELL_Z);
+  const cellOf = (lat, lon) => { const p = UT.project(lat, lon); return { x: Math.floor(p.x * n), y: Math.floor(p.y * n) }; };
+  // trasa v strede jedného štvorca: len on
+  const c0 = UT.cellBox(4533, 2820), mid = [(c0.s + c0.n) / 2, (c0.w + c0.e) / 2];
+  assert.deepStrictEqual(UT.routeCells([mid, [mid[0] + 0.001, mid[1] + 0.001]], 300), [{ x: 4533, y: 2820 }]);
+  // tesne pri západnej hrane: pribudne aj západný sused
+  const edge = [mid[0], c0.w + 0.001];
+  assert.deepStrictEqual(UT.routeCells([edge], 300).map(c => c.x).sort(), [4532, 4533]);
+  assert.deepStrictEqual(UT.routeCells([edge], 0), [{ x: 4533, y: 2820 }]);
+  // dlhý priamy úsek: žiadny štvorec na ceste nevynechá (prechádza aj stredom bez bodov)
+  const a = [48.70, 19.10], b = [48.70, 19.40], cells = UT.routeCells([a, b], 0);
+  const x0 = cellOf(a[0], a[1]).x, x1 = cellOf(b[0], b[1]).x;
+  assert.strictEqual(cells.length, x1 - x0 + 1);
+  cells.forEach((c, i) => assert.strictEqual(c.x, x0 + i));
+  // podvrhnuté body sa preskočia
+  assert.deepStrictEqual(UT.routeCells([[NaN, 1], null, mid], 0), [{ x: 4533, y: 2820 }]);
+  assert.deepStrictEqual(UT.routeCells([], 300), []);
+});
+
+test('hľadanie v offline mape, chaty a pramene, štatistiky, sezónna pripomienka, meranie plochy', () => {
+  const r = UT.parseOverpass({ elements: [
+    { type: 'node', lat: 48.70, lon: 19.10, tags: { tourism: 'alpine_hut', name: 'Chata pod Chlebom' } },
+    { type: 'node', lat: 48.71, lon: 19.10, tags: { natural: 'spring', name: 'Studnička pod Hájom' } },
+    { type: 'node', lat: 48.72, lon: 19.10, tags: { amenity: 'shelter' } },
+    { type: 'node', lat: 48.73, lon: 19.10, tags: { tourism: 'viewpoint', name: 'Vyhliadka' } },
+    { type: 'node', lat: 48.74, lon: 19.10, tags: { place: 'village', name: 'Štiavnička' } },
+    { type: 'node', lat: 48.75, lon: 19.10, tags: { natural: 'peak', name: 'Chleb', ele: '1646' } }
+  ] });
+  assert.deepStrictEqual(r.feats.map(f => f.k + f.r), ['po1', 'po3', 'po2', 'po4', 'pk1646', 'pl3']);
+  assert.ok(/alpine_hut/.test(UT.overpassQuery({ s: 48, w: 19, n: 48.1, e: 19.1 }, 5)) && /natural=spring/.test(UT.overpassQuery({ s: 48, w: 19, n: 48.1, e: 19.1 }, 20)));
+  const areas = [{ feats: r.feats }, { feats: r.feats }];          // ten istý bod v dvoch štvorcoch sa ukáže raz
+  assert.deepStrictEqual(UT.searchPlaces(areas, 'chleb', { lat: 48.75, lon: 19.1 }).map(x => x.name), ['Chleb', 'Chata pod Chlebom']);
+  assert.deepStrictEqual(UT.searchPlaces(areas, 'STUDNICKA haj').map(x => x.k), ['po']);
+  assert.deepStrictEqual(UT.searchPlaces(areas, 'stiavnicka').map(x => x.r), [3]);
+  assert.deepStrictEqual(UT.searchPlaces(areas, '   '), []);
+  assert.deepStrictEqual(UT.searchPlaces([{ feats: [{ k: 'pl', n: '<b>', p: [new Float64Array([0.5, 0.5])], r: 1 }] }, {}], 'b').map(x => x.name), ['<b>']);  // názov sa escapuje až pri zobrazení
+  // štatistiky: nález a návštevy, najlepší mesiac, roky
+  const finds = [
+    UT.cleanFind({ id: 'a', cat: 'x', date: '2024-09-10', visits: [{ id: 'v1', date: '2025-09-20' }, { id: 'v2', date: '2025-07-01' }] }, ['x', 'y']),
+    UT.cleanFind({ id: 'b', cat: 'y', date: '2023-05-01' }, ['x', 'y']),
+    UT.cleanFind({ id: 'c', cat: 'x', date: '2022-09-14', gone: true }, ['x', 'y'])
+  ];
+  const st = UT.findStats(finds);
+  assert.deepStrictEqual(st.years, ['2022', '2023', '2024', '2025']);
+  assert.strictEqual(st.cats.x.finds, 2); assert.strictEqual(st.cats.x.n, 4); assert.strictEqual(st.cats.x.best, 9);
+  assert.strictEqual(st.cats.x.months[6], 1); assert.deepStrictEqual(st.cats.x.years, { 2022: 1, 2024: 1, 2025: 2 });
+  assert.strictEqual(st.cats.y.best, 5);
+  // sezónna pripomienka: ±3 dni od toho istého dňa v minulých rokoch, vyčerpané miesto nie
+  assert.deepStrictEqual(UT.seasonDigest(finds, new Date(2026, 8, 12), 3).map(f => f.id), ['a']);
+  assert.deepStrictEqual(UT.seasonDigest(finds, new Date(2026, 8, 23), 3).map(f => f.id), ['a']);
+  assert.deepStrictEqual(UT.seasonDigest(finds, new Date(2026, 8, 30), 3), []);
+  assert.deepStrictEqual(UT.seasonDigest(finds, new Date(2025, 8, 12), 3).map(f => f.id), ['a']);   // podľa nálezu 2024, nie návštevy v tom istom roku
+  // vyčerpané miesto a filter hodnotenia
+  assert.strictEqual(UT.cleanFind({ id: 'd', cat: 'x', gone: 'true' }, ['x']).gone, false);
+  const rated = [UT.cleanFind({ id: 'e', cat: 'x', rating: 4 }, ['x']), UT.cleanFind({ id: 'f', cat: 'x', rating: 5, gone: true }, ['x']), UT.cleanFind({ id: 'g', cat: 'x', rating: 2 }, ['x'])];
+  assert.deepStrictEqual(UT.filterFinds(rated, { minRate: 3 }).map(f => f.id), ['e']);
+  assert.deepStrictEqual(UT.filterFinds(rated, { noGone: true }).map(f => f.id).sort(), ['e', 'g']);
+  assert.strictEqual(UT.filterFinds(rated, {}).length, 3);
+  // meranie: štvorec 100 × 100 m má 1 ha, obvod 400 m
+  const dLat = 100 / 111195, dLon = 100 / (111195 * Math.cos(48 * Math.PI / 180));
+  const sq = [{ lat: 48, lon: 19 }, { lat: 48, lon: 19 + dLon }, { lat: 48 + dLat, lon: 19 + dLon }, { lat: 48 + dLat, lon: 19 }];
+  near(UT.polyArea(sq), 10000, 30, 'plocha');
+  near(UT.pathLen(sq.concat([sq[0]])), 400, 1, 'obvod');
+  assert.strictEqual(UT.polyArea(sq.slice(0, 2)), 0);
+});
+
+test('sieť štvorcov: blok okolo miesta, obdĺžniky, hotové štvorce, orez terénu, podvrhnutý štvorec', () => {
+  const lat = 48.7366, lon = 19.146;
+  // počty štvorcov podľa veľkosti
+  assert.deepStrictEqual([2, 5, 10, 20].map(km => UT.cellBlock(lat, lon, km).length), [1, 4, 9, 36]);
+  // 2 km: štvorec, v ktorom miesto leží
+  const one = UT.cellBlock(lat, lon, 2)[0], b1 = UT.cellBox(one.x, one.y);
+  assert.ok(lat > b1.s && lat < b1.n && lon > b1.w && lon < b1.e);
+  // štvorec má na Slovensku asi 3,3 km
+  const wkm = UT.distance({ lat: b1.s, lon: b1.w }, { lat: b1.s, lon: b1.e }) / 1000;
+  assert.ok(wkm > 3 && wkm < 3.5, 'šírka ' + wkm);
+  // susedné štvorce sa dotýkajú, neprekrývajú
+  const b2 = UT.cellBox(one.x + 1, one.y);
+  assert.ok(Math.abs(b2.w - b1.e) < 1e-9);
+  // blok 5 km má miesto pri strede (najviac pol štvorca od stredu)
+  const blk = UT.cellBlock(lat, lon, 5), bb = UT.cellsBox(blk);
+  assert.ok(Math.abs((bb.s + bb.n) / 2 - lat) < (b1.n - b1.s) / 2 + 1e-9 && Math.abs((bb.w + bb.e) / 2 - lon) < (b1.e - b1.w) / 2 + 1e-9);
+  // chýbajúce štvorce v tvare L → 2 obdĺžniky
+  const L = [{ x: 0, y: 0 }, { x: 1, y: 0 }, { x: 2, y: 0 }, { x: 0, y: 1 }, { x: 0, y: 2 }];
+  const rects = UT.cellRects(L.map(c => ({ x: c.x + 100, y: c.y + 50 })));
+  assert.strictEqual(rects.length, 2);
+  assert.strictEqual(rects.reduce((n, r) => n + (r.x1 - r.x0 + 1) * (r.y1 - r.y0 + 1), 0), 5);
+  assert.strictEqual(UT.cellRects(UT.cellBlock(lat, lon, 20)).length, 1, 'celý blok je jeden obdĺžnik');
+  // hotový štvorec: rovnaký alebo podrobnejší, s terénom ak treba
+  const cell = { id: 'c1', cell: { x: one.x, y: one.y }, km: 5, dem: {} };
+  assert.ok(UT.cellDone(cell, one, { km: 5, dem: true, orto: false }));
+  assert.ok(UT.cellDone(cell, one, { km: 10, dem: false, orto: false }));
+  assert.ok(!UT.cellDone(cell, one, { km: 2, dem: false, orto: false }), 'hrubší štvorec sa stiahne znova');
+  assert.ok(!UT.cellDone(Object.assign({}, cell, { dem: undefined }), one, { km: 5, dem: true, orto: false }));
+  assert.ok(!UT.cellDone(cell, one, { km: 5, dem: false, orto: true }), 'chýba letecká mapa na Slovensku');
+  assert.ok(!UT.cellDone(cell, { x: one.x + 1, y: one.y }, { km: 5, dem: false, orto: false }));
+  // starý výrez (bez siete), ktorý štvorec celý pokrýva
+  const old = Object.assign({ id: 'o1', km: 5 }, UT.bboxAround(lat, lon, 10));
+  assert.ok(UT.cellDone(old, one, { km: 5, dem: false, orto: false }));
+  // orez terénu
+  const d = { z: 12, x0: 0, y0: 0, w: 0, h: 0, data: null };
+  const big = UT.demTiles(UT.cellsBox(blk));
+  d.x0 = big.x0; d.y0 = big.y0; d.w = big.w; d.h = big.h; d.data = new Float32Array(d.w * d.h).map((v, i) => i % d.w);
+  const cut = UT.demCrop(d, UT.cellBox(blk[0].x, blk[0].y));
+  assert.ok(cut && cut.w < d.w && cut.h < d.h && UT.cleanDem(cut));
+  assert.strictEqual(cut.data[0], cut.x0 - d.x0);
+  // letecká mapa jedného štvorca
+  const op = UT.ortoCellTiles(one.x, one.y, 15);
+  assert.strictEqual(op.tiles.length, 16);
+  assert.strictEqual(op.x0, one.x * 4);
+  assert.strictEqual(UT.ortoCellTiles(one.x, one.y, 18).tiles.length, 1024);
+  // uložený štvorec: hranice zo siete, podvrhnutý štvorec sa zahodí
+  const ok = UT.cleanArea({ id: 'abcd1234', s: 1, w: 1, n: 2, e: 2, feats: [], cell: { x: one.x, y: one.y }, grp: 'g1' });
+  assert.ok(ok.cell && Math.abs(ok.n - b1.n) < 1e-9 && ok.grp === 'g1');
+  const bad = UT.cleanArea({ id: 'abcd1234', s: 1, w: 1, n: 2, e: 2, feats: [], cell: { x: -1, y: 'x' }, grp: '<b>' });
+  assert.ok(bad && !bad.cell && !bad.grp && bad.n === 2);
+});
+
 test('letecká mapa: dlaždice výrezu, rozsah Slovenska, podvrhnuté dáta', () => {
   const b = UT.bboxAround(48.7366, 19.146, 5), plan = UT.ortoTiles(b, 5);
   assert.strictEqual(plan.z, 17);
@@ -604,6 +723,53 @@ test('preklady: 12 jazykov, rovnaké kľúče a zástupné znaky', () => {
     assert.deepStrictEqual([miss, extra], [[], []], c);
     Object.keys(sk).forEach(k => { if (k[0] !== '_') assert.strictEqual(ph(d[k]), ph(sk[k]), c + '.' + k); });
   });
+});
+
+test('SOS: tiesňová linka podľa jazyka a regiónu, vlastné číslo, odkazy tel:/sms:, najbližšie miesto', () => {
+  // krajina: voľba vyhrá, inak jazyk appky; región telefónu len pri tom istom jazyku
+  assert.strictEqual(UT.emergencyCountry('', 'sk', ['sk-SK']), 'SK');
+  assert.strictEqual(UT.emergencyCountry(null, 'sk', ['en-US']), 'SK');
+  assert.strictEqual(UT.emergencyCountry('', 'en', ['en-US']), 'US');
+  assert.strictEqual(UT.emergencyCountry('', 'en', ['en-GB', 'en-US']), 'GB');
+  assert.strictEqual(UT.emergencyCountry('', 'en', ['sk-SK']), '');
+  assert.strictEqual(UT.emergencyCountry('', 'pt', ['pt-BR']), 'BR');
+  assert.strictEqual(UT.emergencyCountry('', 'zh', ['zh-Hant-TW']), 'CN');
+  assert.strictEqual(UT.emergencyCountry('US', 'sk', ['sk-SK']), 'US');
+  assert.strictEqual(UT.emergencyCountry('custom', 'sk', []), 'custom');
+  // podvrhnutá hodnota z úložiska: neznámy kód alebo __proto__ → podľa jazyka
+  assert.strictEqual(UT.emergencyCountry('__proto__', 'de', []), 'DE');
+  assert.strictEqual(UT.emergencyCountry('XX', 'en', [null, 42, '<b>']), '');
+  assert.strictEqual(UT.emergencyNumber('', null), '112');
+  assert.strictEqual(UT.emergencyNumber('US'), '911');
+  assert.strictEqual(UT.emergencyNumber('GB'), '999');
+  assert.strictEqual(UT.emergencyNumber('toString'), '112');
+  assert.strictEqual(UT.emergencyNumber('custom', ' 150 '), '150');
+  assert.strictEqual(UT.emergencyNumber('custom', 'javascript:alert(1)'), '112');
+  assert.strictEqual(UT.mountainRescue('SK'), '18300');
+  assert.strictEqual(UT.mountainRescue('CZ'), '');
+  assert.strictEqual(UT.mountainRescue('constructor'), '');
+  // odkazy: len číslice a povolené znaky, text SMS zakódovaný
+  assert.strictEqual(UT.telHref('112'), 'tel:112');
+  assert.strictEqual(UT.telHref('*112#'), 'tel:*112%23');
+  assert.strictEqual(UT.telHref('1"><script>'), '');
+  assert.strictEqual(UT.smsHref('', 'SOS 48.1, 17.1 & <b>'), 'sms:?body=SOS%2048.1%2C%2017.1%20%26%20%3Cb%3E');
+  assert.strictEqual(UT.smsHref('+421 900 123 456', 'x'), 'sms:+421900123456?body=x');
+  assert.ok(UT.smsHref('', 'a'.repeat(5000)).length < 700);
+  // najbližšie pomenované miesto z offline mapy; obec má mierne prednosť pred chatou
+  const pt = (lat, lon) => { const q = UT.project(lat, lon); return [[q.x, q.y]]; };
+  const areas = [{ feats: [
+    { k: 'po', n: 'Chata', r: 1, p: pt(48.7400, 19.1500) },
+    { k: 'pl', n: 'Obec', r: 3, p: pt(48.7300, 19.1520) },
+    { k: 'hw', n: 'Cesta', r: 0, p: pt(48.7351, 19.1501) },
+    { k: 'pk', n: '', r: 0, p: pt(48.7350, 19.1500) }
+  ] }];
+  const np = UT.nearestPlace(areas, { lat: 48.7350, lon: 19.1500 });
+  assert.strictEqual(np.name, 'Obec');
+  assert.ok(np.d > 500 && np.d < 700, 'vzdialenosť ' + np.d);
+  assert.ok(np.brg >= 0 && np.brg < 360);
+  assert.strictEqual(UT.nearestPlace(areas, { lat: 10, lon: 10 }), null, 'mimo dosahu');
+  assert.strictEqual(UT.nearestPlace(areas, null), null);
+  assert.strictEqual(UT.nearestPlace([{ feats: 'zlé' }, null].filter(Boolean), { lat: 48.7, lon: 19.1 }), null);
 });
 
 test('jazyk telefónu pri prvom spustení: prvý podporovaný, inak angličtina; uložená voľba vyhrá', () => {

@@ -29,6 +29,11 @@
       "purpose": "maskable"
     }
   ],
+  "shortcuts": [
+    { "name": "New find", "short_name": "New find", "url": "./index.html?a=find", "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" }] },
+    { "name": "Record track", "short_name": "Record", "url": "./index.html?a=rec", "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" }] },
+    { "name": "SOS – my position", "short_name": "SOS", "url": "./index.html?a=sos", "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" }] }
+  ],
   "share_target": {
     "action": "./index.html",
     "method": "GET",

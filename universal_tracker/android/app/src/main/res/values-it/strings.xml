@@ -1,0 +1,10 @@
+<?xml version='1.0' encoding='utf-8'?>
+<!-- Texty skratiek z ikony appky -->
+<resources>
+    <string name="shortcut_find">Nuovo ritrovamento</string>
+    <string name="shortcut_find_long">Nuovo ritrovamento qui</string>
+    <string name="shortcut_rec">Registra percorso</string>
+    <string name="shortcut_rec_long">Avvia la registrazione del percorso</string>
+    <string name="shortcut_sos">SOS</string>
+    <string name="shortcut_sos_long">SOS – la mia posizione</string>
+</resources>

@@ -1,0 +1,10 @@
+<?xml version='1.0' encoding='utf-8'?>
+<!-- Texty skratiek z ikony appky -->
+<resources>
+    <string name="shortcut_find">Yeni buluntu</string>
+    <string name="shortcut_find_long">Burada yeni buluntu</string>
+    <string name="shortcut_rec">Rota kaydet</string>
+    <string name="shortcut_rec_long">Rota kaydını başlat</string>
+    <string name="shortcut_sos">SOS</string>
+    <string name="shortcut_sos_long">SOS – konumum</string>
+</resources>

@@ -1,0 +1,10 @@
+<?xml version='1.0' encoding='utf-8'?>
+<!-- Texty skratiek z ikony appky -->
+<resources>
+    <string name="shortcut_find">新しい発見</string>
+    <string name="shortcut_find_long">この場所で新しい発見</string>
+    <string name="shortcut_rec">ルートを記録</string>
+    <string name="shortcut_rec_long">ルートの記録を開始</string>
+    <string name="shortcut_sos">SOS</string>
+    <string name="shortcut_sos_long">SOS – 現在地</string>
+</resources>

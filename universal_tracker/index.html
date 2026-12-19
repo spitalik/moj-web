@@ -107,7 +107,8 @@ main.map-view { max-width: none; padding: 0 0 calc(68px + env(safe-area-inset-bo
 .find .d .arrow { display: inline-block; width: 16px; height: 16px; vertical-align: -3px; }
 .stars { color: var(--warn); letter-spacing: 1px; font-size: 12px; }
 .fav-mark { color: var(--warn); }
-.count-line { display: flex; justify-content: space-between; align-items: center; }
+.count-line { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 6px; }
+.count-line > span { flex: 1 1 auto; }
 
 /* Spodná navigácia a tlačidlo Pridať */
 nav.tabs {
@@ -206,6 +207,23 @@ legend { padding: 0; margin-bottom: 6px; font-size: 13px; color: var(--muted); f
 .crop-box i { position: absolute; width: 24px; height: 24px; border-radius: 50%; background: #fff; border: 2px solid var(--accent); }
 .crop-box i[data-h="nw"] { left: -3px; top: -3px; } .crop-box i[data-h="ne"] { right: -3px; top: -3px; }
 .crop-box i[data-h="sw"] { left: -3px; bottom: -3px; } .crop-box i[data-h="se"] { right: -3px; bottom: -3px; }
+/* Galéria fotiek na celú obrazovku */
+dialog.gal { width: 100vw; height: 100dvh; max-width: none; max-height: none; margin: 0; border: 0; border-radius: 0; background: #000; color: #fff; overflow: hidden; }
+dialog.gal::backdrop { background: #000; }
+.gal-view { position: absolute; inset: 0; overflow: hidden; touch-action: none; user-select: none; -webkit-user-select: none; }
+.gal-track { display: flex; height: 100%; will-change: transform; }
+.gal-slide { flex: 0 0 100%; height: 100%; display: flex; align-items: center; justify-content: center; overflow: hidden; }
+.gal-slide img { max-width: 100%; max-height: 100%; object-fit: contain; transform-origin: 50% 50%; -webkit-user-drag: none; pointer-events: none; }
+.gal-bar { position: absolute; left: 0; right: 0; top: 0; display: flex; align-items: center; gap: 10px; padding: calc(env(safe-area-inset-top, 0px) + 14px) 14px 22px; background: linear-gradient(rgba(0,0,0,.65), rgba(0,0,0,0)); transition: opacity .2s; z-index: 2; }
+.gal-bar .gal-t { flex: 1; min-width: 0; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.gal-bar .gal-c { font-variant-numeric: tabular-nums; opacity: .85; }
+dialog.gal .btn.icon { background: rgba(0,0,0,.45); border-color: rgba(255,255,255,.25); color: #fff; }
+.gal-nav { position: absolute; top: 50%; transform: translateY(-50%); z-index: 2; width: 46px; height: 46px; transition: opacity .2s; }
+.gal-nav.prev { left: 10px; } .gal-nav.next { right: 10px; }
+.gal-nav:disabled { opacity: 0 !important; pointer-events: none; }
+dialog.gal.single .gal-nav, dialog.gal.single .gal-c { display: none; }
+dialog.gal.hide-ui .gal-bar, dialog.gal.hide-ui .gal-nav { opacity: 0; pointer-events: none; }
+@media (pointer: coarse) { .gal-nav { display: none; } }
 .viewer .prev { overflow: hidden; touch-action: none; border-radius: 12px; cursor: zoom-in; user-select: none; -webkit-user-select: none; }
 .viewer .prev img { display: block; max-width: 100%; max-height: 72vh; margin: 0 auto; transform-origin: 50% 50%; -webkit-user-drag: none; }
 
@@ -251,6 +269,28 @@ dialog.confirm p { margin-bottom: 14px; font-weight: 600; }
   z-index: 20; max-width: calc(100vw - 32px); box-shadow: 0 10px 30px rgba(0,0,0,.25);
 }
 .base-status { font-weight: 600; color: var(--accent); }
+.base-cells { font-weight: 600; margin: 2px 0 0; }
+.base-set { margin: 0; }
+/* vyčerpané nálezisko („už nič“) */
+.find.gone .thumb, .find.gone .t { opacity: .55; }
+/* štatistiky: stĺpce podľa mesiacov */
+.stat-cat { border-left: 4px solid var(--cc, var(--accent)); padding: 4px 0 4px 10px; }
+.stat-h { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.stat-h .ico { width: 20px; height: 20px; color: var(--cc, var(--accent)); }
+.stat-h .muted { font-size: 13px; }
+.mbars { display: grid; grid-template-columns: repeat(12, 1fr); gap: 3px; height: 84px; margin-top: 8px; }
+.mbar { display: flex; flex-direction: column; justify-content: flex-end; align-items: stretch; min-width: 0; }
+.mbar span { display: block; background: var(--cc, var(--accent)); opacity: .45; border-radius: 4px 4px 0 0; min-height: 2px; }
+.mbar.best span { opacity: 1; }
+.mbar i { font-style: normal; font-size: 11px; text-align: center; color: var(--muted); line-height: 16px; height: 16px; overflow: hidden; }
+.mbar.best i { color: var(--fg); font-weight: 700; }
+/* hľadanie v mape */
+.srch-res .menu-item span { display: flex; flex-direction: column; min-width: 0; }
+.srch-res .menu-item small { font-size: 12.5px; }
+.warn-note { color: var(--warn); font-weight: 600; margin: 8px 0 6px; }
+/* výškový profil plánu trasy */
+.map-wrap .map-plan .plan-prof { position: static; inset: auto; flex: 1 1 100%; order: 1; width: 100%; height: 44px; display: block; }
+.map-wrap .map-plan .plan-prof[hidden] { display: none; }
 .base-prog { height: 10px; border-radius: 6px; background: var(--card-2); border: 1px solid var(--line); overflow: hidden; margin: 6px 0 2px; }
 .base-prog-bar { height: 100%; width: 0; background: var(--accent); border-radius: 6px; transition: width .3s ease; min-width: 10px; }
 .base-prog.busy .base-prog-bar { background-image: linear-gradient(90deg, transparent 0 25%, rgba(255,255,255,.45) 25% 50%, transparent 50% 75%, rgba(255,255,255,.45) 75%); background-size: 40px 100%; animation: prog-move 1s linear infinite; }
@@ -361,6 +401,26 @@ dialog.lock::backdrop { background: var(--bg); }
 dialog.lock form { max-width: 340px; margin: 0 auto; min-height: 100%; justify-content: center; align-items: stretch; text-align: center; padding: 24px; }
 dialog.lock .lock-ico { width: 54px; height: 54px; color: var(--accent); align-self: center; stroke-width: 1.5; }
 dialog.lock input { text-align: center; font-size: 26px; letter-spacing: 8px; }
+/* SOS: tlačidlo v hlavičke a na zámku, celá obrazovka nad všetkým (aj nad zámkom) */
+.btn.sos-btn { background: #c62828; border-color: #c62828; color: #fff; font-weight: 800; letter-spacing: .06em; min-width: 52px; }
+dialog.lock .sos-lock { color: #fff; background: #c62828; border-color: #c62828; font-weight: 700; margin-top: 8px; }
+dialog.sos { width: 100vw; height: 100dvh; max-width: none; max-height: none; margin: 0; border: 0; border-radius: 0; background: var(--bg); }
+dialog.sos::backdrop { background: var(--bg); }
+dialog.sos .sos-in { max-width: 480px; margin: 0 auto; min-height: 100%; padding: calc(env(safe-area-inset-top, 0px) + 22px) 18px calc(env(safe-area-inset-bottom, 0px) + 24px); display: flex; flex-direction: column; gap: 14px; }
+dialog.sos .sos-head { display: flex; align-items: center; gap: 12px; min-height: 48px; padding: 4px 0 6px; }
+dialog.sos .sos-head h2 { flex: 1; color: #e53935; font-size: 22px; line-height: 1.2; margin: 0; }
+dialog.sos .sos-head .btn.icon { width: 44px; height: 44px; flex: none; }
+#sos-title:focus, #gal-title:focus { outline: none; }
+dialog.sos .sos-pos { border: 1px solid var(--line); border-radius: 16px; background: var(--card); padding: 14px; text-align: center; }
+dialog.sos .sos-coords { font-size: 24px; font-weight: 800; font-variant-numeric: tabular-nums; user-select: text; -webkit-user-select: text; word-break: break-word; }
+dialog.sos .sos-dm { font-size: 15px; margin-top: 4px; user-select: text; -webkit-user-select: text; }
+dialog.sos .sos-meta { color: var(--muted); font-size: 14px; margin-top: 6px; }
+dialog.sos .sos-near { font-weight: 600; margin-top: 6px; }
+dialog.sos a.btn { text-decoration: none; justify-content: center; }
+dialog.sos .sos-call { background: #c62828; border-color: #c62828; color: #fff; font-size: 20px; font-weight: 800; min-height: 64px; }
+dialog.sos .sos-mr { border-color: #c62828; font-weight: 700; min-height: 52px; }
+dialog.sos .sos-sms { font-weight: 700; min-height: 52px; }
+dialog.sos .sos-note { color: var(--muted); font-size: 13px; }
 .link-btn { background: none; border: 0; color: var(--muted); text-decoration: underline; padding: 8px; font-size: 13px; }
 </style>
 </head>
@@ -374,6 +434,7 @@ dialog.lock input { text-align: center; font-size: 26px; letter-spacing: 8px; }
   <button class="brand" id="btn-home" data-i18n-aria="homeAria"><span class="b1">Spitalik</span><span class="b2">Universal Tracker</span></button>
   <div class="tr">
     <button class="btn small" id="btn-install" hidden data-i18n="install">Install</button>
+    <button class="btn small sos-btn" id="btn-sos" data-i18n-aria="sosTitle" data-i18n-title="sosTitle">SOS</button>
   </div>
 </header>
 
@@ -405,6 +466,7 @@ dialog.lock input { text-align: center; font-size: 26px; letter-spacing: 8px; }
   <p id="cdlg-msg"></p>
   <div class="form-actions">
     <button type="button" class="btn" id="cdlg-no" data-i18n="cancel">Cancel</button>
+    <button type="button" class="btn danger" id="cdlg-alt" hidden></button>
     <button type="button" class="btn danger-fill" id="cdlg-yes" data-i18n="delete">Delete</button>
   </div>
 </dialog>
@@ -427,7 +489,28 @@ dialog.lock input { text-align: center; font-size: 26px; letter-spacing: 8px; }
     <button type="submit" class="btn primary block" id="lock-ok" data-i18n="lockUnlock">Unlock</button>
     <button type="button" class="btn block" id="lock-bio" hidden><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 11v4c0 2-.5 4-2 6"/><path d="M8 13v-2a4 4 0 0 1 8 0v3c0 2.5-.5 4.5-1.5 6"/><path d="M5 15v-4a7 7 0 0 1 14 0v2"/></svg> <span data-i18n="lockUseBio">Fingerprint</span></button>
     <button type="button" class="link-btn" id="lock-forgot" data-i18n="lockForgot">Forgot PIN?</button>
+    <button type="button" class="btn block sos-lock" id="lock-sos" data-i18n="sosLockBtn">SOS – emergency call</button>
   </form>
+</dialog>
+
+<dialog id="gal" class="gal" aria-labelledby="gal-title">
+  <div class="gal-view" id="gal-view"><div class="gal-track" id="gal-track"></div></div>
+  <div class="gal-bar">
+    <span class="gal-t" id="gal-title" tabindex="-1"></span><span class="gal-c" id="gal-count"></span>
+    <button type="button" class="btn icon" id="gal-close" data-i18n-aria="close" data-i18n-title="close"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
+  </div>
+  <button type="button" class="btn icon gal-nav prev" id="gal-prev" data-i18n-aria="galPrev" data-i18n-title="galPrev"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg></button>
+  <button type="button" class="btn icon gal-nav next" id="gal-next" data-i18n-aria="galNext" data-i18n-title="galNext"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
+</dialog>
+
+<dialog id="sos" class="sos" aria-labelledby="sos-title">
+  <div class="sos-in">
+    <div class="sos-head">
+      <h2 id="sos-title" tabindex="-1" data-i18n="sosTitle">Emergency call</h2>
+      <button type="button" class="btn icon" id="sos-close" data-i18n-aria="close" data-i18n-title="close"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
+    </div>
+    <div id="sos-body"></div>
+  </div>
 </dialog>
 
 <div class="toast" id="toast" role="status" hidden></div>

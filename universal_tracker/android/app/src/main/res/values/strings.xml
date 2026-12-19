@@ -4,4 +4,10 @@
     <string name="title_activity_main">Spitalik Universal Tracker</string>
     <string name="package_name">sk.universaltracker.app</string>
     <string name="custom_url_scheme">sk.universaltracker.app</string>
+    <string name="shortcut_find">New find</string>
+    <string name="shortcut_find_long">New find here</string>
+    <string name="shortcut_rec">Record track</string>
+    <string name="shortcut_rec_long">Start recording a track</string>
+    <string name="shortcut_sos">SOS</string>
+    <string name="shortcut_sos_long">SOS – my position</string>
 </resources>

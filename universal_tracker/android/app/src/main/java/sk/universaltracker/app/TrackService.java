@@ -139,9 +139,12 @@ public class TrackService extends Service implements LocationListener {
     public int onStartCommand(Intent intent, int flags, int startId) {
         SharedPreferences sp = getSharedPreferences("track", MODE_PRIVATE);
         String title, text;
+        long interval;
         if (intent != null && intent.hasExtra("title")) {
             title = intent.getStringExtra("title");
             text = intent.getStringExtra("text");
+            // interval merania polohy (2–10 s, nastavenie appky); dlhší šetrí batériu
+            interval = Math.max(2000L, Math.min(10000L, intent.getLongExtra("interval", 2000L)));
             boolean fresh = intent.getBooleanExtra("fresh", false);
             if (fresh) {
                 synchronized (LOCK) { points.clear(); }
@@ -150,13 +153,14 @@ public class TrackService extends Service implements LocationListener {
             } else if (startedAt == 0) {
                 startedAt = sp.getLong("startedAt", System.currentTimeMillis());
             }
-            sp.edit().putString("title", title).putString("text", text).putLong("startedAt", startedAt).putBoolean("on", true).apply();
+            sp.edit().putString("title", title).putString("text", text).putLong("startedAt", startedAt).putLong("interval", interval).putBoolean("on", true).apply();
         } else {
             // Obnova po ukončení procesu systémom
             if (!sp.getBoolean("on", false)) { stopSelf(); return START_NOT_STICKY; }
             title = sp.getString("title", "Track");
             text = sp.getString("text", "");
             startedAt = sp.getLong("startedAt", System.currentTimeMillis());
+            interval = sp.getLong("interval", 2000L);
         }
         if (points.isEmpty()) restoreFromFile();
         loadNear();
@@ -174,7 +178,7 @@ public class TrackService extends Service implements LocationListener {
             }
             lm = (LocationManager) getSystemService(Context.LOCATION_SERVICE);
             try {
-                lm.requestLocationUpdates(LocationManager.GPS_PROVIDER, 2000, 0, this, Looper.getMainLooper());
+                lm.requestLocationUpdates(LocationManager.GPS_PROVIDER, interval, 0, this, Looper.getMainLooper());
             } catch (SecurityException e) {
                 error = "perm";
                 stopSelf();

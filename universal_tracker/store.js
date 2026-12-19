@@ -51,6 +51,23 @@ var UTStore = (function () {
   function putPhoto(rec) { return run('photos', 'readwrite', function (s) { return s.put(rec); }); }
   function deletePhoto(id) { return run('photos', 'readwrite', function (s) { return s.delete(id); }); }
   function photoKeys() { return run('photos', 'readonly', function (s) { return s.getAllKeys(); }); }
+  // Počet a veľkosť fotiek (bez načítania ich obsahu).
+  function photoStats() {
+    return open().then(function (db) {
+      return new Promise(function (resolve, reject) {
+        var out = { n: 0, bytes: 0 }, tx = db.transaction('photos', 'readonly'), req = tx.objectStore('photos').openCursor();
+        req.onsuccess = function () {
+          var c = req.result;
+          if (!c) return;
+          var b = c.value && c.value.blob;
+          out.n++; out.bytes += b && typeof b.size === 'number' ? b.size : 0;
+          c.continue();
+        };
+        tx.oncomplete = function () { resolve(out); };
+        tx.onerror = function () { reject(tx.error); };
+      });
+    });
+  }
   function listTracks() { return run('tracks', 'readonly', function (s) { return s.getAll(); }); }
   function putTrack(rec) { return run('tracks', 'readwrite', function (s) { return s.put(rec); }); }
   function deleteTrack(id) { return run('tracks', 'readwrite', function (s) { return s.delete(id); }); }
@@ -65,7 +82,7 @@ var UTStore = (function () {
     });
   }
 
-  return { open: open, loadState: loadState, saveState: saveState, getPhoto: getPhoto, putPhoto: putPhoto, deletePhoto: deletePhoto, photoKeys: photoKeys, clearAll: clearAll,
+  return { open: open, loadState: loadState, saveState: saveState, getPhoto: getPhoto, putPhoto: putPhoto, deletePhoto: deletePhoto, photoKeys: photoKeys, photoStats: photoStats, clearAll: clearAll,
     listTracks: listTracks, putTrack: putTrack, deleteTrack: deleteTrack, clearTracks: clearTracks,
     listAreas: listAreas, putArea: putArea, deleteArea: deleteArea, clearAreas: clearAreas };
 })();
