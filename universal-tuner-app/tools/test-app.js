@@ -44,7 +44,7 @@ function el(name) {
 }
 const els = {};
 ['#view', '#sheet', '#modal', '#toast', '#theme-color', '#phone', '#t-gauge', '#t-level', '#t-needle', '#t-note', '#t-cents', '#t-hz',
-  '#t-status', '#t-heard', '#t-strings', '#t-trace', '#t-hint', '#cal-hz', '#ion-hz', '#m-bpmv', '#m-tempo', '#m-dots'].forEach(s => { els[s] = el(s); });
+  '#t-status', '#t-heard', '#t-strings', '#t-trace', '#t-hint', '#cal-hz', '#ion-hz', '#m-bpmv', '#m-tempo', '#m-dots', '#m-count', '#ch-res', '#ch-status'].forEach(s => { els[s] = el(s); });
 let importClicked = 0;
 els['#import-file'] = Object.assign(el('import'), { value: '', click() { importClicked++; } });
 const listeners = {};
@@ -76,7 +76,7 @@ Object.defineProperty(global, 'navigator', { value: { userAgent: 'node', platfor
 global.location = { protocol: 'file:' };
 
 // ---- mikrofón: tón s harmonickými, frekvenciu a hlasitosť nastavuje test ----
-const mic = { hz: 0, amp: 0.2, deny: false };
+const mic = { hz: 0, amp: 0.2, deny: false, more: [], sines: [] };   // more: ďalšie struny (akord), sines: cudzie čisté tóny { hz, amp }
 let tracksStopped = 0, micOpened = 0;
 navigator.mediaDevices = { getUserMedia: async () => {
   if (mic.deny) throw new Error('NotAllowedError');
@@ -97,7 +97,10 @@ global.AudioContext = function () {
       for (let i = 0; i < a.length; i++) {
         let v = 0;
         if (mic.hz) [1, 0.6, 0.4, 0.25, 0.15].forEach((h, k) => { v += h * Math.sin(2 * Math.PI * mic.hz * (k + 1) * (phase + i) / 48000 + k); });
-        a[i] = mic.amp * v / 2.4 + 0.0005 * Math.sin(i * 1.3);
+        for (let s = 0; s < mic.more.length; s++) for (let k = 0; k < 5; k++) v += [1, 0.6, 0.4, 0.25, 0.15][k] * Math.sin(2 * Math.PI * mic.more[s] * (k + 1) * (phase + i) / 48000 + k + s + 1);
+        let x = 0;
+        for (let s = 0; s < mic.sines.length; s++) x += mic.sines[s].amp * Math.sin(2 * Math.PI * mic.sines[s].hz * (phase + i) / 48000);
+        a[i] = mic.amp * v / 2.4 + x + 0.0005 * Math.sin(i * 1.3);
       }
       phase += a.length;
     } });
@@ -844,6 +847,343 @@ t('spev: graf výšky hlasu, mikrofón sa po zavretí vypne', async () => {
   click({ act: 'closeSheet' });
   assert.strictEqual(intervals.size, 0, 'mikrofón vypnutý');
   click({ tab: 'inst' }); click({ open: 'violin' }); click({ inst: 'violin', tuning: 'std' }); click({ tab: 'tune' });
+});
+
+t('doladenie strún: cieľ struny sa posunie o centy, neplatné hodnoty sa zahodia', async () => {
+  click({ tab: 'inst' }); click({ inst: 'guitar', tuning: 'std' });
+  click({ tab: 'inst' });
+  assert.ok(view().includes('data-act="offsOpen"'), 'pri zvolenom nástroji je doladenie strún');
+  click({ act: 'offsOpen' });
+  for (let i = 0; i < 4; i++) click({ off: '0', d: '-1' });
+  click({ off: '99', d: '-1' }); click({ off: '1', d: '5' });
+  assert.deepStrictEqual(settings().offs, { guitar: [-4, 0, 0, 0, 0, 0] });
+  assert.ok(view().includes('<b>−4 ¢</b>') && view().includes('data-act="offsPreset"') && view().includes('data-act="offsReset"'));
+  click({ tab: 'tune' }); click({ view: 'gauge' });
+  click({ act: 'listen' }); await flush();
+  play(40, -4, 1200);
+  assert.ok(live().state === 'ok' && /^[±+−][01] ¢$/.test(live().cents), 'E2 o 4 centy nižšie je s doladením naladené: ' + live().cents);
+  click({ act: 'listen' });
+  // referenčný tón struny hrá tiež s doladením
+  click({ tab: 'tones' });
+  const b = oscillators.length;
+  assert.ok(view().includes('data-tone="40" type="button" aria-pressed="false"') && view().includes('data-ti="0"'));
+  click({ tone: '40', ti: '0' });
+  assert.ok(Math.abs(P.cents(oscillators[b].frequency.value, P.midiToHz(40)) + 4) < 0.01, 'tón 6. struny je o 4 centy nižšie');
+  click({ act: 'stopTone' });
+  click({ tab: 'inst' }); click({ act: 'offsPreset' });
+  assert.deepStrictEqual(settings().offs.guitar, [-4, -3, -2, -1, -2, 0]);
+  click({ act: 'offsReset' });
+  assert.deepStrictEqual(settings().offs, {});
+  // podvrhnutá záloha: veľké čísla, zlý nástroj, __proto__ ani texty neprejdú
+  const bad = { app: 'universal-tuner', version: 1, settings: { inst: 'guitar', tuning: 'std', offs: JSON.parse('{"guitar":[99,0,0,0,0,0],"bass":[-3,2,0,1],"zle":[1],"__proto__":[1],"violin":"<b>"}'),
+    noise: 'áno', say: '<script>', lefty: 1, poly: 7, countIn: 'x', presets: [{ id: 'm1', name: '<b>Valčík</b>', bpm: 92, beats: 3, accent: '2xx', sub: 9, poly: 3 }, { id: 'm2', bpm: 1e9, beats: 4 }, { id: '<i>', bpm: 100, beats: 4 }, null] } };
+  click({ act: 'settings' });
+  await listeners.change({ target: { id: 'import-file', files: [new Blob([JSON.stringify(bad)])], dataset: {} } }); await flush();
+  const st = settings();
+  assert.deepStrictEqual(st.offs, { bass: [-3, 2, 0, 1] });
+  assert.deepStrictEqual([st.noise, st.say, st.lefty, st.poly, st.countIn], [false, 'off', false, 0, false]);
+  assert.deepStrictEqual(st.presets, [{ id: 'm1', name: 'bValčík/b', bpm: 92, beats: 3, sub: 1, accent: '211', poly: 3 }]);
+  click({ act: 'askDelPreset', id: 'm1' }); click({ act: 'modalOk' });
+  click({ act: 'closeSheet' }); click({ tab: 'tune' });
+  assert.deepStrictEqual(settings().presets, []);
+});
+
+t('ladenie v hluku: pri zvolenej strune appka nájde jej tón aj popri hlasnejšom cudzom tóne', async () => {
+  click({ tab: 'inst' }); click({ inst: 'guitar', tuning: 'std' });
+  click({ act: 'listen' }); await flush();
+  click({ str: '0' });
+  mic.sines = [{ hz: 392, amp: 0.3 }]; mic.amp = 0.08;
+  play(40, -20, 1500);
+  assert.ok(!/^−(1[89]|2[0-2]) ¢$/.test(live().cents), 'bez ladenia v hluku cudzí tón prekryje strunu: ' + live().cents);
+  click({ act: 'settings' }); click({ set: 'noise', v: '1' });
+  assert.ok(sheet().includes('Ladenie v hluku') && settings().noise === true);
+  click({ act: 'closeSheet' });
+  assert.ok(view().includes('Ladenie v hluku: ťukni na strunu'), 'bez zvolenej struny appka poradí ťuknúť na strunu');
+  click({ str: '0' });
+  play(40, -20, 2000);
+  assert.ok(/^−(1[6-9]|2[0-4]) ¢$/.test(live().cents) && live().state === 'low' && live().note.startsWith('E'), 'v hluku nameria strunu E2 asi o 20 centov nízko: ' + live().cents);
+  mic.hz = 0; advance(2500);
+  assert.strictEqual(live().state, 'listen', 'samotný cudzí tón sa za strunu nepovažuje');
+  mic.sines = []; mic.amp = 0.2;
+  click({ act: 'listen' });
+  click({ act: 'settings' }); click({ set: 'noise', v: '0' }); click({ act: 'closeSheet' });
+});
+
+t('hlásenie zvukom: hlboké pípnutie = nízko, dve stúpajúce = naladené', async () => {
+  click({ act: 'settings' });
+  assert.ok(sheet().includes('data-set="say" data-v="beep"') && !sheet().includes('data-v="voice"'), 'hlas sa ponúka len tam, kde ho zariadenie vie');
+  click({ set: 'say', v: 'zle' }); click({ set: 'say', v: 'beep' });
+  assert.strictEqual(settings().say, 'beep');
+  click({ act: 'closeSheet' });
+  click({ act: 'listen' }); await flush();
+  const b = oscillators.length;
+  play(45, -25, 1500);
+  const low = oscillators.slice(b).map(o => o.frequency.value);
+  assert.ok(low.length === 1 && low[0] === 293.7, 'nízko = jedno hlboké pípnutie: ' + low);
+  play(45, 0, 1500);
+  const all = oscillators.slice(b).map(o => o.frequency.value);
+  assert.deepStrictEqual(all.slice(-2), [880, 1174.7], 'naladené = dve stúpajúce pípnutia: ' + all);
+  const n = oscillators.length;
+  advance(3000);
+  assert.strictEqual(oscillators.length, n, 'naladené zaznie len raz');
+  mic.hz = 0; advance(2000);
+  click({ act: 'listen' });
+  click({ act: 'settings' }); click({ set: 'say', v: 'off' }); click({ act: 'closeSheet' });
+});
+
+t('rozpoznanie nástroja: struny ukulele pri zvolenej gitare ponúknu prepnutie', async () => {
+  click({ act: 'listen' }); await flush();
+  play(67, 0, 700); mic.hz = 0; advance(300);
+  play(60, 5, 700); mic.hz = 0; advance(300);
+  assert.ok(!view().includes('data-act="sugYes"'), 'dva tóny ešte nestačia');
+  play(64, -5, 700); mic.hz = 0; advance(300);
+  assert.ok(view().includes('data-act="sugYes"') && view().includes('Znie to ako <b>Ukulele · Štandardné (vysoké G)</b>'), 'po troch strunách ponuka ukulele');
+  click({ act: 'sugYes' });
+  assert.deepStrictEqual([settings().inst, settings().tuning], ['ukulele', 'std']);
+  assert.ok(!view().includes('data-act="sugYes"'));
+  // struny huslí pri ukulele: ponuka, odmietnutie platí do zavretia appky
+  play(55, 0, 700); mic.hz = 0; advance(300); play(62, 0, 700); mic.hz = 0; advance(300); play(69, 0, 700); mic.hz = 0; advance(300);
+  assert.ok(view().includes('Znie to ako <b>Husle · Štandardné</b>'), 'ponuka huslí');
+  click({ act: 'sugNo' });
+  assert.ok(!view().includes('data-act="sugYes"') && settings().inst === 'ukulele');
+  play(55, 0, 700); mic.hz = 0; advance(300); play(62, 0, 700); mic.hz = 0; advance(300); play(76, 0, 700); mic.hz = 0; advance(300);
+  assert.ok(!view().includes('data-act="sugYes"'), 'po odmietnutí sa už neponúka');
+  click({ act: 'listen' });
+  click({ act: 'settings' });
+  assert.ok(sheet().includes('Rozpoznať nástroj'));
+  click({ set: 'suggest', v: '0' });
+  assert.strictEqual(settings().suggest, false);
+  click({ act: 'closeSheet' });
+  click({ tab: 'inst' }); click({ inst: 'guitar', tuning: 'std' });
+});
+
+t('akordy: hmaty pre zvolené ladenie a kontrola všetkých strún naraz', async () => {
+  assert.ok(view().includes('data-act="chords"'), 'pri gitare je odkaz na akordy');
+  click({ act: 'chords' });
+  assert.ok(sheet().includes('Akordy a kontrola strún') && sheet().includes('Prázdne struny (všetky naraz)') && sheet().includes('data-act="closeSheet" type="button">Zrušiť'));
+  click({ chroot: '0' });
+  assert.ok(sheet().includes('class="chord"') && sheet().includes('× 3 2 0 1 0') && sheet().includes('1 / 5'), 'C dur = x32010');
+  click({ chtype: 'm7' }); click({ chtype: 'zle' });
+  assert.ok(sheet().includes('<h3>Cm7</h3>'));
+  click({ chroot: '11' }); click({ chtype: 'maj' });
+  assert.ok(sheet().includes('<h3>H</h3>'), 'slovenské názvy: H');
+  click({ act: 'chVar', d: '1' });
+  assert.ok(sheet().includes('2 / '));
+  click({ chroot: '-1' }); click({ chroot: '55' });
+  const opened = micOpened, stopped = tracksStopped;
+  click({ act: 'chCheck' }); await flush();
+  assert.strictEqual(micOpened, opened + 1);
+  assert.ok(sheet().includes('Zabrnkaj a nechaj znieť'));
+  // všetky prázdne struny naraz, 5. struna (A2) je o 30 centov vysoko
+  mic.amp = 0.08; mic.hz = P.midiToHz(40);
+  mic.more = [45, 50, 55, 59, 64].map(m => P.midiToHz(m) * (m === 45 ? Math.pow(2, 30 / 1200) : 1));
+  advance(700);
+  const res = els['#ch-res'].innerHTML;
+  assert.strictEqual((res.match(/str res ok/g) || []).length, 5, res);
+  assert.ok(/str res hi" role="img" aria-label="5\. struna A2: \+(29|30|31) ¢"/.test(res), res);
+  assert.strictEqual(els['#ch-status'].textContent, '1 struna neladí');
+  mic.more = [45, 50, 55, 59, 64].map(m => P.midiToHz(m));
+  advance(700);
+  assert.strictEqual(els['#ch-status'].textContent, 'Všetky zmerané struny ladia');
+  mic.more = []; mic.hz = 0; mic.amp = 0.2;
+  click({ act: 'closeSheet' });
+  assert.strictEqual(tracksStopped, stopped + 1, 'po zavretí okna sa mikrofón vypne');
+  assert.ok(els['#sheet'].hidden);
+  // husle nemajú pražce: bez akordov
+  click({ tab: 'inst' }); click({ inst: 'violin', tuning: 'std' });
+  assert.ok(!view().includes('data-act="chords"'));
+  click({ tab: 'inst' }); click({ inst: 'guitar', tuning: 'std' });
+});
+
+t('tréning sluchu: intervaly a zaspievanie tónu, skóre len do zavretia okna', async () => {
+  const realRandom = Math.random;
+  Math.random = () => 0;                      // spodný tón C3, prvý interval úrovne (veľká tercia)
+  try {
+    click({ tab: 'tones' });
+    assert.ok(view().includes('data-act="ear"'));
+    const b = oscillators.length;
+    click({ act: 'ear' });
+    assert.ok(sheet().includes('Aký je to interval?') && sheet().includes('data-eariv="4"') && sheet().includes('veľká tercia') && !sheet().includes('data-eariv="1"'));
+    assert.ok(Math.abs(oscillators[b].frequency.value - P.midiToHz(48)) < 0.01 && Math.abs(oscillators[b + 1].frequency.value - P.midiToHz(52)) < 0.01, 'zahrá C3 a E3');
+    click({ eariv: '5' });
+    assert.ok(sheet().includes('Správne: veľká tercia') && sheet().includes('Správne 0 z 1') && sheet().includes('opt wrong" data-eariv="5"') && sheet().includes('opt right" data-eariv="4"'));
+    click({ eariv: '4' });
+    assert.ok(sheet().includes('Správne 0 z 1'), 'druhá odpoveď na tú istú otázku sa neráta');
+    click({ act: 'earNext' }); click({ eariv: '4' });
+    assert.ok(sheet().includes('Správne ✓') && sheet().includes('Správne 1 z 2'));
+    click({ earlv: '2' });
+    assert.ok(sheet().includes('data-eariv="1"') && sheet().includes('tritonus') && sheet().includes('Správne 0 z 0'));
+    // zaspievaj tón: mikrofón sa zapne, oktáva nerozhoduje
+    const opened = micOpened, stopped = tracksStopped;
+    click({ earkind: 'sing' }); await flush();
+    assert.strictEqual(micOpened, opened + 1);
+    assert.ok(sheet().includes('Zaspievaj tento tón'));
+    play(60, 12, 600);
+    assert.ok(sheet().includes('Zaspievaj tento tón'), 'kým tón z reproduktora hrá, mikrofón ho neberie ako odpoveď');
+    advance(1000);
+    play(60, 12, 1200);
+    assert.ok(sheet().includes('Správne ✓ (+12 ¢)') && sheet().includes('Správne 1 z 1'), 'C4 je správna odpoveď na C3');
+    mic.hz = 0; advance(1500);
+    click({ act: 'earNext' }); advance(1600);
+    play(62, 0, 1200);
+    assert.ok(sheet().includes('Vedľa: znel C3, ty D4') && sheet().includes('Správne 1 z 2'));
+    mic.hz = 0;
+    click({ act: 'closeSheet' });
+    assert.strictEqual(tracksStopped, stopped + 1);
+    assert.ok(settings().ear === undefined, 'skóre sa neukladá');
+    click({ tab: 'tune' });
+  } finally { Math.random = realRandom; }
+});
+
+t('spev: vyhodnotenie držaných tónov', async () => {
+  click({ act: 'sing' }); await flush();
+  assert.ok(sheet().includes('data-act="singSum"'));
+  click({ act: 'singSum' });
+  assert.ok(sheet().includes('Najprv chvíľu spievaj'));
+  click({ act: 'singSum' });
+  play(57, 0, 1800); mic.hz = 0; advance(400);
+  play(60, 30, 1800); mic.hz = 0; advance(400);
+  click({ act: 'singSum' });
+  assert.ok(/Priemerná odchýlka 1[3-6] ¢ · (4\d|5\d) % času čisto/.test(sheet()), sheet().match(/Priemerná[^<]*/));
+  assert.ok(/sing-row good"><b>A<sub>3<\/sub><\/b>/.test(sheet()) && /sing-row"><b>C<sub>4<\/sub><\/b>.*\+(29|30|31) ¢ · Vysoko/.test(sheet()), 'A3 čisto, C4 vysoko');
+  click({ act: 'singReset' });
+  click({ act: 'singSum' });
+  assert.ok(sheet().includes('Najprv chvíľu spievaj'));
+  click({ act: 'closeSheet' });
+});
+
+t('metronóm: uložené tempá, 7 dôb, polyrytmus a odpočítanie', () => {
+  click({ tab: 'metro' });
+  click({ set: 'beats', v: '7' }); click({ set: 'poly', v: '3' }); click({ set: 'poly', v: '9' }); click({ set: 'countIn', v: '1' });
+  listeners.input({ target: { id: 'm-bpm', value: '140' } });
+  const st = settings();
+  assert.deepStrictEqual([st.beats, st.accent, st.poly, st.countIn, st.bpm], [7, '2111111', 3, true, 140]);
+  assert.ok(view().includes('data-set="beats" data-v="12"') && view().includes('3 : 7') && view().includes('Uložené tempá'));
+  // uloženie pod názvom; zavretie so zmeneným názvom sa najprv spýta
+  click({ act: 'newPreset' });
+  assert.ok(sheet().includes('id="preset-name"') && sheet().includes('140 BPM · 7 dôb · 3:7') && sheet().includes('>Zrušiť<'));
+  click({ act: 'closeSheet' });
+  assert.ok(els['#sheet'].hidden, 'bez zmeny sa okno zavrie hneď');
+  click({ act: 'newPreset' });
+  listeners.input({ target: { id: 'preset-name', value: 'Sedemosminová <b>' } });
+  click({ act: 'closeSheet' });
+  assert.ok(!els['#sheet'].hidden && modal().innerHTML.includes('Údaje boli zmenené. Chceš ich uložiť?') && modal().innerHTML.includes('Neukladať'));
+  click({ act: 'modalCancel' });
+  assert.ok(!els['#sheet'].hidden && modal().hidden, 'Zrušiť = ostať v okne');
+  listeners.keydown({ key: 'Escape' });
+  assert.ok(!modal().hidden, 'aj Esc sa najprv spýta');
+  click({ act: 'unsSave' });
+  assert.ok(els['#sheet'].hidden && modal().hidden);
+  const p = settings().presets[0];
+  assert.deepStrictEqual([p.name, p.bpm, p.beats, p.poly, p.accent], ['Sedemosminová b', 140, 7, 3, '2111111']);
+  assert.ok(view().includes('data-preset="' + p.id + '" type="button" aria-pressed="true"') && !view().includes('data-act="newPreset"'));
+  click({ set: 'beats', v: '4' }); click({ set: 'poly', v: '0' }); click({ act: 'bpm', d: '-20' });
+  assert.ok(view().includes('aria-pressed="false"><span class="nm">Sedemosminová b'));
+  click({ preset: 'zle' }); click({ preset: p.id });
+  assert.deepStrictEqual([settings().bpm, settings().beats, settings().poly], [140, 7, 3]);
+  // Neukladať zahodí rozpracovaný názov
+  click({ act: 'bpm', d: '1' }); click({ act: 'newPreset' });
+  listeners.input({ target: { id: 'preset-name', value: 'Iné' } });
+  click({ act: 'closeSheet' }); click({ act: 'unsDiscard' });
+  assert.ok(els['#sheet'].hidden && settings().presets.length === 1);
+  click({ act: 'bpm', d: '-1' });
+  // odpočítanie: jeden takt rovnakých úderov, potom takt s prízvukom a tromi údermi druhého hlasu
+  const b = oscillators.length;
+  click({ act: 'metro' });
+  advance(Math.ceil(7 * 60000 / 140) - 200);
+  assert.ok(oscillators.slice(b).every(o => o.frequency.value === 1318.5) && oscillators.length - b === 7, 'odpočítanie 7 úderov: ' + oscillators.slice(b).map(o => o.frequency.value));
+  assert.ok(/^[1-7]$/.test(els['#m-count'].textContent), 'počas odpočítania je vidno číslo');
+  advance(Math.ceil(7 * 60000 / 140) + 100);
+  const bar = oscillators.slice(b + 7).map(o => o.frequency.value);
+  assert.strictEqual(bar[0], 1760, 'po odpočítaní prvá doba s prízvukom');
+  assert.ok(bar.filter(f => f === 587.3).length >= 3 && bar.filter(f => f === 587.3).length <= 4, 'tri údery druhého hlasu na takt: ' + bar);
+  assert.strictEqual(els['#m-count'].textContent, '');
+  click({ act: 'metro' });
+  click({ act: 'askDelPreset', id: p.id }); click({ act: 'modalOk' });
+  assert.deepStrictEqual(settings().presets, []);
+  click({ set: 'beats', v: '4' }); click({ set: 'poly', v: '0' }); click({ set: 'countIn', v: '0' });
+  click({ tab: 'tune' });
+});
+
+t('neuložené zmeny: vlastné ladenie a profil sa pri zmene najprv spýtajú', () => {
+  click({ tab: 'inst' }); click({ act: 'newCustom' });
+  click({ act: 'closeEditor' });
+  assert.ok(els['#sheet'].hidden, 'bez zmeny sa editor zavrie hneď');
+  click({ act: 'newCustom' });
+  listeners.input({ target: { id: 'ed-name', value: 'Skúška' } });
+  click({ act: 'closeEditor' });
+  assert.ok(!els['#sheet'].hidden && modal().innerHTML.includes('Údaje boli zmenené'));
+  click({ act: 'unsDiscard' });
+  assert.ok(els['#sheet'].hidden && settings().custom.length === 0);
+  click({ act: 'newCustom' });
+  click({ act: 'edAdd' });
+  click({ act: 'closeSheet' });
+  assert.ok(!modal().hidden, 'aj pridaná struna je zmena');
+  click({ act: 'unsSave' });
+  assert.ok(els['#sheet'].hidden && settings().custom.length === 1 && settings().custom[0].notes.length === 7 && settings().inst === 'custom');
+  click({ tab: 'inst' }); click({ act: 'newProf' });
+  listeners.input({ target: { id: 'prof-name', value: 'Sedmička' } });
+  click({ act: 'closeSheet' });
+  assert.ok(!modal().hidden);
+  click({ act: 'unsSave' });
+  assert.strictEqual(settings().profiles[settings().profiles.length - 1].name, 'Sedmička');
+  // upratanie
+  const pid = settings().profiles[settings().profiles.length - 1].id, cid = settings().custom[0].id;
+  click({ act: 'askDelProf', id: pid }); click({ act: 'modalOk' });
+  click({ act: 'askDelCustom', id: cid }); click({ act: 'modalOk' });
+  assert.deepStrictEqual([settings().custom.length, settings().inst], [0, 'guitar']);
+  click({ tab: 'tune' });
+});
+
+t('ľaváci: zrkadlová kresba a poradie strún; pódium: len veľký tón', async () => {
+  click({ view: 'instrument' });
+  const canvasClick = (x, y) => listeners.click({ target: { id: 't-inst', clientWidth: 300, getBoundingClientRect: () => ({ left: 0, top: 0 }), closest: () => null }, clientX: x, clientY: y });
+  canvasClick(115, 250);
+  const right = view().match(/Ladíš ručne (\d)\. strunu/)[1];
+  click({ str: String(6 - Number(right)) });
+  click({ act: 'settings' }); click({ set: 'lefty', v: '1' }); click({ act: 'closeSheet' });
+  assert.ok(settings().lefty === true && view().includes('class="strings lefty"'));
+  canvasClick(300 - 115, 250);
+  assert.ok(view().includes('Ladíš ručne ' + right + '. strunu'), 'tá istá struna je pri ľavákoch na opačnej strane');
+  click({ str: String(6 - Number(right)) });
+  click({ act: 'chords' }); click({ chroot: '0' });
+  const xs = [...sheet().matchAll(/<text class="lbl" x="(\d+)" y="22"/g)].map(m => Number(m[1]));
+  assert.deepStrictEqual(xs, [184], 'tlmená 6. struna je v diagrame vpravo');
+  click({ act: 'closeSheet' });
+  click({ act: 'settings' }); click({ set: 'lefty', v: '0' }); click({ act: 'closeSheet' });
+  // pódium
+  assert.ok(view().includes('data-act="stage"') && view().includes('class="inst-btn"'));
+  click({ act: 'stage' });
+  assert.strictEqual(els['#phone'].dataset.stage, '1');
+  assert.ok(!view().includes('class="inst-btn"') && !view().includes('data-act="sing"') && !view().includes('id="t-inst"') && view().includes('id="t-note"') && view().includes('class="needle"') && view().includes('Ukončiť režim pódium'));
+  click({ act: 'listen' }); await flush();
+  play(45, 0, 1200);
+  assert.ok(live().state === 'ok' && els['#phone'].dataset.tune === 'ok');
+  click({ act: 'listen' });
+  click({ tab: 'tones' });
+  assert.strictEqual(els['#phone'].dataset.stage, undefined, 'mimo Ladiť je obrazovka bežná');
+  click({ tab: 'tune' });
+  listeners.keydown({ key: 'Escape' });
+  assert.ok(els['#phone'].dataset.stage === undefined && view().includes('class="inst-btn"'), 'Esc režim ukončí');
+  click({ view: 'gauge' });
+});
+
+t('nové nástroje: harfa po strunách, charango, lap steel, klarinet in A', async () => {
+  click({ tab: 'inst' });
+  ['Harfa', 'Charango', 'Cavaquinho', 'Dulcimer', 'Oud', 'Lap steel gitara'].forEach(n => assert.ok(view().includes(n), n));
+  click({ inst: 'harp', tuning: 'cmaj' });
+  assert.ok(view().includes('class="strings grid"') && view().includes('C2 – A6 · 34 tónov') && !view().includes('data-act="chords"'));
+  click({ tab: 'inst' }); click({ inst: 'charango', tuning: 'std' });
+  assert.ok((view().match(/data-str=/g) || []).length === 10);
+  click({ tab: 'inst' }); click({ inst: 'cavaquinho', tuning: 'std' });
+  assert.ok(view().includes('data-act="chords"') && view().includes('data-act="capoPick"'));
+  click({ tab: 'inst' }); click({ chroma: 'a' });
+  assert.strictEqual(settings().transpose, 'a');
+  click({ act: 'listen' }); await flush();
+  play(69, 0, 900);
+  assert.ok(live().note.startsWith('C<sub>5') && live().heard.includes('A4'), 'znejúce A4 je pre klarinet in A zapísané C5: ' + live().note);
+  click({ act: 'listen' });
+  click({ tab: 'inst' }); click({ inst: 'guitar', tuning: 'std' });
 });
 
 t('jazyky: úplné slovníky, po inštalácii jazyk telefónu (inak angličtina), výber jazyka v nastaveniach', () => {

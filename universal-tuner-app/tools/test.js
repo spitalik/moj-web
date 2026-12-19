@@ -55,7 +55,7 @@ t('zápis tónov a frekvencie', () => {
 t('každý nástroj má platné struny', () => {
   P.INSTRUMENTS.forEach(i => i.tunings.forEach(tu => {
     assert.ok(tu.notes.length >= 3, i.id + '/' + tu.id);
-    tu.notes.forEach(m => assert.ok(Number.isInteger(m) && m >= 20 && m <= 90, i.id + '/' + tu.id + ' ' + m));
+    tu.notes.forEach(m => assert.ok(Number.isInteger(m) && m >= 20 && m <= 96, i.id + '/' + tu.id + ' ' + m));
   }));
   const cim = P.INSTRUMENTS.find(i => i.id === 'cimbal').tunings[0].notes;
   assert.strictEqual(cim.length, 51);
@@ -184,6 +184,77 @@ t('nové nástroje: 12-strunová gitara, tenorové bendžo, viola da gamba, mand
   assert.strictEqual(tu('mandolin', 'mcello'), 'C2 G2 D3 A3');
   assert.strictEqual(tu('bass', 'std5c'), 'E1 A1 D2 G2 C3');
   assert.ok(P.FRETTED.includes('guitar12') && !P.FRETTED.includes('violin'));
+});
+
+// ---- spektrum: ladenie v hluku, kontrola akordu ----
+function mix(parts, n, noise) {
+  const sr = 48000, out = new Float32Array(n);
+  let seed = 11;
+  const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647 - 0.5; };
+  for (let i = 0; i < n; i++) {
+    let v = 0;
+    parts.forEach((p, s) => (p.harm || [1, 0.6, 0.4, 0.25, 0.15]).forEach((h, k) => { v += p.amp * h * Math.sin(2 * Math.PI * p.hz * (k + 1) * i / sr + k + s); }));
+    out[i] = v + (noise || 0) * rnd();
+  }
+  return out;
+}
+t('ladenie v hluku: struna E2 popri hlasnejšom cudzom tóne a šume', () => {
+  const e2 = P.midiToHz(40), buf = mix([{ hz: e2 * Math.pow(2, -20 / 1200), amp: 0.05 }, { hz: 392, amp: 0.3, harm: [1] }], 16384, 0.2);
+  const y = P.detect(buf.subarray(0, 8192), 48000, { minHz: 60, maxHz: 500 });
+  assert.ok(!y || !near(y.hz, e2, 100), 'bežný detektor počuje cudzí tón');
+  const r = P.specPitch(buf, 48000, e2);
+  assert.ok(r && Math.abs(P.cents(r.hz, e2) + 20) < 4, 'v hluku: ' + (r && P.cents(r.hz, e2)));
+  // len šum a cudzí tón: nič
+  assert.strictEqual(P.specPitch(mix([{ hz: 392, amp: 0.3, harm: [1] }], 16384, 0.3), 48000, e2), null);
+  assert.strictEqual(P.specPitch(mix([], 16384, 0.3), 48000, P.midiToHz(64)), null);
+  // vysoká struna a struna ďaleko od cieľa (mimo ±5 poltónov) sa nenájde
+  const e4 = P.specPitch(mix([{ hz: P.midiToHz(64) * Math.pow(2, 12 / 1200), amp: 0.05 }], 16384, 0.1), 48000, P.midiToHz(64));
+  assert.ok(e4 && Math.abs(P.cents(e4.hz, P.midiToHz(64)) - 12) < 3);
+});
+
+t('kontrola akordu: prázdne struny naraz, struny v oktáve sa nedajú odlíšiť', () => {
+  const open = [40, 45, 50, 55, 59, 64].map(m => P.midiToHz(m));
+  const det = open.map((f, i) => f * Math.pow(2, [0, 30, 0, -22, 0, 8][i] / 1200));
+  const r = P.chordCheck(mix(det.map(hz => ({ hz, amp: 0.03 })), 32768, 0.004), 48000, open);
+  [0, 30, 0, -22, 0, 8].forEach((c, i) => assert.ok(r[i] && Math.abs(r[i].cents - c) < 3, 'struna ' + i + ': ' + JSON.stringify(r[i])));
+  // E dur (E2 H2 E3 G♯3 H3 E4): E3, H3 a E4 znejú v oktáve s nižšími strunami
+  const e = [40, 47, 52, 56, 59, 64].map(m => P.midiToHz(m));
+  const re = P.chordCheck(mix(e.map(hz => ({ hz, amp: 0.03 })), 32768, 0.004), 48000, e);
+  assert.ok(Math.abs(re[0].cents) < 3 && Math.abs(re[3].cents) < 3 && re[2].unknown && re[5].unknown);
+  // ticho: nič sa nenameria; tlmená struna (0 Hz) je null
+  assert.deepStrictEqual(P.chordCheck(mix([], 32768, 0.001), 48000, [0, 110, 220]).map(x => x && !x.unknown ? 1 : 0), [0, 0, 0]);
+});
+
+t('hmaty akordov: gitara, ukulele, vlastné ladenie', () => {
+  const v = (open, root, type) => P.voicings(open, root, type).map(x => x.frets.map(f => f < 0 ? 'x' : f).join(''));
+  const g = [40, 45, 50, 55, 59, 64];
+  assert.strictEqual(v(g, 0, 'maj')[0], 'x32010');
+  assert.strictEqual(v(g, 7, 'maj')[0], '320003');
+  assert.strictEqual(v(g, 4, 'maj')[0], '022100');
+  assert.strictEqual(v(g, 9, 'm')[0], 'x02210');
+  assert.strictEqual(v(g, 5, 'maj')[0], '133211');
+  assert.strictEqual(v(g, 2, 'maj')[0], 'xx0232');
+  assert.strictEqual(v(g, 9, '7')[0], 'x02020');
+  assert.strictEqual(v([67, 60, 64, 69], 0, 'maj')[0], '0003');
+  assert.strictEqual(v([67, 60, 64, 69], 7, '7')[0], '0212');
+  // každý hmat obsahuje len tóny akordu, zmestí sa do 4 pražcov a na 4 prsty
+  Object.keys(P.CHORDS).forEach(type => { for (let root = 0; root < 12; root++) P.voicings(g, root, type).forEach(x => {
+    const pcs = P.CHORDS[type].map(i => (root + i) % 12), fr = x.frets.filter(f => f > 0);
+    assert.ok(x.frets.every((f, i) => f < 0 || pcs.includes((g[i] + f) % 12)), type + root);
+    assert.ok(!fr.length || Math.max(...fr) - Math.min(...fr) <= 3, 'rozpätie ' + type + root);
+    assert.ok(x.fingers <= 4);
+  }); assert.ok(P.voicings(g, 0, type).length > 0, type); });
+  assert.deepStrictEqual(P.voicings(g, 0, 'zle'), []);
+  assert.deepStrictEqual(P.voicings([40, 45], 0, 'maj'), []);
+});
+
+t('rozpoznanie nástroja podľa zahraných strún', () => {
+  const list = [{ notes: [40, 45, 50, 55, 59, 64] }, { notes: [67, 60, 64, 69] }, { notes: [55, 62, 69, 76] }, { notes: [55, 62, 69, 76] }];
+  const hz = (m, c) => P.midiToHz(m) * Math.pow(2, (c || 0) / 1200);
+  assert.strictEqual(P.guessTuning([hz(67), hz(60, 20), hz(64, -15)], list, 440), 1);
+  assert.strictEqual(P.guessTuning([hz(55), hz(62), hz(76)], list, 440), 2, 'pri zhode vyhrá prvý v poradí');
+  assert.strictEqual(P.guessTuning([hz(40), hz(45), hz(61)], list, 440), -1, 'tón, ktorý nesedí nikam');
+  assert.strictEqual(P.guessTuning([hz(64), hz(64, 30)], [{ notes: [40, 64] }], 440), -1, 'dva tóny nemôžu sedieť na tú istú strunu');
 });
 
 console.log(`Detektor tónu: ${ok} testov prešlo`);

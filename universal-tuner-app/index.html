@@ -290,6 +290,56 @@ input[type="range"] { width: 100%; accent-color: var(--lamp); height: 32px; }
 .tone[aria-pressed="true"] { background: var(--lamp); color: var(--lamp-ink); }
 .tone[aria-pressed="true"] sub { color: var(--lamp-ink); }
 
+/* Ladiť: pravá skupina v riadku zobrazení, odkazy pod tlačidlom, ponuka prepnutia nástroja */
+.vr-r { display: flex; align-items: center; gap: 8px; }
+.links { display: flex; flex-direction: column; align-items: center; gap: 10px; }
+.card.sug { box-shadow: inset 0 0 0 2px var(--lamp); }
+/* ľaváci: struny v opačnom poradí */
+.strings.lefty { direction: rtl; }
+.strings.lefty .str { direction: ltr; }
+/* Akordy: diagram hmatu a výsledok kontroly strún */
+.chord { display: block; max-width: 100%; height: auto; margin: 4px auto; }
+.chord line { stroke: var(--muted); stroke-width: 1.5; }
+.chord .nut { fill: var(--fg); }
+.chord .dot { fill: var(--lamp); }
+.chord .open { fill: none; stroke: var(--fg); stroke-width: 2; }
+.chord .lbl { fill: var(--fg); font: 600 14px var(--f-mono); }
+.str.res { cursor: default; }
+.str.res .num { font-size: 11px; }
+.str.lo { box-shadow: inset 0 0 0 2px var(--warn); }
+.str.hi { box-shadow: inset 0 0 0 2px var(--bad); }
+#ch-res { align-self: stretch; }
+.col { display: flex; flex-direction: column; gap: 8px; }
+/* Doladenie strún */
+.offs { display: flex; flex-direction: column; gap: 6px; }
+.off { display: grid; grid-template-columns: 1fr 44px 64px 44px; gap: 6px; align-items: center; }
+.off .btn { padding: 8px 0; }
+.off b { text-align: center; font-family: var(--f-mono); font-size: 14px; font-variant-numeric: tabular-nums; }
+/* Tréning sluchu a vyhodnotenie spevu */
+.ear-opts { align-self: stretch; }
+.opt.right { box-shadow: 0 0 0 2px var(--good) inset; }
+.opt.wrong { box-shadow: 0 0 0 2px var(--bad) inset; }
+.sing-rows { display: flex; flex-direction: column; gap: 6px; }
+.sing-row { display: grid; grid-template-columns: 64px 1fr auto; align-items: center; gap: 10px; padding: 8px 12px; border-radius: 14px; background: var(--glass); }
+.sing-row b { font-family: var(--f-display); font-size: 18px; }
+.sing-row b sub { font-size: 11px; color: var(--muted); vertical-align: baseline; }
+.sing-row.good { box-shadow: inset 0 0 0 2px var(--good); }
+.m-count { text-align: center; font-family: var(--f-display); font-weight: 700; font-size: 30px; line-height: 1; }
+.m-count:empty { display: none; }
+/* Pódium: čierna obrazovka, obrovský tón, všetko ostatné skryté */
+.phone[data-stage] { --night: #000; --tint: #000; --fg: #fff; --muted: #b9c0d6; --glass: rgba(255, 255, 255, .1); --glass-2: rgba(255, 255, 255, .22); --good: #56e39f; --warn: #ffb347; --bad: #ff7a6b; color: var(--fg); }
+.phone[data-stage][data-tune="ok"] { --tint: color-mix(in srgb, var(--good) 42%, #000); }
+.phone[data-stage][data-tune="low"] { --tint: color-mix(in srgb, var(--warn) 38%, #000); }
+.phone[data-stage][data-tune="high"] { --tint: color-mix(in srgb, var(--bad) 38%, #000); }
+.phone[data-stage] .appbar, .phone[data-stage] .tabbar { display: none; }
+.phone[data-stage] .scroll { padding-top: calc(env(safe-area-inset-top, 0px) + 12px); padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 16px); }
+.phone[data-stage] .gauge { flex: 1 0 auto; justify-content: center; }
+.phone[data-stage] .note { font-size: min(44vw, 38vh, 240px); min-height: 0; }
+.phone[data-stage] .note sub { font-size: .3em; top: .08em; }
+.phone[data-stage] .status { font-size: 22px; }
+.phone[data-stage] .readout { font-size: 17px; }
+.phone[data-stage] .scale { max-width: 100%; }
+
 /* Sheet a okná */
 .sheet { position: absolute; inset: 0; background: var(--night); z-index: 5; display: flex; flex-direction: column; }
 .sheet-top { display: flex; align-items: center; justify-content: space-between; padding: 14px 16px 6px; flex: none; }

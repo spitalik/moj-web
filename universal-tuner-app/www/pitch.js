@@ -50,7 +50,7 @@
   function nearestString(hz, notes, a4, toHz) {
     let best = -1, bestC = Infinity;
     notes.forEach((n, i) => {
-      const c = cents(hz, toHz ? toHz(n) : midiToHz(n, a4));
+      const c = cents(hz, toHz ? toHz(n, i) : midiToHz(n, a4));
       if (Math.abs(c) < Math.abs(bestC) - 1e-9) { best = i; bestC = c; }
     });
     return best < 0 ? null : { index: best, cents: bestC };
@@ -186,6 +186,13 @@
     return { hz: this.hz, live: false };
   };
 
+  // tóny stupnice (triedy tónov pcs) v rozsahu midi od–do
+  function scale(lo, hi, pcs) {
+    const out = [];
+    for (let m = lo; m <= hi; m++) if (pcs.includes(m % 12)) out.push(m);
+    return out;
+  }
+
   // ---------- Nástroje a ladenia ----------
   // Struny v poradí, v akom sú na nástroji (u gitary od najhrubšej 6. struny). Názvy tónov anglické.
   const RAW = [
@@ -250,10 +257,33 @@
     { id: 'balalaika', name: 'Balalajka', icon: '🪕', tunings: [['prima', 'Prímová', 'E4 E4 A4']] },
     { id: 'bouzouki', name: 'Buzuki (írske)', icon: '🪕', tunings: [['gdad', 'GDAD', 'G2 D3 A3 D4']] },
     // Cimbal má zbory 3–5 strún na jeden tón a chromatický rozsah, ladí sa tón po tóne (od najnižšieho).
-    { id: 'cimbal', name: 'Cimbal', icon: '🎶', tunings: [['concert', 'Koncertný', 38, 88]] }
+    { id: 'cimbal', name: 'Cimbal', icon: '🎶', tunings: [['concert', 'Koncertný', 38, 88]] },
+    { id: 'lapsteel', name: 'Lap steel gitara', icon: '🎸', tunings: [
+      ['c6', 'C6', 'C3 E3 G3 A3 C4 E4'],
+      ['opene', 'Open E', 'E2 B2 E3 G#3 B3 E4'],
+      ['opend', 'Open D', 'D2 A2 D3 F#3 A3 D4'],
+      ['openg', 'Open G', 'D2 G2 D3 G3 B3 D4']
+    ] },
+    // charango: 5 zborov po dvoch strunách, stredný zbor je v oktáve (E5 a E4)
+    { id: 'charango', name: 'Charango', icon: '🪕', tunings: [['std', 'Štandardné', 'G4 G4 C5 C5 E5 E4 A4 A4 E5 E5']] },
+    { id: 'cavaquinho', name: 'Cavaquinho', icon: '🪕', tunings: [
+      ['std', 'Štandardné', 'D4 G4 B4 D5'],
+      ['dgbe', 'DGBE', 'D4 G4 B4 E5']
+    ] },
+    { id: 'dulcimer', name: 'Dulcimer', icon: '🪕', tunings: [
+      ['dad', 'DAD', 'D3 A3 D4'],
+      ['daa', 'DAA', 'D3 A3 A3']
+    ] },
+    // oud: zbory od najhrubšieho (arabské ladenie)
+    { id: 'oud', name: 'Oud', icon: '🪕', tunings: [['std', 'Štandardné', 'C2 F2 A2 D3 G3 C4']] },
+    // harfa (háčiková): diatonické struny, ladí sa struna po strune od najnižšej
+    { id: 'harp', name: 'Harfa', icon: '🎶', tunings: [
+      ['cmaj', 'C dur', scale(36, 93, [0, 2, 4, 5, 7, 9, 11])],
+      ['ebmaj', 'Es dur', scale(36, 92, [3, 5, 7, 8, 10, 0, 2])]
+    ] }
   ];
   // tóny ladenia: text 'E2 A2 …' alebo rozsah midi od–do (všetky poltóny)
-  const notesOf = (a, b) => typeof a === 'number' ? Array.from({ length: b - a + 1 }, (_, i) => a + i) : a.split(' ').map(parseNote);
+  const notesOf = (a, b) => Array.isArray(a) ? a.slice() : typeof a === 'number' ? Array.from({ length: b - a + 1 }, (_, i) => a + i) : a.split(' ').map(parseNote);
   const INSTRUMENTS = RAW.map(i => ({
     id: i.id, name: i.name, icon: i.icon,
     tunings: i.tunings.map(([id, name, a, b]) => ({ id, name, notes: notesOf(a, b) }))
@@ -264,11 +294,12 @@
     { id: 'c', name: 'C – klavír, flauta, spev', shift: 0 },
     { id: 'bb', name: 'B♭ – klarinet, trúbka, tenor saxofón', shift: 2 },
     { id: 'eb', name: 'E♭ – alt a barytón saxofón', shift: 9 },
+    { id: 'a', name: 'A – klarinet in A', shift: 3 },
     { id: 'f', name: 'F – lesný roh', shift: 7 }
   ];
 
   // Nástroje s pražcami: pri nich má zmysel kontrola intonácie (flažolet a tón na 12. pražci).
-  const FRETTED = ['guitar', 'guitar12', 'guitar7', 'bass', 'ukulele', 'mandolin', 'banjo', 'tbanjo', 'balalaika', 'bouzouki', 'custom'];
+  const FRETTED = ['guitar', 'guitar12', 'guitar7', 'bass', 'ukulele', 'mandolin', 'banjo', 'tbanjo', 'balalaika', 'bouzouki', 'cavaquinho', 'charango', 'custom'];
 
   // ---------- Temperovanie ----------
   // Odchýlka každého tónu od rovnomerného temperovania v centoch, od základného tónu (tóniny) nahor.
@@ -318,7 +349,204 @@
     return { minHz: midiToHz(lo - 7, a4), maxHz: midiToHz(hi + 7, a4) };
   }
 
+  // ---------- Spektrum (ladenie v hluku, kontrola akordu) ----------
+  // Rýchla Fourierova transformácia s Hannovým oknom nad poslednými n vzorkami (n = mocnina 2). Vráti veľkosti zložiek.
+  const fftCache = {};
+  function spectrum(buf, n) {
+    let c = fftCache[n];
+    if (!c) {
+      c = { rev: new Uint32Array(n), cos: new Float64Array(n / 2), sin: new Float64Array(n / 2), win: new Float64Array(n) };
+      let bits = 0;
+      while ((1 << bits) < n) bits++;
+      for (let i = 0; i < n; i++) { let r = 0; for (let b = 0; b < bits; b++) if (i & (1 << b)) r |= 1 << (bits - 1 - b); c.rev[i] = r; }
+      for (let k = 0; k < n / 2; k++) { c.cos[k] = Math.cos(2 * Math.PI * k / n); c.sin[k] = Math.sin(2 * Math.PI * k / n); }
+      for (let i = 0; i < n; i++) c.win[i] = 0.5 - 0.5 * Math.cos(2 * Math.PI * i / (n - 1));
+      fftCache[n] = c;
+    }
+    const re = new Float64Array(n), im = new Float64Array(n), off = buf.length - n;
+    for (let i = 0; i < n; i++) re[c.rev[i]] = buf[off + i] * c.win[i];
+    for (let size = 2; size <= n; size <<= 1) {
+      const half = size >> 1, step = n / size;
+      for (let i = 0; i < n; i += size) {
+        for (let j = 0, k = 0; j < half; j++, k += step) {
+          const a = i + j, b = a + half, tr = re[b] * c.cos[k] + im[b] * c.sin[k], ti = im[b] * c.cos[k] - re[b] * c.sin[k];
+          re[b] = re[a] - tr; im[b] = im[a] - ti; re[a] += tr; im[a] += ti;
+        }
+      }
+    }
+    const mag = new Float32Array(n / 2);
+    for (let i = 0; i < n / 2; i++) mag[i] = Math.sqrt(re[i] * re[i] + im[i] * im[i]);
+    return mag;
+  }
+  const pow2 = len => { let n = 1; while (n * 2 <= len) n *= 2; return n; };
+  const magAt = (mag, bin) => { const i = Math.floor(bin); return i < 0 || i + 1 >= mag.length ? 0 : mag[i] + (mag[i + 1] - mag[i]) * (bin - i); };
+  // hladina šumu: medián veľkostí medzi 60 Hz a 5 kHz (vrcholy tónov sú úzke, medián ich nevidí)
+  function noiseFloor(mag, hzBin) {
+    const a = [], lo = Math.max(1, Math.round(60 / hzBin)), hi = Math.min(mag.length - 1, Math.round(5000 / hzBin));
+    for (let i = lo; i < hi; i += 3) a.push(mag[i]);
+    return a.length ? median(a) : 0;
+  }
+  // prah, nad ktorým je vrchol tónom: 4× šum a aspoň 0,2 % najsilnejšej zložky (pod tým sú len bočné laloky okna)
+  function peakFloor(mag, hzBin) {
+    let top = 0;
+    for (let i = 1; i < mag.length; i++) if (mag[i] > top) top = mag[i];
+    return Math.max(noiseFloor(mag, hzBin) * 4, top * 0.002);
+  }
+  // najvyšší vrchol v okolí ±w zložiek, poloha spresnená parabolou (na logaritme veľkosti)
+  function peakNear(mag, bin, w) {
+    const lo = Math.max(1, Math.round(bin - w)), hi = Math.min(mag.length - 2, Math.round(bin + w));
+    let best = -1;
+    for (let i = lo; i <= hi; i++) if (best < 0 || mag[i] > mag[best]) best = i;
+    if (best < 0 || mag[best] <= 0 || mag[best] < mag[best - 1] || mag[best] < mag[best + 1]) return null;   // len skutočný vrchol, nie svah cudzieho tónu
+    const a = Math.log(mag[best - 1] + 1e-12), m = Math.log(mag[best]), e = Math.log(mag[best + 1] + 1e-12), den = a - 2 * m + e;
+    const shift = den < 0 ? Math.max(-0.5, Math.min(0.5, (a - e) / (2 * den))) : 0;
+    return { bin: best + shift, mag: mag[best] };
+  }
+
+  // Ladenie v hluku: hľadá len tón okolo zvolenej struny (targetHz, ±span centov). Sčíta harmonické zložky kandidáta
+  // a vyžaduje, aby aspoň tri vyčnievali nad šum – cudzí tón či hluk tak za strunu nepovažuje.
+  // Potrebuje dlhší úsek zvuku (aspoň 8192 vzoriek), vráti { hz, clarity } alebo null.
+  function specPitch(buf, sr, targetHz, span) {
+    const n = pow2(buf.length);
+    if (n < 2048 || !(targetHz > 0)) return null;
+    span = span || 500;
+    const mag = spectrum(buf, n), hzBin = sr / n, floor = peakFloor(mag, hzBin), top = Math.min(sr / 2, 6000);
+    const K = [];
+    for (let k = 1; k <= 6; k++) if (k === 1 || k * targetHz * 1.34 < top) K.push(k);
+    let best = -1, bc = 0;
+    for (let c = -span; c <= span; c += 5) {
+      const f = targetHz * Math.pow(2, c / 1200);
+      let s = 0;
+      // logaritmus: jeden veľmi silný cudzí tón nepreváži niekoľko slabších zložiek struny
+      K.forEach(k => { s += Math.log(1 + magAt(mag, k * f / hzBin) / (floor || 1e-9)); });
+      if (s > best) { best = s; bc = c; }
+    }
+    const f0 = targetHz * Math.pow(2, bc / 1200), est = [];
+    K.forEach(k => {
+      const p = peakNear(mag, k * f0 / hzBin, Math.max(1.5, k * f0 * 0.012 / hzBin));
+      if (!p || p.mag <= floor) return;
+      // zložka tesne vedľa silnejšieho cudzieho tónu je ním posunutá – do výpočtu výšky nejde
+      const pb = Math.round(p.bin);
+      let side = 0;
+      for (let i = Math.max(1, pb - 10); i <= Math.min(mag.length - 1, pb + 10); i++) if (Math.abs(i - pb) > 2 && mag[i] > side) side = mag[i];
+      est.push({ hz: p.bin * hzBin / k, w: k * p.mag, dirty: side > p.mag * 1.5 });
+    });
+    if (est.length < Math.min(3, K.length)) return null;
+    const clean = est.filter(e => !e.dirty);
+    if (clean.length >= 2) { est.length = 0; clean.forEach(e => est.push(e)); }
+    // vyššie zložky určujú výšku presnejšie (chyba polohy vrcholu sa delí číslom zložky), silnejšie sú menej zašumené;
+    // zložky ďaleko od mediánu (cudzí tón) sa vynechajú
+    const med = median(est.map(e => e.hz));
+    let sw = 0, sum = 0;
+    est.forEach(e => { if (Math.abs(cents(e.hz, med)) > 25) return; const w = e.w * e.w; sw += w; sum += w * e.hz; });
+    return { hz: sw ? sum / sw : med, clarity: 1, partials: est.length };
+  }
+
+  // Kontrola akordu (alebo všetkých prázdnych strún naraz): pre každú strunu nájde jej harmonickú zložku,
+  // ktorú nemá žiadna iná struna, a zmeria jej odchýlku. hzList = cieľové frekvencie strún.
+  // Vráti pole: { cents } = nameraná odchýlka, { unknown: true } = strunu sa nedá odlíšiť od ostatných, null = nepočuť.
+  function chordCheck(buf, sr, hzList) {
+    const n = pow2(buf.length), mag = spectrum(buf, n), hzBin = sr / n, floor = peakFloor(mag, hzBin);
+    return hzList.map((f, i) => {
+      if (!(f > 0)) return null;
+      let any = false;
+      for (let k = 1; k <= 6; k++) {
+        const pf = k * f;
+        if (pf > Math.min(sr / 2, 6000)) break;
+        // zložka je jedinečná, ak k nej žiadna iná struna (s iným tónom) nemá zložku bližšie ako 80 centov
+        const clash = hzList.some((g, j) => {
+          if (j === i || !(g > 0) || Math.abs(cents(g, f)) < 40) return false;
+          const m = Math.round(pf / g);
+          return m >= 1 && m <= 8 && Math.abs(cents(pf, m * g)) < 80;
+        });
+        if (clash) continue;
+        any = true;
+        const p = peakNear(mag, pf / hzBin, Math.max(1.5, pf * 0.024 / hzBin));
+        if (p && p.mag > floor) return { cents: cents(p.bin * hzBin, pf), k };
+      }
+      return any ? null : { unknown: true };
+    });
+  }
+
+  // ---------- Akordy ----------
+  // Typy akordov: intervaly od základného tónu v poltónoch
+  const CHORDS = { maj: [0, 4, 7], m: [0, 3, 7], '7': [0, 4, 7, 10], m7: [0, 3, 7, 10], maj7: [0, 4, 7, 11], sus4: [0, 5, 7], sus2: [0, 2, 7], dim: [0, 3, 6] };
+  const CHORD_SUFFIX = { maj: '', m: 'm', '7': '7', m7: 'm7', maj7: 'maj7', sus4: 'sus4', sus2: 'sus2', dim: 'dim' };
+  // Hmaty akordu pre ľubovoľné ladenie: open = tóny prázdnych strún (midi, od najhrubšej), rootPc 0–11, type z CHORDS.
+  // Vráti najviac 5 hmatov od najľahšieho: { frets: [-1 = nehrá sa, 0 = prázdna, n = pražec], base (prvý pražec hmatu), fingers }.
+  // Hmat sa zmestí do 4 pražcov a na 4 prsty (barré = 1 prst); tlmiť sa dajú len hrubé struny pri 5 a viac strunách.
+  function voicings(open, rootPc, type, maxFret) {
+    const iv = CHORDS[type];
+    if (!iv || !open || open.length < 3 || open.length > 7) return [];
+    const pcs = iv.map(i => (rootPc + i) % 12), n = open.length, pc = m => ((m % 12) + 12) % 12;
+    const canMute = n >= 5 && open[0] === Math.min.apply(null, open), maxMute = n - 4, found = {};
+    maxFret = maxFret || 12;
+    for (let base = 1; base <= maxFret - 3; base++) {
+      const opts = open.map((o, s) => {
+        const a = [];
+        if (pcs.includes(pc(o))) a.push(0);
+        for (let f = base; f < base + 4; f++) if (pcs.includes(pc(o + f))) a.push(f);
+        if (canMute && s < maxMute) a.push(-1);
+        return a;
+      });
+      const cur = [];
+      const walk = s => {
+        if (s === n) {
+          const key = cur.join(',');
+          if (found[key]) return;
+          // tlmené struny len súvisle od najhrubšej
+          let muted = 0;
+          while (muted < n && cur[muted] < 0) muted++;
+          if (cur.some((f, k) => f < 0 && k >= muted)) return;
+          const have = {};
+          cur.forEach((f, k) => { if (f >= 0) have[pc(open[k] + f)] = 1; });
+          const miss = pcs.filter(p => !have[p]);
+          // kvintu možno vynechať len pri štvorzvuku
+          if (miss.length > 1 || (miss.length === 1 && (iv.length < 4 || miss[0] !== pcs[2]))) return;
+          const fr = cur.filter(f => f > 0), minF = fr.length ? Math.min.apply(null, fr) : 0;
+          if (fr.length && !fr.includes(base) && minF !== base) return;       // hmat patrí do okna od jeho prvého pražca
+          let fingers = 0;
+          if (fr.length) {
+            const atMin = cur.map((f, k) => f === minF ? k : -1).filter(k => k >= 0);
+            const barre = atMin.length > 1 && cur.slice(atMin[0]).every(f => f >= minF);
+            fingers = fr.length - atMin.length + (barre ? 1 : atMin.length);
+          }
+          if (fingers > 4) return;
+          const bass = pc(open[muted] + cur[muted]);
+          const maxF = fr.length ? Math.max.apply(null, fr) : 0;
+          found[key] = { frets: cur.slice(), base: minF || 1, fingers,
+            score: maxF * 0.6 + minF * 0.4 + fingers * 0.5 + muted * 1.5 + (canMute && bass !== pcs[0] ? 3 : 0) + miss.length };
+          return;
+        }
+        for (const f of opts[s]) { cur[s] = f; walk(s + 1); }
+        cur.length = s;
+      };
+      walk(0);
+    }
+    return Object.keys(found).map(k => found[k]).sort((a, b) => a.score - b.score).slice(0, 5);
+  }
+
+  // ---------- Rozpoznanie nástroja ----------
+  // heard: frekvencie zahraných prázdnych strún; list: [{ notes }] kandidáti v poradí prednosti.
+  // Vráti index ladenia, kde každý počutý tón sedí na inú strunu (do 60 centov), alebo -1.
+  function guessTuning(heard, list, a4) {
+    let best = -1, bestScore = Infinity;
+    list.forEach((cand, ci) => {
+      const used = {};
+      let score = 0;
+      for (const hz of heard) {
+        let bi = -1, bc = 61;
+        cand.notes.forEach((m, i) => { const c = Math.abs(cents(hz, midiToHz(m, a4))); if (!used[i] && c < bc) { bc = c; bi = i; } });
+        if (bi < 0) return;
+        used[bi] = 1; score += bc;
+      }
+      if (score < bestScore - 1) { bestScore = score; best = ci; }
+    });
+    return best;
+  }
+
   const api = {
+    spectrum, specPitch, chordCheck, CHORDS, CHORD_SUFFIX, voicings, guessTuning, median,
     detect, levelDb, Tracker, noteName, label, parseNote, midiToHz, hzToMidi, cents, noteOf, nearestString,
     rangeFor, INSTRUMENTS, TRANSPOSE, HOLD_MS, FRETTED, TEMPERAMENTS, temperOffset, tempHz, foldOctave, intonation, calibrateA4
   };
